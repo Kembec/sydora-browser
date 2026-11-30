@@ -50,13 +50,18 @@ ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id> scripts/upload-screenshots.sh
 
 ## TestFlight from GitHub Actions
 
-`.github/workflows/ios.yml` tests every push that touches `iOS/` or `Shared/`. A release goes to TestFlight with a tag, once the tests pass:
+`.github/workflows/ios.yml` tests every push that touches `iOS/` or `Shared/`. Once the tests pass, it uploads to TestFlight:
 
-```bash
-git tag ios-v1.0.2 && git push origin ios-v1.0.2
-```
+- **Nightly:** every such push to main. The version is the one after the newest `ios-v*` tag (1.0.3 after `ios-v1.0.2`), or `MARKETING_VERSION` from the project if that is higher.
+- **Release:** a tag with the version, which App Store Connect then gets submitted for review:
 
-The tag's version becomes `CFBundleShortVersionString`, the run number the build number. A manual run (Actions → iOS → Run workflow) uploads too, with the version entered there or, left empty, `MARKETING_VERSION` from the project. Once a version is out, App Store Connect refuses further builds of it, so each release needs a new number. The Mac app's tags are `v*`, so neither triggers the other. Without the secrets the upload is skipped.
+  ```bash
+  git tag ios-v1.0.2 && git push origin ios-v1.0.2
+  ```
+
+- **By hand:** Actions → iOS → Run workflow, with a version or, left empty, as a nightly.
+
+The build number is the run number. Once a version is out, App Store Connect refuses further builds of it; with the release tagged, the nightlies go on with the next version by themselves. The Mac app's tags are `v*`, so neither triggers the other. Without the secrets the upload is skipped.
 
 All jobs run on the `xcode-27` runner image with Xcode 27, as in Hackler. Older Xcodes leave out the iPhone Duo layout (`ReservedLayout.swift`, Swift 6.4 / iOS 27.1 SDK) without an error, so the archive step fails if the SDK is older than iOS 27.1. From April 2027 App Store Connect takes only builds made with the iOS 27 SDK anyway.
 
