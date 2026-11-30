@@ -31,6 +31,7 @@ source_set("core") {
   ]
   deps = [
     "//base",
+    "//chrome/app:generated_resources",
     "//chrome/browser",
     "//chrome/browser:chrome_browser_application_mac",
     "//components/os_crypt/common:keychain_password_mac",
@@ -62,6 +63,7 @@ source_set("core") {
     "//components/permissions",
     "//components/prefs",
     "//components/sessions",
+    "//components/strings",
     "//components/url_formatter",
     "//components/version_info",
     "//components/web_modal",

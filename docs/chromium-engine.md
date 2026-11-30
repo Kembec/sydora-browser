@@ -57,8 +57,9 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   print): the pane is the page's `WebContentsModalDialogManager` delegate
   and host (`dialogs.mm`); with a host that is not a Views widget Chrome
   shows them over OpenArch's window.
-- Permission prompts: a sheet on the pane's window, "<site> möchte" with
-  Chrome's words per permission, Zulassen or Blockieren.
+- Permission prompts: a sheet on the pane's window in the words and
+  language of Chrome's permission bubble: "<site> wants to", a line per
+  permission, Allow or Block.
 - DevTools docked beside the page (the frontend `GetInTabWebContents`
   returns, shown in OpenArch's window) or in a window of their own
   (Chrome's dock preference `devtools.preferences.currentDockState`, set
