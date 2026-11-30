@@ -10,11 +10,34 @@ import WebKit
 struct RootView: View {
     @Bindable var browser: Browser
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// iPhone Duo's reserved regions, read over the whole display: since
+    /// iOS 27.2 a view only learns of those that lie on it, and the status
+    /// bar's column lies outside the safe area. They come a moment after the
+    /// layout they belong to, and nothing lays out again when they do, so
+    /// after each change of size they are read again a few times.
+    @State private var screenRegions = ScreenRegions()
+    @State private var windowSize = CGSize.zero
+    @State private var regionsCheck = 0
 
     var body: some View {
         let theme = SpaceTheme(hex: browser.space.colorHex)
         GeometryReader { proxy in
-            arrangement(ReservedLayout(proxy), proxy: proxy)
+            arrangement(ReservedLayout(proxy, screen: screenRegions), proxy: proxy)
+        }
+        .background {
+            GeometryReader { screen in
+                Color.clear
+                    .onAppear { screenRegions = ScreenRegions(screen) }
+                    .onChange(of: regionsCheck) { screenRegions = ScreenRegions(screen) }
+            }
+            .ignoresSafeArea()
+        }
+        .onGeometryChange(for: CGSize.self, of: \.size) { windowSize = $0 }
+        .task(id: windowSize) {
+            for delay in [0.25, 0.5, 1, 2, 4] {
+                try? await Task.sleep(for: .seconds(delay))
+                regionsCheck += 1
+            }
         }
         .background(theme.gradient.ignoresSafeArea())
         .animation(.easeOut(duration: 0.25), value: browser.space.colorHex)

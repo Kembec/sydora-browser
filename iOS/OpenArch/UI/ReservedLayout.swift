@@ -30,13 +30,16 @@ struct ReservedLayout: Equatable {
     /// The active fold, in the coordinates of the safe area.
     var fold: CGRect?
 
-    init(_ proxy: GeometryProxy) {
-        #if compiler(>=6.4)
-        guard #available(iOS 27.1, *) else { return }
+    /// Nothing reserved: the layout of any iPhone or iPad.
+    init() {}
+
+    /// `proxy` is the safe area, `screen` the regions read over the whole
+    /// display; their frames are moved into the safe area's coordinates.
+    init(_ proxy: GeometryProxy, screen: ScreenRegions) {
         let size = proxy.size
         let insets = proxy.safeAreaInsets
-        for region in proxy.reservedRegions(kind: .occlusion) {
-            let frame = region.frame
+        let origin = proxy.frame(in: .global).origin
+        for frame in screen.occlusion.map({ $0.offsetBy(dx: -origin.x, dy: -origin.y) }) {
             if frame.minX >= size.width, insets.trailing >= Self.railMinWidth,
                size.height - frame.maxY >= Self.railMinHeight {
                 rail = Rail(edge: .trailing, width: insets.trailing, top: frame.maxY)
@@ -47,10 +50,7 @@ struct ReservedLayout: Equatable {
                 band = Band(width: frame.minX, height: insets.top)
             }
         }
-        // -testFold: as if partly folded, for looking at it without a hinge.
-        let options: ReservedRegion.QueryOptions = Demo.testsFold ? .includeInactive : []
-        fold = proxy.reservedRegions(kind: .division, options: options).first?.frame
-        #endif
+        fold = screen.division.first?.offsetBy(dx: -origin.x, dy: -origin.y)
     }
 
     /// Whether the controls stay in their bar below the page.
@@ -70,5 +70,25 @@ struct ReservedLayout: Equatable {
         if band != nil { edges.insert(.top) }
         if !showsBottomBar { edges.insert(.bottom) }
         return edges
+    }
+}
+
+/// The reserved regions of the whole display, in global coordinates.
+struct ScreenRegions: Equatable {
+    var occlusion: [CGRect] = []
+    var division: [CGRect] = []
+
+    init() {}
+
+    /// `screen` covers the whole display (it ignores the safe area).
+    init(_ screen: GeometryProxy) {
+        #if compiler(>=6.4)
+        guard #available(iOS 27.1, *) else { return }
+        let origin = screen.frame(in: .global).origin
+        occlusion = screen.reservedRegions(kind: .occlusion).map { $0.frame.offsetBy(dx: origin.x, dy: origin.y) }
+        // -testFold: as if partly folded, for looking at it without a hinge.
+        let options: ReservedRegion.QueryOptions = Demo.testsFold ? .includeInactive : []
+        division = screen.reservedRegions(kind: .division, options: options).map { $0.frame.offsetBy(dx: origin.x, dy: origin.y) }
+        #endif
     }
 }

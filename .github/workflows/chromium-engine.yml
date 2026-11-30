@@ -419,6 +419,29 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: scripts/chromium-engine-ci.sh publish
 
+      # build.yml fails at "Fetch the engine" while this engine is being
+      # built, and nothing started it again: main stayed red and got no
+      # nightly until the next push. Now the newest Build of each branch, pull
+      # request and tag that failed there since shortly before this run is
+      # re-run. One waiting for another engine fails again, which does no harm.
+      - name: Re-run the builds that waited for this engine
+        continue-on-error: true
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          started="$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .created_at)"
+          since="$(date -u -d "$started - 30 minutes" +%Y-%m-%dT%H:%M:%SZ)"
+          ids="$(gh api --paginate "repos/$GH_REPO/actions/workflows/build.yml/runs?created=%3E%3D$since&per_page=100" \
+            --jq '.workflow_runs[] | [.id, .event, .head_branch, .created_at, .conclusion] | @tsv' |
+            sort -t$'\t' -k4,4r | awk -F'\t' '!seen[$2 FS $3]++ && $5 == "failure" { print $1 }')"
+          for id in $ids; do
+            if gh api "repos/$GH_REPO/actions/runs/$id/jobs" \
+                --jq '.jobs[].steps[]? | select(.name == "Fetch the engine" and .conclusion == "failure") | .name' | grep -q .; then
+              echo "Re-running Build $id"
+              gh run rerun "$id" --failed || echo "::warning::Build $id could not be re-run"
+            fi
+          done
+
       - name: Delete the remaining build trees
         continue-on-error: true
         run: scripts/chromium-engine-ci.sh drop-artifacts engine-state-

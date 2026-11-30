@@ -1,8 +1,24 @@
 # OpenArch for iPhone and iPad: the shared package's tests and the app's
-# self-test in the simulator on every push; on main, once both pass, an
-# archive with automatic (cloud) signing goes to TestFlight, as in Hackler.
-# CFBundleShortVersionString is MARKETING_VERSION from the project,
-# CFBundleVersion the run number.
+# self-test in the simulator on every push. Once both pass, an archive with
+# automatic (cloud) signing goes to TestFlight: a nightly on every such push to
+# main, a release on a tag ios-v<version> (git tag ios-v1.0.2 && git push
+# origin ios-v1.0.2), or by hand. CFBundleVersion is the run number;
+# CFBundleShortVersionString:
+#   tag ios-v1.0.2        1.0.2
+#   manual run            the version entered there, else as on main
+#   main                  the version after the newest ios-v* tag (1.0.3 after
+#                         ios-v1.0.2), or MARKETING_VERSION from the project
+#                         if that is higher
+# Once a version is out, App Store Connect refuses further builds of it (as
+# happened to the nightlies after 1.0.1): the nightlies move on to the next
+# version by themselves once its release is tagged. The Mac app's tags are
+# v*, so the two don't trigger each other.
+#
+# Everything builds with Xcode 27 (iOS 27 SDK) on the xcode-27 runner image,
+# as in Hackler: the iPhone Duo layout (ReservedLayout.swift) is only compiled
+# with Swift 6.4 / Xcode 27.1 or later, and from April 2027 App Store Connect
+# only takes builds made with the iOS 27 SDK (ITMS-90725). The macos-26 image
+# tops out at Xcode 26.6 / iOS 26.5 SDK, which left the Duo layout out.
 #
 # The archive signs with a fixed "Apple Development" certificate imported into
 # a temporary keychain. Without it, automatic signing would create a new
@@ -18,23 +34,34 @@ name: iOS
 
 on:
   push:
+    branches: ["**"]
+    tags: ["ios-v*"]
     paths: ["iOS/**", "Shared/**", "relay/relay.js", "relay/test/serve.mjs", ".github/workflows/ios.yml"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version for TestFlight, e.g. 1.0.2 (empty: as a nightly on main)"
+        type: string
+        default: ""
 
-# On main a newer push waits instead of cancelling, so no upload to
-# TestFlight is cut off halfway.
+# On main, a tag or a manual run a newer run waits instead of cancelling, so
+# no upload to TestFlight is cut off halfway; on another branch a newer push
+# replaces the older.
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.ref != 'refs/heads/main' && github.event_name != 'workflow_dispatch' }}
 
 jobs:
   # The sharing format, crypto and relay client (docs/sharing.md).
   shared:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: '27'
       - name: Toolchain
         run: |
           xcodebuild -version
@@ -45,10 +72,13 @@ jobs:
   # OpenArch for iPhone and iPad, built for the simulator (no signing) and
   # put through its self-test there.
   app:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: '27'
       - name: Build
         run: |
           xcodebuild -version
@@ -128,9 +158,12 @@ jobs:
           path: screenshots
           retention-days: 7
 
-  # Skips the upload (instead of failing) until the secrets are set.
+  # Only for a release (tag ios-v* or manual run); skips the upload (instead
+  # of failing) until the secrets are set.
   secrets:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/ios-v')))
     runs-on: ubuntu-latest
     outputs:
       ok: ${{ steps.check.outputs.ok }}
@@ -149,15 +182,39 @@ jobs:
   testflight:
     needs: [shared, app, secrets]
     if: needs.secrets.outputs.ok == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       TEAM_ID: 5QAM4Z73EV
     steps:
       - uses: actions/checkout@v4
-      - uses: maxim-lobanov/setup-xcode@v1
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
-          xcode-version: latest-stable
+          xcode-version: '27'
+      - name: Version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          xcodebuild -version
+          if [[ "$GITHUB_REF" == refs/tags/ios-v* ]]; then
+            version="${GITHUB_REF#refs/tags/ios-v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"
+          else
+            project="$(grep -m1 -oE 'MARKETING_VERSION = [^;]+' iOS/OpenArch.xcodeproj/project.pbxproj | cut -d' ' -f3)"
+            released="$(git ls-remote --tags --refs origin 'ios-v*' | sed 's|.*refs/tags/ios-v||' | grep -E '^[0-9]+(\.[0-9]+){0,2}$' | sort -V | tail -1)"
+            version="$project"
+            if [ -n "$released" ]; then
+              IFS=. read -r major minor patch <<< "$released"
+              next="$major.${minor:-0}.$(( ${patch:-0} + 1 ))"
+              version="$(printf '%s\n' "$project" "$next" | sort -V | tail -1)"
+            fi
+            echo "Newest release tag: ${released:-none}, project: $project"
+          fi
+          # App Store Connect takes up to three numbers: 1.0.2, not 1.0.2-beta.
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "::error::'$version' is not a version like 1.0.2" >&2; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "OpenArch $version (${{ github.run_number }})"
       - name: App Store Connect key
         env:
           ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
@@ -195,7 +252,11 @@ jobs:
             -authenticationKeyID "${{ secrets.ASC_API_KEY_ID }}" \
             -authenticationKeyIssuerID "${{ secrets.ASC_API_ISSUER_ID }}" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -n 200
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -n 200
+          sdk="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$RUNNER_TEMP"/OpenArch.xcarchive/Products/Applications/OpenArch.app/Info.plist)"
+          echo "Built with the $sdk SDK"
+          # Below iOS 27.1 the iPhone Duo layout would be left out silently.
+          [[ "$sdk" =~ ^iphoneos(2[89]|[3-9][0-9]|27\.[1-9]) ]] || { echo "::error::$sdk is older than iOS 27.1: the iPhone Duo layout would be missing" >&2; exit 1; }
       - name: Upload to TestFlight
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
