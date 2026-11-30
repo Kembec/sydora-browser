@@ -136,8 +136,14 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   (chromiumdash) starts its engine build; once its release is out, OpenArch
   is built on it and the new `VERSION` goes to main as a pull request that
   merges itself (branch `update-chrome-engine`, OpenArch's GitHub App). A
-  failed build fails the daily run until `engine/chromium` is fixed for the
-  new Chrome.
+  failed engine build is started once more; a second failure fails the
+  daily run until `engine/chromium` is fixed for the new Chrome.
+- `.github/workflows/security-release.yml`, daily and when `VERSION`
+  changes on main (`scripts/security-release.sh`,
+  `scripts/chrome-cves.py`): when main runs on a newer Chrome than the
+  newest version tag and Chrome fixed a CVE rated High or Critical in
+  between (Chrome Releases blog), main is tagged with the next patch version
+  and `build.yml` publishes it as the Stable release, the CVEs in its notes.
 - Signing: `App/build.sh` signs Chrome's helpers with OpenArch's
   entitlements by name (Renderer and GPU: JIT; Plugin and the plain
   helper: also other signers' code; Alerts: none).

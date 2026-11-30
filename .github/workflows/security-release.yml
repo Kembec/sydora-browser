@@ -1,0 +1,75 @@
+name: Security release
+
+# Brings Chrome's security fixes to the Stable channel. Every day, and
+# whenever engine/chromium/VERSION changes on main (the update pull request
+# of update-chromium-engine.yml has merged): when main runs on a newer Chrome
+# than the newest version tag, and Chrome fixed at least one CVE rated High
+# or Critical in between (scripts/security-release.sh, from the Chrome
+# Releases blog), main is tagged with the next patch version (v0.5.0 ->
+# v0.5.1). build.yml builds, notarizes and publishes that tag as the Stable
+# release, which every OpenArch on the Stable channel installs.
+#
+# The release is made here first, as a pre-release with the CVEs as its
+# notes (GitHub adds the pull requests since the previous tag); the Stable
+# channel ignores pre-releases. build.yml keeps those notes, adds the app and
+# makes it the latest release. If that build fails, the tag stays and no
+# other one follows: the failed build run of the tag shows it.
+#
+# Chrome lists a version's CVEs in its stable post, a day or so after the
+# version: until then this finds none, and a later day's run makes the tag.
+#
+# A tag pushed with github.token starts no workflow, so this one starts
+# build.yml on the tag itself (workflow_dispatch, which github.token may):
+# no GitHub App needed.
+
+on:
+  push:
+    branches: [main]
+    paths: [engine/chromium/VERSION]
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+# The tag and the release; starting build.yml on the tag.
+permissions:
+  contents: write
+  actions: write
+
+# The daily run and a merge must not both tag.
+concurrency:
+  group: security-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Does main fix CVEs the newest release has?
+        id: check
+        run: scripts/security-release.sh
+
+      - name: Tag main and open its release
+        if: steps.check.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.check.outputs.tag }}
+          PREVIOUS: ${{ steps.check.outputs.previous }}
+          NOTES: ${{ steps.check.outputs.notes }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "OpenArch ${TAG#v}: security update" HEAD
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG"
+          gh release create "$TAG" --verify-tag --prerelease --latest=false \
+            --title "OpenArch ${TAG#v}" --notes-file "$NOTES" \
+            --generate-notes --notes-start-tag "$PREVIOUS"
+          gh workflow run build.yml --ref "$TAG"
+          echo "::notice::Tagged $TAG and started build.yml on it, which publishes it"

@@ -163,9 +163,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # Only tidying up (the tree expires, and publish deletes what is
+      # left): GitHub's API failing for a moment here once threw away a
+      # build that was ten hours in.
       - &drop-previous
         name: Delete the previous job's build tree
         if: steps.build.outputs.status == 'running' && env.PREVIOUS != ''
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/chromium-engine-ci.sh drop-artifacts "engine-state-$PREVIOUS"
@@ -416,4 +420,5 @@ jobs:
         run: scripts/chromium-engine-ci.sh publish
 
       - name: Delete the remaining build trees
+        continue-on-error: true
         run: scripts/chromium-engine-ci.sh drop-artifacts engine-state-
