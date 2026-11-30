@@ -46,11 +46,19 @@ ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id> scripts/upload-screenshots.sh
 
 1. `website/datenschutz/`: have the text checked, merge, and open https://openarch.app/datenschutz/.
 2. Create the app record in App Store Connect, with primary language German.
-3. Archive with Xcode 27.1 or later, and upload. Since 1.0.1 the iOS workflow does this on every push to main that touches iOS/ or Shared/: the build number is the run number, MARKETING_VERSION comes from the project.
+3. Archive with Xcode 27.1 or later, and upload: the iOS workflow does this for a tag `ios-v<version>` (see below).
 
 ## TestFlight from GitHub Actions
 
-`.github/workflows/ios.yml` uploads every push to main that touches `iOS/` or `Shared/` once the tests pass; without the secrets it skips the upload. A new App Store version needs a higher `MARKETING_VERSION` in the project, as builds of a version that is out are refused.
+`.github/workflows/ios.yml` tests every push that touches `iOS/` or `Shared/`. A release goes to TestFlight with a tag, once the tests pass:
+
+```bash
+git tag ios-v1.0.2 && git push origin ios-v1.0.2
+```
+
+The tag's version becomes `CFBundleShortVersionString`, the run number the build number. A manual run (Actions → iOS → Run workflow) uploads too, with the version entered there or, left empty, `MARKETING_VERSION` from the project. Once a version is out, App Store Connect refuses further builds of it, so each release needs a new number. The Mac app's tags are `v*`, so neither triggers the other. Without the secrets the upload is skipped.
+
+All jobs run on the `xcode-27` runner image with Xcode 27, as in Hackler. Older Xcodes leave out the iPhone Duo layout (`ReservedLayout.swift`, Swift 6.4 / iOS 27.1 SDK) without an error, so the archive step fails if the SDK is older than iOS 27.1. From April 2027 App Store Connect takes only builds made with the iOS 27 SDK anyway.
 
 Repo secrets:
 
