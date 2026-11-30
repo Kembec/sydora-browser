@@ -31,12 +31,14 @@ source_set("core") {
   ]
   deps = [
     "//base",
+    "//chrome/app:generated_resources",
     "//chrome/browser",
     "//chrome/browser:chrome_browser_application_mac",
     "//components/os_crypt/common:keychain_password_mac",
     "//chrome/browser:main_extra_parts",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/devtools",
+    "//chrome/browser:file_select_helper",
     "//chrome/browser/lifetime",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles:profile_manager",
@@ -60,6 +62,8 @@ source_set("core") {
     "//components/keep_alive_registry",
     "//components/permissions",
     "//components/prefs",
+    "//components/sessions",
+    "//components/strings",
     "//components/url_formatter",
     "//components/version_info",
     "//components/web_modal",

@@ -43,7 +43,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     private var agentHost: NSHostingView<AgentContentView>!
     /// The chat beside the page (⌘E, see PageChat).
     private(set) var pageChatHost: NSHostingView<PageChatContainer>!
-    private var loadingLine: NSHostingView<PageLoadingLine>!
+    private var loadingLine: ClickThroughHostingView<PageLoadingLine>!
     private var dividers: [SplitDividerView] = []
     private let focusRing = FocusRingView()
     private let sidebarHandle = SplitDividerView()
@@ -128,7 +128,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         rootView.addSubview(pageChatHost)
         rootView.addSubview(sidebarHost)
         rootView.addSubview(focusRing)
-        loadingLine = NSHostingView(rootView: PageLoadingLine(browser: self))
+        loadingLine = ClickThroughHostingView(rootView: PageLoadingLine(browser: self))
         loadingLine.sizingOptions = []
         loadingLine.safeAreaRegions = []  // it sits under the title bar
         rootView.addSubview(loadingLine)
@@ -171,6 +171,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         }
         for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.applyTheme() }
+            }
+        }
+        // Another OpenArch window in front sends this one to the back too.
+        for name in [NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.applyTheme() }
             }
         }
@@ -234,8 +240,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         let theme = self.theme
         let glassy = library.settings.glass
         // macOS 26: Liquid Glass with the colors over it; before, frosted
-        // glass and the colors over that.
-        windowGlass?.isHidden = !glassy
+        // glass and the colors over that. The background shows the glass
+        // only while the window is in front.
         background.apply(theme, active: isFrontmost, glassTint: glassy ? library.settings.glassTint : nil)
         // The desktop shows through: in the glass look, and faintly behind
         // the theme while the window is in front.
@@ -538,14 +544,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
 
     func windowDidEndLiveResize(_ notification: Notification) {
         relayoutSoon()
+        if isSeparate { library.setNeedsSave() }
     }
 
     func windowDidMove(_ notification: Notification) {
         relayoutSoon()
+        if isSeparate { library.setNeedsSave() }
     }
 
     func windowDidChangeScreen(_ notification: Notification) {
         relayoutSoon()
+        if isSeparate { library.setNeedsSave() }
     }
 
     func windowDidChangeBackingProperties(_ notification: Notification) {
@@ -699,7 +708,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     }
 
     /// A separate window's tabs are not in the library: closing the window
-    /// (or quitting) puts them in the archive, for their home space.
+    /// puts them in the archive, for their home space. (Quitting keeps the
+    /// window: it comes back at the next launch.)
     func archiveTabs() {
         guard let homeSpace else { return }
         // Top to bottom: ⌘⇧T brings the bottom one back first and each next
@@ -708,6 +718,64 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             library.archive(tab, from: homeSpace)
         }
         library.setNeedsSave()
+    }
+
+    /// A separate window as it is now, for the next launch.
+    var separateWindowData: SeparateWindowData? {
+        guard let homeSpace, let window, !state.space.today.items.isEmpty else { return nil }
+        let screen = window.screen ?? NSScreen.screens.first { $0.frame.intersects(window.frame) }
+        return SeparateWindowData(homeSpaceID: homeSpace.id, frame: window.frame, screenID: screen?.displayUUID,
+                                  screenFrame: screen?.frame, tabs: state.space.today.items.map(\.data),
+                                  activeItemID: state.space.activeItemID)
+    }
+
+    /// Brings a saved separate window's tabs back, the one shown last in front.
+    func restoreSeparate(_ saved: SeparateWindowData) {
+        for data in saved.tabs {
+            state.space.today.insert(Item(data: data))
+        }
+        let active = saved.activeItemID.flatMap { state.space.today.find(id: $0) }
+        if let item = active ?? state.space.today.allTabs.first {
+            select(item)
+        } else {
+            layoutContent()
+        }
+    }
+
+    /// Where a saved window goes: on the display it was on (wherever that
+    /// display is now), otherwise on the display it overlaps most, otherwise
+    /// in the middle of the main display. Always fully on screen.
+    static func restoredFrame(_ saved: SeparateWindowData) -> NSRect {
+        var frame = saved.frame
+        let screens = NSScreen.screens
+        if let id = saved.screenID, let screen = screens.first(where: { $0.displayUUID == id }) {
+            if let old = saved.screenFrame {
+                frame.origin.x += screen.frame.minX - old.minX
+                frame.origin.y += screen.frame.minY - old.minY
+            }
+            return fit(frame, in: screen.visibleFrame)
+        }
+        func overlap(_ screen: NSScreen) -> CGFloat {
+            let common = screen.visibleFrame.intersection(frame)
+            return common.isNull ? 0 : common.width * common.height
+        }
+        if let screen = screens.max(by: { overlap($0) < overlap($1) }), overlap(screen) > 0 {
+            return fit(frame, in: screen.visibleFrame)
+        }
+        guard let main = NSScreen.main ?? screens.first else { return frame }
+        frame = fit(frame, in: main.visibleFrame)
+        frame.origin.x = main.visibleFrame.midX - frame.width / 2
+        frame.origin.y = main.visibleFrame.midY - frame.height / 2
+        return frame
+    }
+
+    private static func fit(_ frame: NSRect, in area: NSRect) -> NSRect {
+        var frame = frame
+        frame.size.width = min(frame.width, area.width)
+        frame.size.height = min(frame.height, area.height)
+        frame.origin.x = min(max(frame.minX, area.minX), area.maxX - frame.width)
+        frame.origin.y = min(max(frame.minY, area.minY), area.maxY - frame.height)
+        return frame
     }
 
     /// Watches a separate window's tabs: once the last one is gone (closed,
@@ -864,6 +932,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         let profile = privateProfile ?? library.profile(for: tab, in: state.space).chromium
         let url = tab.currentURL.isEmpty ? "about:blank" : tab.currentURL
         let pane = ProtectedMedia.makePage(url: url, profile: profile)
+        // With the history its last page had (it slept, or was closed).
+        tab.session?.restore(into: pane, at: tab.currentURL)
+        tab.session = nil
         configure(pane)
         tab.pane = pane
         tab.isAsleep = false
@@ -891,6 +962,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         let wasShown = visibleTabs.contains { $0 === tab }
         let hadFocus = state.activeItem === tab
         itemsByPane[ObjectIdentifier(old)] = nil
+        forgetFairPlay(old)
         old.delegate = nil
         old.hide()
         old.close()
@@ -932,6 +1004,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         }
         if let pane = tab.pane {
             itemsByPane[ObjectIdentifier(pane)] = nil
+            forgetFairPlay(pane)
             pane.delegate = nil
             pane.close()
         }
@@ -949,6 +1022,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         tab.mediaAccess = MediaAccess()
         tab.call = nil
         tab.isAsleep = false
+        tab.session = nil
         visibleTabs.removeAll { $0 === tab }
     }
 
@@ -1078,7 +1152,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         let url = InternalURL.resolve(url)
         if let pane = item.pane {
             // OpenArch's own navigations pick the engine again.
-            let engine = ProtectedMedia.engine(forAddress: url, current: pane.engine)
+            let engine = ProtectedMedia.engine(forAddress: url, current: pane)
             if engine != pane.engine {
                 replacePage(of: item, with: url, engine: engine)
             } else {
@@ -1224,9 +1298,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
 
     func sleep(_ tab: Item) {
         let url = tab.liveURL, title = tab.liveTitle
+        // Back and forward still work when it wakes up.
+        let session = tab.pane.flatMap { PageSession(of: $0, at: tab.currentURL) }
         unload(tab)
         tab.liveURL = url
         tab.liveTitle = title
+        tab.session = session
         tab.isAsleep = true
     }
 
@@ -1598,6 +1675,26 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
 
     func goBack() { activePane?.goBack() }
     func goForward() { activePane?.goForward() }
+
+    /// A click on the Back (-1) or Forward (1) button. With ⌘ the page
+    /// opens in a new tab, in the background (⌘⇧ in front), as in Chrome.
+    func historyButtonClicked(offset: Int) {
+        let modifiers = NSEvent.modifierFlags
+        guard modifiers.contains(.command) else { return offset < 0 ? goBack() : goForward() }
+        guard let url = activePane?.historyURL(atOffset: offset) else { return }
+        openInNewTab(url, after: state.activeItem, select: modifiers.contains(.shift))
+    }
+
+    /// The history menu of Back (-1) or Forward (1): a right-click on the
+    /// sidebar's buttons.
+    func historyMenu(direction: Int) -> NSMenu? {
+        HistoryMenu.menu(for: activePane, direction: direction, openInNewTab: { [weak self] offset, background in
+            guard let self, let url = activePane?.historyURL(atOffset: offset) else { return }
+            openInNewTab(url, after: state.activeItem, select: !background)
+        }, showHistory: { [weak self] in
+            self?.openChromePage("chrome://history")
+        })
+    }
     func reload() { activePane?.reload() }
 
     /// Set while OpenArch runs a Chrome command itself, so the command is
@@ -1629,6 +1726,15 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     }
 
     private(set) var toast: ToastWindow?
+    /// Pages whose track or video OpenArch could not play, told once.
+    private var fairPlayFailures = Set<ObjectIdentifier>()
+
+    /// |page| closes: what OpenArch plays for it stops with it.
+    private func forgetFairPlay(_ page: any OACPage) {
+        FairPlay.shared.pageGone(page)
+        ProtectedVideo.shared.pageGone(page)
+        fairPlayFailures.remove(ObjectIdentifier(page))
+    }
 
     func showToast(_ text: String, symbol: String = "checkmark.circle.fill", action: ToastAction? = nil,
                    closable: Bool = false) {
@@ -1764,7 +1870,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             peek.open(url, from: source)
             return
         }
-        openInNewTab(url, after: item(for: pane), select: !background)
+        let tab = openInNewTab(url, after: item(for: pane), select: !background)
+        // A ⌘-clicked link loads right away, so its page is there when you
+        // come to the tab.
+        if background { loadInBackground(tab) }
     }
 
     func pane(_ pane: any OACPage, wantsToOpenExternalURL url: String) {
@@ -1776,7 +1885,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// A Chromium page going to a streaming service: the tab moves to
     /// WebKit at that address, in its place (a POST stays).
     func pane(_ pane: any OACPage, shouldHandOffNavigationToURL url: String, method: String) -> Bool {
-        guard let item = item(for: pane), ProtectedMedia.handsOff(from: pane.engine, to: url, method: method) else { return false }
+        guard let item = item(for: pane), ProtectedMedia.handsOff(from: pane, to: url, method: method) else { return false }
         DispatchQueue.main.async {
             MainActor.assumeIsolated { [weak self] in
                 guard let self, item.pane === pane else { return }
@@ -1824,6 +1933,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     func paneDidClose(_ pane: any OACPage) {
         // The page closed itself (window.close()) or its browser went away;
         // while OpenArch quits, every browser goes, and the tabs stay.
+        forgetFairPlay(pane)
         guard !library.isFrozen, let item = item(for: pane) else { return }
         itemsByPane[ObjectIdentifier(pane)] = nil
         item.pane = nil
@@ -1934,6 +2044,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     }
 
     func pane(_ pane: any OACPage, consoleMessage message: String, source: String, line: Int) {
+        if FairPlay.shared.receive(message, from: pane) || ProtectedVideo.shared.receive(message, from: pane) { return }
         let zapPrefix = "__openarch_zap__"
         if message.hasPrefix(zapPrefix), let editor = BoostPanelController.current?.model, editor.item === item(for: pane) {
             if message.hasPrefix(zapPrefix + " ") {
@@ -1979,8 +2090,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if message.hasPrefix(prefix), let item = item(for: pane),
            let data = message.dropFirst(prefix.count).data(using: .utf8),
            let state = try? JSONSerialization.jsonObject(with: data) as? [String: Bool] {
-            item.isAudible = state["audible"] ?? false
+            // Chromium hears nothing of what OpenArch plays with FairPlay.
+            item.isAudible = (state["audible"] ?? false) || FairPlay.shared.isPlaying(in: pane)
+                || ProtectedVideo.shared.isPlaying(in: pane)
             item.isMuted = state["muted"] ?? false
+            FairPlay.shared.muteChanged(in: pane)
+            ProtectedVideo.shared.muteChanged(in: pane)
             return
         }
         SelfTest.current?.consoleMessage(message, from: item(for: pane))
@@ -2070,12 +2185,49 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         guard let pane = item.pane else { return }
         item.isMuted.toggle()
         pane.setAudioMuted(item.isMuted)
+        FairPlay.shared.muteChanged(in: pane)
+        ProtectedVideo.shared.muteChanged(in: pane)
+    }
+}
+
+// MARK: - Streaming services in Chromium
+
+extension BrowserWindowController: FairPlayHost {
+    func fairPlayIsMuted(_ page: any OACPage) -> Bool {
+        item(for: page)?.isMuted ?? false
+    }
+
+    func fairPlay(_ page: any OACPage, isPlaying: Bool) {
+        item(for: page)?.isAudible = isPlaying
+    }
+
+    /// Picture in Picture's "back to the tab": the tab, in front.
+    func fairPlayBackToTab(_ page: any OACPage) {
+        guard let item = item(for: page) else { return }
+        if state.activeItem !== item { select(item) }
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    /// The track or video did not play in Chromium (the service changed its
+    /// player, or OpenArch's part failed): Safari's engine plays it. Once
+    /// per page.
+    func fairPlayFailed(_ page: any OACPage) {
+        guard let item = item(for: page), fairPlayFailures.insert(ObjectIdentifier(page)).inserted else { return }
+        let service = ProtectedMediaSites().serviceName(for: item.currentURL) ?? L("Diese Seite")
+        showToast(L("%@ spielt in Chromium gerade nicht", service), symbol: "exclamationmark.circle.fill",
+                  action: ToastAction(title: L("Mit Safaris Engine öffnen")) { [weak self, weak item] in
+                      guard let self, let item, item.pane === page else { return }
+                      let url = item.currentURL
+                      ProtectedMedia.choose(.webKit, for: url)
+                      self.replacePage(of: item, with: url, engine: .webKit)
+                  }, closable: true)
     }
 }
 
 // MARK: - Views
 
-final class BrowserWindow: NSWindow {
+final class BrowserWindow: TitleBarWindow {
     /// The background self-test keeps its window behind all others.
     override func makeKeyAndOrderFront(_ sender: Any?) {
         if AppPaths.isSelfTest {
@@ -2139,4 +2291,14 @@ final class FocusRingView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+extension NSScreen {
+    /// The display's UUID: stays the same across launches and when the
+    /// displays are rearranged or plugged in again.
+    var displayUUID: String? {
+        guard let number = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
 }

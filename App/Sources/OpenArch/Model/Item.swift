@@ -121,6 +121,9 @@ final class Item: Identifiable {
     var isAsleep = false
     /// When its page was last made (shown, or loaded in the background).
     var loadedAt: Date?
+    /// The back/forward history its next page starts with: the one it went
+    /// to sleep with, or closed with before it came back from the archive.
+    @ObservationIgnored var session: PageSession?
     /// A small picture of the page for the ⌃Tab switcher (memory only).
     var snapshot: NSImage?
     /// Live folders: what fills them, and how the last refresh went.
@@ -321,6 +324,23 @@ struct LibraryData: Codable {
     var settings: Settings?
     var archive: [ArchivedTab]?
     var selectedSpaceID: UUID?
+    /// Windows of their own (tabs dragged out of the sidebar), which come
+    /// back at the next launch where they were.
+    var separateWindows: [SeparateWindowData]? = nil
+}
+
+/// A window of its own for tabs dragged out of the sidebar, as it was saved.
+struct SeparateWindowData: Codable {
+    /// The space it came from: its profile and theme.
+    var homeSpaceID: UUID
+    var frame: CGRect
+    /// The display it was on (CGDisplay UUID) and that display's frame
+    /// then, so it goes back to the same display even after the displays
+    /// were rearranged.
+    var screenID: String?
+    var screenFrame: CGRect?
+    var tabs: [ItemData]
+    var activeItemID: UUID?
 }
 
 struct ProfileData: Codable {

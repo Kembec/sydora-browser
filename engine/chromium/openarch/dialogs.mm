@@ -19,21 +19,25 @@
 #include <string>
 #include <vector>
 
+#include "base/no_destructor.h"
 #include "base/observer_list.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/supports_user_data.h"
 #include "chrome/browser/openarch_engine_hooks.h"
 #include "chrome/browser/openarch_permission_hook.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/permissions/permission_prompt.h"
 #include "components/permissions/permission_request.h"
 #include "components/permissions/permission_uma_constants.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/web_modal/modal_dialog_host.h"
 #include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/web_modal/web_contents_modal_dialog_manager_delegate.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/rect.h"
@@ -101,10 +105,10 @@ class PaneDialogs : public base::SupportsUserData::Data,
   base::ObserverList<web_modal::ModalDialogHostObserver> observers_;
 };
 
-// OpenArch's permission prompt: a sheet on the pane's window, "<site>
-// möchte" with Chrome's own words for each permission, Zulassen or
-// Blockieren. Switching tabs takes it down; Chrome shows it again once the
-// page is back on screen.
+// OpenArch's permission prompt: a sheet on the pane's window in Chrome's
+// own words and language, the words of its permission bubble: "<site> wants
+// to", a line per permission, Allow or Block. Switching tabs takes it down;
+// Chrome shows it again once the page is back on screen.
 class PanePermissionPrompt : public permissions::PermissionPrompt {
  public:
   PanePermissionPrompt(permissions::PermissionPrompt::Delegate* delegate, NSWindow* window)
@@ -112,16 +116,18 @@ class PanePermissionPrompt : public permissions::PermissionPrompt {
     NSAlert* alert = [[NSAlert alloc] init];
     std::u16string origin = url_formatter::FormatUrlForSecurityDisplay(
         delegate->GetRequestingOrigin(), url_formatter::SchemeDisplay::OMIT_HTTP_AND_HTTPS);
-    alert.messageText =
-        [NSString stringWithFormat:@"%@ möchte", openarch::ToNSString(origin)];
+    alert.messageText = openarch::ToNSString(
+        l10n_util::GetStringFUTF16(IDS_PERMISSIONS_BUBBLE_PROMPT, origin));
     NSMutableArray<NSString*>* lines = [NSMutableArray array];
     for (const auto& request : delegate->Requests()) {
       [lines addObject:[@"• " stringByAppendingString:openarch::ToNSString(
                                                          request->GetMessageTextFragment())]];
     }
     alert.informativeText = [lines componentsJoinedByString:@"\n"];
-    [alert addButtonWithTitle:@"Zulassen"];
-    [alert addButtonWithTitle:@"Blockieren"];
+    [alert addButtonWithTitle:openarch::ToNSString(
+                                  l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW))];
+    [alert addButtonWithTitle:openarch::ToNSString(
+                                  l10n_util::GetStringUTF16(IDS_PERMISSION_DENY))];
     alert_ = alert;
     std::shared_ptr<bool> alive = alive_;
     base::WeakPtr<permissions::PermissionPrompt::Delegate> target = delegate_;
@@ -212,6 +218,17 @@ void HostDialogsInPane(content::WebContents* contents, OACPane* pane) {
   auto dialogs = std::make_unique<PaneDialogs>(pane);
   manager->SetDelegate(dialogs.get());
   contents->SetUserData(kPaneDialogsKey, std::move(dialogs));
+}
+
+web_modal::WebContentsModalDialogHost* DialogHostForContents(content::WebContents* contents) {
+  if (contents) {
+    if (auto* dialogs = static_cast<PaneDialogs*>(contents->GetUserData(kPaneDialogsKey))) {
+      return dialogs;
+    }
+  }
+  // Chrome's tab dialogs observe the host they get and crash on none.
+  static base::NoDestructor<PaneDialogs> fallback(nil);
+  return fallback.get();
 }
 
 void StopHostingDialogs(content::WebContents* contents) {

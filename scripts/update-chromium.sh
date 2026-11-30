@@ -8,9 +8,11 @@
 #
 # Prints the new version when it moved the pin. In GitHub Actions it also
 # sets the outputs "updated", "version" and "previous". Needs gh signed in
-# (GH_TOKEN in Actions). Fails when the engine build for the new version
-# failed (often: a hook of engine/chromium/apply.sh no longer finds its place
-# in Chrome's code), so that shows up instead of being retried every day.
+# (GH_TOKEN in Actions). When the engine build for the new version failed,
+# it starts it once more (a lost runner, GitHub's API failing for a moment);
+# after a second failure it fails (often: a hook of engine/chromium/apply.sh
+# no longer finds its place in Chrome's code), so that shows up instead of
+# being retried every day.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -46,8 +48,9 @@ fi
 
 output "updated=false"
 title="Chromium engine $version (main)"
-state="$(gh run list --workflow chromium-engine.yml --limit 20 --json displayTitle,status,conclusion \
-  --jq "[.[] | select(.displayTitle == \"$title\")][0] | if . == null then \"none\" elif .status != \"completed\" then \"running\" else .conclusion end")"
+# The newest run's state and how many of them failed.
+read -r state failures < <(gh run list --workflow chromium-engine.yml --limit 40 --json displayTitle,status,conclusion \
+  --jq "[.[] | select(.displayTitle == \"$title\")] | (if length == 0 then \"none\" elif .[0].status != \"completed\" then \"running\" else .[0].conclusion end) + \" \" + ([.[] | select(.conclusion == \"failure\")] | length | tostring)")
 case "$state" in
   none)
     gh workflow run chromium-engine.yml --ref main -f chromium_version="$version"
@@ -59,6 +62,14 @@ case "$state" in
     # the next build for the current layer.
     gh workflow run chromium-engine.yml --ref main -f chromium_version="$version"
     echo "Chrome $version: no release $tag; started a build for the current layer" >&2 ;;
+  failure)
+    if (( failures < 2 )); then
+      gh workflow run chromium-engine.yml --ref main -f chromium_version="$version"
+      echo "Chrome $version: engine build failed; started it once more" >&2
+    else
+      echo "Chrome $version: engine build failed $failures times; fix engine/chromium for it and re-run" >&2
+      exit 1
+    fi ;;
   *)
     echo "Chrome $version: engine build ended with \"$state\"; fix engine/chromium for it and re-run" >&2
     exit 1 ;;

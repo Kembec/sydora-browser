@@ -54,6 +54,8 @@ final class WebKitPage: NSObject, OACPage {
     private var popups: [WebKitPopup] = []
     /// The configuration WebKit gave for a popup this page shows.
     private var popupConfiguration: WKWebViewConfiguration?
+    /// restoreSessionState's, until the page exists.
+    private var pendingSession: Data?
 
     init(profile: OACProfile, url: String, serviceName: String = "") {
         self.profile = profile
@@ -105,9 +107,25 @@ final class WebKitPage: NSObject, OACPage {
         webView = web
         WebKitPage.pages.setObject(self, forKey: window)
         observe(web)
-        if popupConfiguration == nil, let target = URL(string: url) {
-            web.load(URLRequest(url: target))
+        if popupConfiguration == nil {
+            // WebKit loads the page a restored history stands on by itself.
+            if let state = pendingSession { web.interactionState = state }
+            if web.backForwardList.currentItem == nil, let target = URL(string: url) {
+                web.load(URLRequest(url: target))
+            }
         }
+        pendingSession = nil
+    }
+
+    /// WebKit's own form of a page's history (Safari's closed tabs).
+    var sessionState: Data? {
+        guard let web = webView else { return pendingSession }
+        guard web.backForwardList.currentItem != nil else { return nil }
+        return web.interactionState as? Data
+    }
+
+    func restoreSessionState(_ state: Data) {
+        if webView == nil { pendingSession = state }
     }
 
     /// The page WebKit asked for with window.open: shown in a window of its
@@ -257,6 +275,18 @@ final class WebKitPage: NSObject, OACPage {
 
     func goBack() { webView?.goBack() }
     func goForward() { webView?.goForward() }
+    func historyURL(atOffset offset: Int) -> String? {
+        guard offset != 0 else { return nil }
+        return webView?.backForwardList.item(at: offset)?.url.absoluteString
+    }
+    func historyTitle(atOffset offset: Int) -> String? {
+        guard offset != 0, let item = webView?.backForwardList.item(at: offset) else { return nil }
+        return item.title?.isEmpty == false ? item.title : item.url.absoluteString
+    }
+    func go(toHistoryOffset offset: Int) {
+        guard offset != 0, let web = webView, let item = web.backForwardList.item(at: offset) else { return }
+        web.go(to: item)
+    }
     func reload() { webView?.reload() }
     func stopLoading() { webView?.stopLoading() }
 
@@ -832,6 +862,17 @@ final class WebKitPageView: WKWebView {
         let accepted = super.becomeFirstResponder()
         if accepted { MainActor.assumeIsolated { page?.didBecomeActive() } }
         return accepted
+    }
+
+    /// ⌘← and ⌘→ go back and forward when the page did not use them (a text
+    /// field moves to the start or end of the line): WebKit sends the keys
+    /// the page left once more, and then lets them by (ArrowNavigation).
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        let direction = MainActor.assumeIsolated { ArrowNavigation.direction(of: event) }
+        guard direction != 0, window?.firstResponder === self else { return false }
+        direction < 0 ? goBack() : goForward()
+        return true
     }
 
     /// "Link in neuem Fenster öffnen" opens a tab in OpenArch.

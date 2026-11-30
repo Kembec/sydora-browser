@@ -69,8 +69,9 @@ using NavigationThrottleHook = void (*)(content::NavigationThrottleRegistry& reg
 inline NavigationThrottleHook g_navigation_throttle_hook = nullptr;
 
 // Whether a page counts as the one in front, for JavaScript dialogs
-// (alert, confirm, beforeunload), which Chrome shows only for its window's
-// active tab: -1 for a page that isn't OpenArch's, else 1 (on screen) or 0.
+// (alert, confirm, beforeunload) and file choosers, which Chrome shows only
+// for its window's active tab: -1 for a page that isn't OpenArch's, else 1
+// (on screen) or 0.
 using PageForemostHook = int (*)(content::WebContents* contents);
 inline PageForemostHook g_page_foremost_hook = nullptr;
 
@@ -99,6 +100,13 @@ inline RelaunchHook g_relaunch_hook = nullptr;
 // OpenArch's pages; nullptr leaves Chrome's window for every other.
 using BrowserWindowHook = BrowserWindow* (*)(BrowserWindowInterface* browser);
 inline BrowserWindowHook g_browser_window_hook = nullptr;
+
+// Docked DevTools changed their layout (the frontend's splitter was dragged,
+// the dock side changed): DevTools fill the area beside and under the page,
+// and the page sits at the bounds the frontend asks for. Returns true for a
+// page OpenArch shows, which OpenArch then lays out; false leaves it Chrome's.
+using DevToolsLayoutHook = bool (*)(content::WebContents* inspected);
+inline DevToolsLayoutHook g_devtools_layout_hook = nullptr;
 
 }  // namespace openarch
 

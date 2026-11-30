@@ -11,9 +11,12 @@
 
 #import <AppKit/AppKit.h>
 
+#include <algorithm>
+#include <deque>
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
@@ -26,11 +29,16 @@
 #include "chrome/browser/devtools/devtools_contents_resizing_strategy.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/download/download_core_service.h"
+#include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/openarch_engine_hooks.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "base/apple/foundation_util.h"
+#include "base/pickle.h"
+#include "components/sessions/content/content_serialized_navigation_builder.h"
+#include "components/sessions/core/serialized_navigation_entry.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
@@ -69,10 +77,12 @@
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/download_manager.h"
+#include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/restore_type.h"
 #include "content/public/browser/web_contents.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
@@ -111,9 +121,12 @@
 - (BOOL)handsOffNavigationToURL:(const GURL&)url method:(NSString*)method;
 - (void)mediaAccessChangedVideo:(BOOL)video audio:(BOOL)audio;
 - (void)wantsExternalURL:(const GURL&)url;
+- (void)openHistoryEntryInNewTab:(NSInteger)offset background:(BOOL)background;
 - (void)pageColorChanged;
 - (void)devToolsClosed;
+- (void)adoptDevTools;
 - (void)layoutViews;
+- (void)makeActiveTab;
 @end
 
 namespace {
@@ -263,6 +276,7 @@ void (^g_external_tab_handler)(NSString*) = nil;
 void (^g_about_page_handler)(void) = nil;
 NSString* g_ask_about_selection_title = nil;
 void (^g_download_handler)(OACDownload*) = nil;
+void (^g_extensions_changed_handler)(void) = nil;
 void (^g_render_process_gone_handler)(NSString*, int) = nil;
 
 // Forwards a WebContents' events to its pane.
@@ -475,16 +489,48 @@ bool TakeNewTab(content::WebContents* source, const GURL& url, WindowOpenDisposi
   return pane && [pane takeNewTabWithURL:url disposition:disposition];
 }
 
+// ⌘← (-1) or ⌘→ (1), else 0.
+int HistoryArrow(NSEvent* event) {
+  NSEventModifierFlags modifiers =
+      event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagShift |
+                             NSEventModifierFlagOption | NSEventModifierFlagControl);
+  if (modifiers != NSEventModifierFlagCommand || event.charactersIgnoringModifiers.length != 1) {
+    return 0;
+  }
+  switch ([event.charactersIgnoringModifiers characterAtIndex:0]) {
+    case NSLeftArrowFunctionKey:
+      return -1;
+    case NSRightArrowFunctionKey:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
 // OpenArch's menus get the shortcuts of its pages: ⌘-keys before the page
 // (like Chrome's reserved shortcuts), any key the page leaves unhandled.
 int HandleKey(content::WebContents* source,
               const input::NativeWebKeyboardEvent& event,
               bool unhandled) {
-  if (!PaneForContents(source)) {
+  OACPane* pane = PaneForContents(source);
+  if (!pane) {
     return -1;
   }
   NSEvent* ns_event = event.os_event.Get();
   bool key_down = ns_event && ns_event.type == NSEventTypeKeyDown;
+  // ⌘← and ⌘→ go back and forward, as in Safari, unless a text field has
+  // the focus: there they move to the start or end of the line. (Not in
+  // the menu: Chrome's view would hand them to the menu and never to the
+  // page.)
+  if (!unhandled && key_down && event.GetType() == blink::WebInputEvent::Type::kRawKeyDown) {
+    if (int arrow = HistoryArrow(ns_event)) {
+      if (source->IsFocusedElementEditable()) {
+        return -1;
+      }
+      arrow < 0 ? [pane goBack] : [pane goForward];
+      return 1;
+    }
+  }
   if (!unhandled) {
     // Before the page: OpenArch's ⌘-shortcuts, else Chrome's own handling
     // (Esc leaves full screen).
@@ -621,7 +667,8 @@ class PrivatePopup : public content::WebContentsDelegate {
 };
 
 // What Chrome's window does for its tabs, for pages without one (private
-// windows' own profiles): JavaScript dialogs, new tabs and keys to OpenArch.
+// windows' own profiles): JavaScript dialogs, file choosers, new tabs and
+// keys to OpenArch.
 class PrivatePageDelegate : public content::WebContentsDelegate {
  public:
   explicit PrivatePageDelegate(content::WebContents* contents) {
@@ -679,6 +726,19 @@ class PrivatePageDelegate : public content::WebContentsDelegate {
                            const input::NativeWebKeyboardEvent& event) override {
     return HandleKey(source, event, /*unhandled=*/true) == 1;
   }
+
+  // File choosers, as Chrome's window runs them (over the pane's window).
+  void RunFileChooser(content::RenderFrameHost* render_frame_host,
+                      scoped_refptr<content::FileSelectListener> listener,
+                      const blink::mojom::FileChooserParams& params) override {
+    FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener), params);
+  }
+
+  void EnumerateDirectory(content::WebContents* source,
+                          scoped_refptr<content::FileSelectListener> listener,
+                          const base::FilePath& path) override {
+    FileSelectHelper::EnumerateDirectory(source, std::move(listener), path);
+  }
 };
 
 // The pane's own DevTools protocol client: callDevToolsMethod and
@@ -701,6 +761,18 @@ class DevToolsClient : public content::DevToolsAgentHostClient {
   }
 
   void Call(const std::string& method, base::DictValue params, Callback callback) {
+    // One screenshot at a time: Chrome takes a clipped or scaled one by
+    // emulating a smaller viewport and restoring the emulation it found
+    // when done. A second one started meanwhile finds the first one's
+    // emulation, restores that, and the page stays drawn small.
+    if (method == "Page.captureScreenshot") {
+      queued_screenshots_.push_back(Pending{method, std::move(params),
+                                            callback ? [callback copy] : nil, /*retries=*/1});
+      if (!screenshot_in_flight_) {
+        NextScreenshot();
+      }
+      return;
+    }
     Send(method, std::move(params), callback ? [callback copy] : nil, /*retries=*/1);
   }
 
@@ -757,6 +829,37 @@ class DevToolsClient : public content::DevToolsAgentHostClient {
 
  private:
 
+  void NextScreenshot() {
+    if (queued_screenshots_.empty()) {
+      screenshot_in_flight_ = false;
+      return;
+    }
+    screenshot_in_flight_ = true;
+    Pending call = std::move(queued_screenshots_.front());
+    queued_screenshots_.pop_front();
+    Callback done = call.callback;
+    base::WeakPtr<DevToolsClient> weak = weak_factory_.GetWeakPtr();
+    int turn = ++screenshot_turn_;
+    Callback next = ^(NSDictionary<NSString*, id>* result) {
+      if (done) {
+        done(result);
+      }
+      // After the restore Chrome does on answering.
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&DevToolsClient::ScreenshotDone, weak, turn));
+    };
+    // One that never answers doesn't hold up the others for good.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce(&DevToolsClient::ScreenshotDone, weak, turn), base::Seconds(10));
+    Send(call.method, std::move(call.params), [next copy], call.retries);
+  }
+
+  void ScreenshotDone(int turn) {
+    if (turn == screenshot_turn_ && screenshot_in_flight_) {
+      NextScreenshot();
+    }
+  }
+
   void Send(const std::string& method, base::DictValue params, Callback callback, int retries) {
     if (!attached_) {
       host_ = contents_ ? content::DevToolsAgentHost::GetOrCreateFor(contents_) : nullptr;
@@ -791,6 +894,9 @@ class DevToolsClient : public content::DevToolsAgentHostClient {
   bool attached_ = false;
   int last_id_ = 0;
   std::map<int, Pending> pending_;
+  std::deque<Pending> queued_screenshots_;  // waiting for the one in flight
+  bool screenshot_in_flight_ = false;
+  int screenshot_turn_ = 0;  // the screenshot in flight
   base::WeakPtrFactory<DevToolsClient> weak_factory_{this};
 };
 
@@ -816,6 +922,13 @@ namespace openarch {
 
 OACPane* PaneForWebContents(content::WebContents* contents) {
   return PaneForContents(contents);
+}
+
+void AdoptDockedDevTools(BrowserWindowInterface* browser) {
+  TabStripModel* tabs = browser ? browser->GetTabStripModel() : nullptr;
+  for (int i = 0; tabs && i < tabs->count(); i++) {
+    [PaneForContents(tabs->GetWebContentsAt(i)) adoptDevTools];
+  }
 }
 
 bool EnterPageFullScreen(content::WebContents* contents) {
@@ -860,7 +973,19 @@ void RunMenuCommand(content::WebContents* contents, const content::ContextMenuPa
 
 BrowserWindow* MakeWindowForBrowser(BrowserWindowInterface* browser);
 
+// The DevTools frontend docked beside a page asks for a new layout (its
+// splitter was dragged): the pane places the page where it asks.
+bool LayOutDevTools(content::WebContents* inspected) {
+  OACPane* pane = PaneForContents(inspected);
+  if (!pane) {
+    return false;
+  }
+  [pane layoutViews];
+  return true;
+}
+
 void InstallPaneHooks() {
+  g_devtools_layout_hook = &LayOutDevTools;
   g_context_menu_hook = &AddMenuItems;
   g_context_menu_command_hook = &RunMenuCommand;
   g_new_tab_hook = &TakeNewTab;
@@ -987,6 +1112,7 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
 @implementation OACPane {
   OACProfile* _profile;
   NSString* _initialURL;
+  NSData* _sessionState;  // -restoreSessionState:, until the tab exists
   raw_ptr<content::WebContents> _contents;  // owned by the hidden window's tab strip...
   std::unique_ptr<content::WebContents> _ownedContents;  // ...or by the pane (private pages)
   std::unique_ptr<PrivatePageDelegate> _privateDelegate;
@@ -1256,12 +1382,90 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
                                                 : NSMakeSize(1200, 800));
   [self contentsView].frame = NSMakeRect(0, 0, size.width, size.height);
   _contents->Resize(gfx::Rect(0, 0, size.width, size.height));
-  if (_initialURL.length) {
+  if (![self restoreNavigations] && _initialURL.length) {
     [self loadURL:_initialURL];
   }
   if (_visible && _hostWindow) {
     [self attachViewToWindow:_hostWindow];
+    [self makeActiveTab];
   }
+}
+
+#pragma mark The tab's history
+
+// A saved session: its version, the entry the tab is on, the number of
+// entries, then each entry as Chrome's session files hold it.
+constexpr int kSessionVersion = 1;
+// An entry larger than this goes without its page state (scroll position,
+// form values): Chrome's own limit for its session files is about the same.
+constexpr int kMaxEntryBytes = 64 * 1024;
+
+- (NSData*)sessionState {
+  if (!_contents) {
+    return _sessionState;
+  }
+  content::NavigationController& controller = _contents->GetController();
+  int count = controller.IsInitialBlankNavigation() ? 0 : controller.GetEntryCount();
+  if (count == 0) {
+    return nil;
+  }
+  // The entry a back or forward navigation is on its way to counts as where
+  // the tab is, as for Chrome's own closed tabs.
+  int pending = controller.GetPendingEntryIndex();
+  int current = pending != -1 ? pending : controller.GetLastCommittedEntryIndex();
+  base::Pickle pickle;
+  pickle.WriteInt(kSessionVersion);
+  pickle.WriteInt(std::clamp(current, 0, count - 1));
+  pickle.WriteInt(count);
+  for (int index = 0; index < count; index++) {
+    content::NavigationEntry* entry =
+        index == pending ? controller.GetPendingEntry() : controller.GetEntryAtIndex(index);
+    sessions::ContentSerializedNavigationBuilder::FromNavigationEntry(index, entry)
+        .WriteToPickle(kMaxEntryBytes, &pickle);
+  }
+  return [NSData dataWithBytes:pickle.data() length:pickle.size()];
+}
+
+- (void)restoreSessionState:(NSData*)state {
+  if (!_contents) {
+    _sessionState = [state copy];
+  }
+}
+
+// Gives the new tab the history handed to -restoreSessionState: and loads
+// the page it was on. NO when there is none, or it cannot be read.
+- (BOOL)restoreNavigations {
+  NSData* state = _sessionState;
+  _sessionState = nil;
+  if (!state.length) {
+    return NO;
+  }
+  base::PickleIterator iterator = base::PickleIterator::WithData(base::apple::NSDataToSpan(state));
+  int version = 0;
+  int current = 0;
+  int count = 0;
+  if (!iterator.ReadInt(&version) || version != kSessionVersion || !iterator.ReadInt(&current) ||
+      !iterator.ReadInt(&count) || count <= 0 || count > 1000 || current < 0 || current >= count) {
+    return NO;
+  }
+  std::vector<sessions::SerializedNavigationEntry> navigations(count);
+  for (sessions::SerializedNavigationEntry& navigation : navigations) {
+    if (!navigation.ReadFromPickle(&iterator)) {
+      return NO;
+    }
+  }
+  std::vector<std::unique_ptr<content::NavigationEntry>> entries =
+      sessions::ContentSerializedNavigationBuilder::ToNavigationEntries(navigations,
+                                                                        _contents->GetBrowserContext());
+  if (static_cast<int>(entries.size()) != count) {
+    return NO;
+  }
+  content::NavigationController& controller = _contents->GetController();
+  controller.Restore(current, content::RestoreType::kRestored, &entries);
+  // A restored tab loads when it is first shown; this one may be a
+  // background tab that is never shown before it is looked at.
+  controller.LoadIfNecessary();
+  return YES;
 }
 
 - (BrowserWindowInterface*)browser {
@@ -1274,6 +1478,21 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
     }
   }
   return nullptr;
+}
+
+// Chrome's tab strip learns which page is in front: extensions ask it for
+// the active tab (chrome.tabs.query({active: true}), a password manager's
+// popup, activeTab), and Chrome's commands act on it.
+- (void)makeActiveTab {
+  BrowserWindowInterface* browser = [self browser];
+  if (!browser) {
+    return;
+  }
+  TabStripModel* tabs = browser->GetTabStripModel();
+  int index = tabs->GetIndexOfWebContents(_contents);
+  if (index != TabStripModel::kNoTab && tabs->active_index() != index) {
+    tabs->ActivateTabAt(index);
+  }
 }
 
 #pragma mark Showing
@@ -1303,6 +1522,7 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
     return;  // attached once the tab exists
   }
   [self attachViewToWindow:window];
+  [self makeActiveTab];
   if (_activatesOnShow) {
     [NSApp activateIgnoringOtherApps:YES];
   }
@@ -1373,6 +1593,9 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
         [weakSelf toggleSidePanel:panel];
       };
       _toolbar.siteControlsHandler = [self siteControlsHandler];
+      _toolbar.historyTabHandler = ^(NSInteger offset, BOOL background) {
+        [weakSelf openHistoryEntryInNewTab:offset background:background];
+      };
     }
     CGFloat height = OAExtensionToolbar.height;
     NSRect bar = content.isFlipped
@@ -1404,23 +1627,27 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
   }
   NSRect page = frame;
   NSRect tools = NSZeroRect;
+  DevToolsContentsResizingStrategy strategy;
+  if (_devToolsFrontend &&
+      DevToolsWindow::GetInTabWebContents(_contents, &strategy) != _devToolsFrontend) {
+    // Closing (Chrome lays out once more while the frontend goes): let go.
+    [_devToolsFrontend->GetNativeView().GetNativeNSView() removeFromSuperview];
+    _frontendObserver.reset();
+    _devToolsFrontend = nullptr;
+  }
   if (_devToolsFrontend && g_devtools_dock != OACDevToolsDockWindow) {
-    CGFloat width = floor(NSWidth(frame) / 3);
-    CGFloat height = floor(NSHeight(frame) / 3);
-    switch (g_devtools_dock) {
-      case OACDevToolsDockLeft:
-        tools = NSMakeRect(NSMinX(frame), NSMinY(frame), width, NSHeight(frame));
-        page = NSMakeRect(NSMinX(frame) + width, NSMinY(frame), NSWidth(frame) - width, NSHeight(frame));
-        break;
-      case OACDevToolsDockBottom:
-        tools = NSMakeRect(NSMinX(frame), NSMinY(frame), NSWidth(frame), height);
-        page = NSMakeRect(NSMinX(frame), NSMinY(frame) + height, NSWidth(frame), NSHeight(frame) - height);
-        break;
-      default:
-        page = NSMakeRect(NSMinX(frame), NSMinY(frame), NSWidth(frame) - width, NSHeight(frame));
-        tools = NSMakeRect(NSMaxX(page), NSMinY(frame), width, NSHeight(frame));
-        break;
-    }
+    // As in Chrome: the frontend fills the frame and draws its own splitter;
+    // the page lies over it at the bounds the frontend asks for (from the
+    // frame's top left), which follow the splitter.
+    gfx::Rect toolsBounds;
+    gfx::Rect pageBounds;
+    ApplyDevToolsContentsResizingStrategy(
+        strategy, gfx::Rect(0, 0, NSWidth(frame), NSHeight(frame)), &toolsBounds, &pageBounds);
+    tools = frame;
+    page = NSMakeRect(NSMinX(frame) + pageBounds.x(),
+                      content.isFlipped ? NSMinY(frame) + pageBounds.y()
+                                        : NSMaxY(frame) - pageBounds.bottom(),
+                      pageBounds.width(), pageBounds.height());
   }
   view.frame = page;
   // The toolbar spans the page's column, beside which DevTools dock.
@@ -1439,9 +1666,12 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
       toolsView.hidden = YES;
       [toolsView removeFromSuperview];
     } else {
-      if (toolsView.superview != content) {
+      // Under the page, which covers the frontend's placeholder for it.
+      NSArray<NSView*>* views = content.subviews;
+      if (toolsView.superview != content ||
+          [views indexOfObjectIdenticalTo:toolsView] > [views indexOfObjectIdenticalTo:view]) {
         [toolsView removeFromSuperview];
-        [content addSubview:toolsView positioned:NSWindowAbove relativeTo:view];
+        [content addSubview:toolsView positioned:NSWindowBelow relativeTo:view];
       }
       toolsView.frame = tools;
       toolsView.hidden = NO;
@@ -1486,6 +1716,7 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
   if (!_contents) {
     return;
   }
+  [self makeActiveTab];
   if (_activatesOnShow) {
     [NSApp activateIgnoringOtherApps:YES];
     [_hostWindow makeKeyWindow];
@@ -1656,6 +1887,39 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
 - (void)goForward {
   if (_contents && _contents->GetController().CanGoForward()) {
     _contents->GetController().GoForward();
+  }
+}
+
+- (nullable NSString*)historyURLAtOffset:(NSInteger)offset {
+  if (!_contents || offset == 0) {
+    return nil;
+  }
+  content::NavigationEntry* entry =
+      _contents->GetController().GetEntryAtOffset(static_cast<int>(offset));
+  return entry ? openarch::ToNSString(entry->GetURL().spec()) : nil;
+}
+
+- (nullable NSString*)historyTitleAtOffset:(NSInteger)offset {
+  if (!_contents || offset == 0) {
+    return nil;
+  }
+  content::NavigationEntry* entry =
+      _contents->GetController().GetEntryAtOffset(static_cast<int>(offset));
+  return entry ? base::SysUTF16ToNSString(entry->GetTitleForDisplay()) : nil;
+}
+
+- (void)goToHistoryOffset:(NSInteger)offset {
+  if (_contents && offset != 0 && _contents->GetController().CanGoToOffset(static_cast<int>(offset))) {
+    _contents->GetController().GoToOffset(static_cast<int>(offset));
+  }
+}
+
+// ⌘-click on the toolbar's Back or Forward: that page in a new tab, in
+// the background (⌘⇧ in front), as Chrome does.
+- (void)openHistoryEntryInNewTab:(NSInteger)offset background:(BOOL)background {
+  NSString* url = [self historyURLAtOffset:offset];
+  if (url && [_delegate respondsToSelector:@selector(pane:wantsNewTabWithURL:background:)]) {
+    [_delegate pane:self wantsNewTabWithURL:url background:background];
   }
 }
 
@@ -1843,6 +2107,9 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
       [weakSelf toggleSidePanel:panel];
     };
     _toolbar.siteControlsHandler = [self siteControlsHandler];
+    _toolbar.historyTabHandler = ^(NSInteger offset, BOOL background) {
+      [weakSelf openHistoryEntryInNewTab:offset background:background];
+    };
   }
   return _toolbar;
 }
@@ -1896,11 +2163,7 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
     return;
   }
   // Chrome's commands act on the active tab of their window.
-  TabStripModel* tabs = browser->GetTabStripModel();
-  int index = tabs->GetIndexOfWebContents(_contents);
-  if (index != TabStripModel::kNoTab && tabs->active_index() != index) {
-    tabs->ActivateTabAt(index);
-  }
+  [self makeActiveTab];
   chrome::ExecuteCommand(browser, static_cast<int>(commandID));
 }
 
@@ -2138,6 +2401,7 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
   if (!_visible || !_hostWindow.isKeyWindow) {
     return;
   }
+  [self makeActiveTab];
   if ([_delegate respondsToSelector:@selector(paneDidBecomeActive:)]) {
     [_delegate paneDidBecomeActive:self];
   }
@@ -2251,25 +2515,21 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
 }
 
 + (void)setDevToolsDock:(OACDevToolsDock)dock {
-  BOOL wasWindow = g_devtools_dock == OACDevToolsDockWindow;
+  if (dock == g_devtools_dock) {
+    return;
+  }
   g_devtools_dock = dock;
-  BOOL isWindow = dock == OACDevToolsDockWindow;
   for (NSWindow* window in g_panes_by_window) {
     for (OACPane* pane in [[g_panes_by_window objectForKey:window] allObjects]) {
-      if (wasWindow != isWindow && [pane hasDevTools]) {
-        // Between docked and a window of their own: they close and open
-        // again.
+      if ([pane hasDevTools]) {
+        // Open DevTools read their dock side only when they open (their own
+        // ⋮ › Dock side aside), and lay out the page by it: they close and
+        // open again on the new side.
         [pane closeDevTools];
         __weak OACPane* weakPane = pane;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 400 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
           [weakPane showDevTools];
         });
-      } else {
-        if ([pane hasDevTools]) {
-          // DevTools' own dock menu reads it, and must not undo this choice.
-          [pane applyDevToolsDockPreference];
-        }
-        [pane layoutViews];
       }
     }
   }
@@ -2344,6 +2604,14 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
 
 + (void)setDownloadHandler:(void (^)(OACDownload*))handler {
   g_download_handler = [handler copy];
+}
+
++ (void (^)(void))extensionsChangedHandler {
+  return g_extensions_changed_handler;
+}
+
++ (void)setExtensionsChangedHandler:(void (^)(void))handler {
+  g_extensions_changed_handler = [handler copy];
 }
 
 + (BOOL)cancelDownload:(uint32_t)identifier {

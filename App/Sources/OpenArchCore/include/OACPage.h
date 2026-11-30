@@ -57,7 +57,16 @@ NS_SWIFT_UI_ACTOR
 @property(nonatomic) BOOL offersAskAboutSelection;
 /// The page's zoom in percent (100 = normal).
 @property(readonly) NSInteger zoomPercent;
+/// The page's back/forward history and where it stands in it, as its
+/// engine writes it down: what -restoreSessionState: takes on a new page of
+/// the same engine. nil while the page has not been anywhere.
+@property(readonly, nullable) NSData* sessionState;
 
+/// Before the page exists: it starts from another page's -sessionState,
+/// with its history and on the page it was on, instead of at its URL (a
+/// closed tab that comes back, a sleeping one that wakes up). A state the
+/// engine cannot read is ignored.
+- (void)restoreSessionState:(NSData*)state;
 /// Starts loading the page without showing it (a tab opened in the
 /// background).
 - (void)load;
@@ -75,6 +84,16 @@ NS_SWIFT_UI_ACTOR
 - (void)loadURL:(NSString*)url;
 - (void)goBack;
 - (void)goForward;
+/// The address of the history entry |offset| steps away (-1 the page
+/// before, 1 the page after), nil when there is none: ⌘-click on Back or
+/// Forward opens it in a new tab.
+- (nullable NSString*)historyURLAtOffset:(NSInteger)offset;
+/// The title of that history entry (its address when it has none), nil
+/// when there is none: the history menu of Back and Forward.
+- (nullable NSString*)historyTitleAtOffset:(NSInteger)offset;
+/// Goes |offset| steps through the history at once (a page picked in the
+/// history menu of Back or Forward).
+- (void)goToHistoryOffset:(NSInteger)offset;
 - (void)reload;
 - (void)stopLoading;
 - (void)executeJavaScript:(NSString*)script;

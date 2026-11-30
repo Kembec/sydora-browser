@@ -72,6 +72,14 @@ settings.keychainServiceName = SafeStorage.service
 settings.keychainAccountName = SafeStorage.account
 settings.extensionPaths = AppPaths.bundledExtensions("BuiltinExtensions")
 ProtectedContent.prepare(extensions: settings.extensionPaths)
+// Netflix in Chromium needs requests that say they come from Safari: an
+// extension of its own, loaded only while the setting is on (see
+// ProtectedVideo.safariUserAgentLoaded).
+if ProtectedVideo.wasOnAtLaunch() || (AppPaths.isSelfTest && arguments.contains("--fairplay-test")) {
+    let optional = AppPaths.bundledExtensions("OptionalExtensions")
+    settings.extensionPaths += optional
+    ProtectedVideo.safariUserAgentLoaded = !optional.isEmpty
+}
 if AppPaths.isSelfTest {
     // The probe extension checks extension APIs. The self-test window sits
     // behind other windows, so Chromium must not treat it as hidden, and its
@@ -120,6 +128,13 @@ settings.extraSwitches += ["no-first-run", "no-default-browser-check"]
 // hashes and everything else OpenArch encrypted before could not be read
 // any more: Chrome dropped the cookies and reset the extensions.
 settings.extraSwitches += ["disable-features=KeychainKeyProviderUserDataDirProtection"]
+// When an http:// address can't be reached over https, Chrome asks before
+// loading it over http in a tab-modal dialog. That dialog hangs off Chrome's
+// own window widget, which OpenArch's page windows don't have, and Chrome
+// crashed on the missing widget (TabDialogManager: CHECK(host)). Without the
+// dialog, Chrome shows the same question as a full-page warning in the page,
+// which works in OpenArch's window.
+settings.extraSwitches += ["disable-features=HttpsFirstDialogUi"]
 if let index = arguments.firstIndex(of: "--remote-debugging-port"), index + 1 < arguments.count {
     settings.remoteDebuggingPort = Int(arguments[index + 1]) ?? 0
 } else if !AppPaths.isSelfTest {

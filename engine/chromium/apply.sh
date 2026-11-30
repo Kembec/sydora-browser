@@ -168,6 +168,25 @@ edit(jsd, '''bool JavaScriptTabModalDialogManagerDelegateDesktop::IsWebContentsF
 edit(jsd, '#include "chrome/browser/ui/javascript_dialogs/javascript_tab_modal_dialog_manager_delegate_desktop.h"\n',
      '#include "chrome/browser/ui/javascript_dialogs/javascript_tab_modal_dialog_manager_delegate_desktop.h"\n' + hooks, hooks)
 
+# File choosers (<input type=file>, showOpenFilePicker): Chrome shows one
+# only for its window's active tab, and OpenArch's pages on screen aren't
+# the active tab of the hidden window holding them (any pane on screen can
+# ask). For OpenArch's pages, being on screen is what counts.
+fsh = "chrome/browser/file_select_helper.cc"
+edit(fsh, '''  if (tab && !tab->IsActivated()) {
+    RunFileChooserEnd();
+    return;
+  }''', '''  int openarch_foremost = openarch::g_page_foremost_hook  // OpenArch
+                              ? openarch::g_page_foremost_hook(web_contents_)
+                              : -1;
+  if (openarch_foremost == 0 ||
+      (openarch_foremost < 0 && tab && !tab->IsActivated())) {
+    RunFileChooserEnd();
+    return;
+  }''', "int openarch_foremost")
+edit(fsh, '#include "chrome/browser/file_select_helper.h"\n',
+     '#include "chrome/browser/file_select_helper.h"\n' + hooks, hooks)
+
 # Permission prompts of OpenArch's pages are OpenArch's.
 ppf = "chrome/browser/ui/views/permissions/permission_prompt_factory.cc"
 edit(ppf, '''    permissions::PermissionPrompt::Delegate* delegate) {
@@ -395,6 +414,84 @@ for path in ["chrome/browser/ui/read_anything/read_anything_side_panel_controlle
     header = path.replace(".cc", ".h").split("/")[-1]
     s_inc = '#include "' + path.replace(".cc", ".h") + '"\n'
     edit(path, s_inc, s_inc + hooks, hooks)
+
+# 3i. A page's context menu shows in OpenArch's window too: Chrome's looks
+# for the Views Widget around the page, which OpenArch's window doesn't
+# have, and shows nothing without one. The menu's colors come from the page.
+cocoa_menu = "chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm"
+edit(cocoa_menu, '''  if (!widget || headless::IsHeadlessMode()) {
+    return;
+  }
+
+  menu_controller_delegate_ = [[MenuControllerCocoaDelegateImpl alloc]
+      initWithParams:MenuControllerParamsForWidget(widget)];
+''', '''  if ((!widget && !openarch::g_embedder_owns_app) ||  // OpenArch
+      headless::IsHeadlessMode()) {
+    return;
+  }
+
+  menu_controller_delegate_ = [[MenuControllerCocoaDelegateImpl alloc]
+      initWithParams:widget ? MenuControllerParamsForWidget(widget)
+                            : OpenArchMenuParams(source_web_contents_)];
+''', "OpenArchMenuParams(source_web_contents_)")
+edit(cocoa_menu, '''                      views::ElementTrackerViews::GetContextForWidget(widget));
+''', '''                      widget ? views::ElementTrackerViews::GetContextForWidget(widget)
+                             : ui::ElementContext());  // OpenArch
+''', ": ui::ElementContext());  // OpenArch")
+edit(cocoa_menu, '''namespace {
+
+// Retrieves an NSMenuItem''', '''namespace {
+
+// OpenArch: MenuControllerParamsForWidget, with the page's colors.
+remote_cocoa::mojom::MenuControllerParamsPtr OpenArchMenuParams(
+    content::WebContents* contents) {
+  const ui::ColorProvider& colors = contents->GetColorProvider();
+  auto params = remote_cocoa::mojom::MenuControllerParams::New();
+  params->badge_font =
+      views::BadgePainter::GetBadgeFont(views::MenuConfig::instance().font_list)
+          .GetPrimaryFont();
+  params->badge_color = colors.GetColor(ui::kColorBadgeInCocoaMenuBackground);
+  params->badge_text_color =
+      colors.GetColor(ui::kColorBadgeInCocoaMenuForeground);
+  params->badge_horizontal_margin = views::BadgePainter::kBadgeHorizontalMargin;
+  params->badge_internal_padding = views::BadgePainter::kBadgeInternalPadding;
+  params->badge_min_height = views::BadgePainter::kBadgeMinHeightCocoa;
+  params->badge_radius = base::checked_cast<uint32_t>(
+      views::LayoutProvider::Get()->GetCornerRadiusMetric(
+          views::ShapeContextTokens::kBadgeRadius));
+  params->iph_dot_color = colors.GetColor(ui::kColorButtonBackgroundProminent);
+  return params;
+}
+
+// Retrieves an NSMenuItem''', "OpenArchMenuParams(\n    content::WebContents* contents)")
+cocoa_includes = ('#include "base/numerics/safe_conversions.h"  // OpenArch\n'
+                  '#include "components/remote_cocoa/common/menu.mojom.h"  // OpenArch\n'
+                  '#include "ui/views/badge_painter.h"  // OpenArch\n'
+                  '#include "ui/views/controls/menu/menu_config.h"  // OpenArch\n'
+                  '#include "ui/views/layout/layout_provider.h"  // OpenArch\n' + hooks)
+edit(cocoa_menu, '#include "ui/views/widget/widget.h"\n',
+     '#include "ui/views/widget/widget.h"\n' + cocoa_includes, cocoa_includes)
+
+# 3j. Docked DevTools' layout (the frontend's own splitter, its dock side)
+# reaches OpenArch, which places the page and the frontend: Chrome only
+# tells its window's DevtoolsUIController, which OpenArch's window has empty.
+dtviews = "chrome/browser/devtools/devtools_window_views.cc"
+edit(dtviews, '''  content::WebContents* inspected_web_contents = GetInspectedWebContents();
+  if (!inspected_web_contents) {
+    return;
+  }
+  BrowserWindowInterface* inspected_browser =''', '''  content::WebContents* inspected_web_contents = GetInspectedWebContents();
+  if (!inspected_web_contents) {
+    return;
+  }
+  if (openarch::g_devtools_layout_hook &&  // OpenArch
+      openarch::g_devtools_layout_hook(inspected_web_contents)) {
+    return;
+  }
+  BrowserWindowInterface* inspected_browser =''', "openarch::g_devtools_layout_hook(inspected_web_contents)")
+dt_hooks = '#include "chrome/browser/openarch_engine_hooks.h"  // nogncheck\n'
+edit(dtviews, '#include "chrome/browser/devtools/devtools_window.h"\n',
+     '#include "chrome/browser/devtools/devtools_window.h"\n' + dt_hooks, dt_hooks)
 
 # 3b. Chrome's keychain item can be named at run time, so the engine uses
 # OpenArch's ("OpenArch Safe Storage").

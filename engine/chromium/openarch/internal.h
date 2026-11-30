@@ -23,6 +23,9 @@ class Profile;
 namespace content {
 class WebContents;
 }
+namespace web_modal {
+class WebContentsModalDialogHost;
+}
 
 @interface OACProfile (Internal)
 /// Chrome's profile, once loaded (nullptr before).
@@ -50,6 +53,11 @@ void InstallPaneHooks();
 // The pane showing |contents|, if OpenArch shows it.
 OACPane* PaneForWebContents(content::WebContents* contents);
 
+// Chrome docked DevTools for a page of |browser| (opened by Chrome itself:
+// Inspect, the console, its own shortcut): the pane shows them beside the
+// page.
+void AdoptDockedDevTools(BrowserWindowInterface* browser);
+
 // A page's full screen: its own window on its own full screen space. Enter
 // returns false when OpenArch does not show |contents|.
 bool EnterPageFullScreen(content::WebContents* contents);
@@ -61,6 +69,9 @@ bool IsPageFullScreen(content::WebContents* contents);
 NSWindow* DialogWindowForPane(OACPane* pane);
 void HostDialogsInPane(content::WebContents* contents, OACPane* pane);
 void StopHostingDialogs(content::WebContents* contents);
+// The host of |contents|' tab-modal dialogs (FedCM sign-in, ...), for
+// Chrome's window: the pane's, or one over the main window; never null.
+web_modal::WebContentsModalDialogHost* DialogHostForContents(content::WebContents* contents);
 void InstallDialogHooks();
 
 // The Browser whose tab strip holds a profile's pages (with OpenArch's own

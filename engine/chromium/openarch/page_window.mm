@@ -317,8 +317,9 @@ class PageWindow : public BrowserWindow {
     return window ? gfx::ScreenRectFromNSRect(window.frame) : gfx::Rect();
   }
   // Chrome's window is never shown, hidden, moved or activated: OpenArch's
-  // windows do that themselves.
-  void Show() override {}
+  // windows do that themselves. Chrome shows its window when it has docked
+  // DevTools into it (DevToolsWindow::Show): the pane takes them instead.
+  void Show() override { AdoptDockedDevTools(browser_); }
   void Hide() override {}
   bool IsVisible() const override { return true; }
   void ShowInactive() override {}
@@ -412,12 +413,14 @@ class PageWindow : public BrowserWindow {
   }
   bool HandleKeyboardEvent(const input::NativeWebKeyboardEvent&) override { return false; }
   std::unique_ptr<FindBar> CreateFindBar() override { return std::make_unique<SilentFindBar>(); }
+  // The pane's host, as for the page's web-modal dialogs: Chrome's tab
+  // dialogs (FedCM's sign-in) observe it and crash on none.
   web_modal::WebContentsModalDialogHost* GetWebContentsModalDialogHost() override {
-    return nullptr;
+    return DialogHostForContents(browser_->GetTabStripModel()->GetActiveWebContents());
   }
   web_modal::WebContentsModalDialogHost* GetWebContentsModalDialogHostFor(
-      content::WebContents*) override {
-    return nullptr;
+      content::WebContents* contents) override {
+    return DialogHostForContents(contents);
   }
   void ShowAvatarBubbleFromAvatarButton(bool) override {}
   void ShowHatsDialog(const std::string&,

@@ -34,7 +34,7 @@ Open `iOS/OpenArch.xcodeproj` in Xcode and run it; choose your team under **Sign
 
 GitHub Actions builds every push (`.github/workflows/build.yml`) and publishes the newest build of `main` as the [nightly release](https://github.com/dpfaffenbauer/OpenArch/releases/tag/nightly), which OpenArch updates itself from.
 
-OpenArch's engine is an official build of Chrome's framework with OpenArch's layer and the proprietary codecs (H.264, AAC). `chromium-engine.yml` makes it on GitHub, in two to three days, as a chain of jobs, whenever the layer changes, and publishes it as the release `engine-<version>-<key>`. Once a day `update-chromium-engine.yml` looks for a newer stable Chrome, starts that build when there is one, and then opens the update as a pull request, which merges itself once the checks have passed.
+OpenArch's engine is an official build of Chrome's framework with OpenArch's layer and the proprietary codecs (H.264, AAC). `chromium-engine.yml` makes it on GitHub, in two to three days, as a chain of jobs, whenever the layer changes, and publishes it as the release `engine-<version>-<key>`. Once a day `update-chromium-engine.yml` looks for a newer stable Chrome, starts that build when there is one, and then opens the update as a pull request, which merges itself once the checks have passed. When the new Chrome fixes a security bug rated High or Critical, `security-release.yml` then tags main with the next patch version, and the Stable channel gets it as a release that lists the CVEs.
 
 ## These docs
 
