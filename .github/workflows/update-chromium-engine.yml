@@ -4,9 +4,11 @@ name: Update Chrome engine
 # OpenArch's engine on it (chromium-engine.yml, two to three days). Once that
 # has published its release, build OpenArch on it and, when that works, open
 # the update of engine/chromium/VERSION as a pull request that merges itself
-# once main's required checks have passed. A failing build (often a hook in
-# engine/chromium/apply.sh that no longer fits Chrome's code) stops here and
-# GitHub reports the failed run.
+# once main's required checks have passed. A failed engine build is started
+# once more; a second failure (often a hook in engine/chromium/apply.sh that
+# no longer fits Chrome's code) stops here and GitHub reports the failed run.
+# When the new Chrome fixes serious CVEs, security-release.yml makes a Stable
+# release of it.
 #
 # The pull request is pushed, opened and set to auto-merge with a token of
 # OpenArch's GitHub App: repository variable UPDATE_APP_CLIENT_ID (its Client
