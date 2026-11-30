@@ -64,7 +64,8 @@ jobs:
           key: engine-${{ steps.engine.outputs.tag }}-${{ steps.engine.outputs.sha }}
 
       # Until chromium-engine.yml has built the engine for this version and
-      # layer (2–3 days after a change to engine/chromium), this fails.
+      # layer (hours to 2–3 days after a change to engine/chromium), this
+      # fails; chromium-engine.yml re-runs the build once it has published.
       - name: Fetch the engine
         run: scripts/fetch-chromium-engine.sh
 
