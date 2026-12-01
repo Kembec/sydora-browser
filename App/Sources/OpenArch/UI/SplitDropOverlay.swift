@@ -37,6 +37,21 @@ final class SplitDropOverlay {
         dropView.zone = nil
         panel.orderOut(nil)
     }
+
+    /// The drop zone under |point| (on screen) while the overlay shows.
+    func zone(at point: NSPoint) -> SplitDropView.Zone? {
+        guard panel.isVisible, panel.frame.contains(point) else { return nil }
+        let local = NSPoint(x: point.x - panel.frame.minX, y: point.y - panel.frame.minY)
+        return SplitDropView.zone(at: local, in: dropView.bounds)
+    }
+
+    /// Highlights the zone under the pointer. A tab's drag data is only
+    /// for OpenArch, and AppKit may not hand it to the panel, so the drag
+    /// is followed by where the pointer is too.
+    func track(_ point: NSPoint) {
+        guard panel.isVisible else { return }
+        dropView.zone = zone(at: point)
+    }
 }
 
 final class SplitDropView: NSView {

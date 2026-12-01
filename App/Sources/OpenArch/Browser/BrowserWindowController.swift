@@ -1480,6 +1480,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
 
     private var splitDropOverlay: SplitDropOverlay?
     private var dragWatch: Timer?
+    private var dragTracking: Timer?
 
     /// Called when a tab starts being dragged out of the sidebar: shows drop
     /// zones over the page until the drag ends.
@@ -1493,6 +1494,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             let overlay = splitDropOverlay ?? SplitDropOverlay(browser: self)
             splitDropOverlay = overlay
             overlay.show(over: window.convertToScreen(contentRect), above: window)
+            // Runs during the drag too, to highlight the zone under the pointer.
+            dragTracking?.invalidate()
+            let tracking = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.splitDropOverlay?.track(NSEvent.mouseLocation) }
+            }
+            RunLoop.main.add(tracking, forMode: .common)
+            dragTracking = tracking
         }
         // Drag sessions run their own event loop; this fires once it is over.
         dragWatch?.invalidate()
@@ -1500,11 +1508,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             MainActor.assumeIsolated {
                 guard let self, NSEvent.pressedMouseButtons == 0 else { return }
                 self.dragWatch?.invalidate()
+                self.dragTracking?.invalidate()
+                let point = NSEvent.mouseLocation
+                let zone = Self.tabDropHandled ? nil : self.splitDropOverlay?.zone(at: point)
                 self.splitDropOverlay?.hide()
+                guard !Self.tabDropHandled else { return }
+                // On the page, where the overlay did not get the drop: split.
+                if let zone {
+                    self.dropForSplit(item, leading: zone.isFirst, stacked: zone.isStacked)
+                    return
+                }
                 // Dropped where no OpenArch window took it (the desktop, the
                 // other screen): the tab opens there in a window of its own.
-                let point = NSEvent.mouseLocation
-                guard !Self.tabDropHandled else { return }
                 if let other = Self.browser(at: point) {
                     // On another window's page, which does not take the drop.
                     if other !== self { other.takeDroppedOnPage(item) }

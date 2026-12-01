@@ -1984,11 +1984,13 @@ func tabDragProvider(_ item: Item) -> NSItemProvider {
     tabDragProvider(ids: [item.id])
 }
 
-/// Several selected rows: their ids, one per line.
+/// Several selected rows: their ids, one per line. Only OpenArch sees
+/// them: offered to every app, Finder took a tab dropped on the desktop and
+/// saved its id there as an "OpenArch tab" file.
 func tabDragProvider(ids: [UUID]) -> NSItemProvider {
     let provider = NSItemProvider()
     let id = Data(ids.map(\.uuidString).joined(separator: "\n").utf8)
-    provider.registerDataRepresentation(forTypeIdentifier: UTType.openArchTab.identifier, visibility: .all) { completion in
+    provider.registerDataRepresentation(forTypeIdentifier: UTType.openArchTab.identifier, visibility: .ownProcess) { completion in
         completion(id, nil)
         return nil
     }
