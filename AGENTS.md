@@ -29,6 +29,15 @@ fork of OpenArch (MIT). Anyone can read and build it. Read `README.md`,
    a change to release, update or engine scripts keeps
    `sydora/tests/distribution-guard.test.sh` passing and adds a negative
    test for any new target.
+8. **Security and privacy are contracts.** The canonical standard is
+   `sydora/security/STANDARD.md` (controls in `controls.json`, threats in
+   `THREAT-MODEL.md`); don't restate it elsewhere, link it. A change keeps
+   `sydora/scripts/check-security-standard.sh` and
+   `swift test --package-path sydora/security` passing, registers any new
+   Chromium switch, extension privilege, local endpoint or executable
+   dependency there with its control, and never weakens a control to make a
+   test pass. Vulnerability details go only to the private channel in
+   `SECURITY.md`.
 
 ## Working here
 
