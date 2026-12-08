@@ -1032,6 +1032,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         state.space = space
         library.selectedSpaceID = space.id
         library.setNeedsSave()
+        // Sydora: a space shown again refreshes its out-of-date live folders.
+        LiveFolders.shared.visibilityChanged()
         guard restoring else { return }
         if let id = space.activeItemID, let item = library.item(id: id),
            library.space(containing: item) === space || item.role == .favorites {

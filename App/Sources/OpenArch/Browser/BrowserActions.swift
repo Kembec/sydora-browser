@@ -368,6 +368,8 @@ extension BrowserWindowController {
             unload(tab)
         }
         space.profileID = profileID
+        // Sydora: its live folders refresh with the new profile's session.
+        LiveFolders.shared.visibilityChanged()
         if space === state.space {
             if let active = state.activeItem, library.space(containing: active) === space || active.role == .favorites {
                 state.activeItem = nil
@@ -402,6 +404,8 @@ extension BrowserWindowController {
         let space = library.space(id: library.selectedSpaceID) ?? library.spaces[0]
         state.space = space
         library.selectedSpaceID = space.id
+        // Sydora: an imported library's live folders start (or stop) at once.
+        LiveFolders.shared.visibilityChanged()
         if let id = space.activeItemID, let item = library.item(id: id) {
             select(item)
         } else {
