@@ -9,3 +9,8 @@ xcuserdata/
 /website/.wrangler/
 /relay/node_modules/
 __pycache__/
+
+# Local identity overrides and agent settings: never committed here.
+sydora/identity.local.env
+.claude/settings.local.json
+/App/build/

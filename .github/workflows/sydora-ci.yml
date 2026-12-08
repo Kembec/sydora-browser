@@ -1,0 +1,58 @@
+# Sydora CI. Upstream's workflows (build.yml and the rest) are disabled in
+# this repository with `gh workflow disable`: they need OpenArch's signing,
+# notarization and relay secrets and publish OpenArch releases.
+#
+# - lint: every push and PR (Linux, cheap).
+# - build: PRs and manual runs only (macOS minutes on a private repo cost
+#   10x). Ad-hoc signed; runs the Arc-import self-test, which covers the
+#   migration, per-profile isolation (separate user-data folders, re-encrypted
+#   cookies) and the persistence of Library.json across a restart.
+# Releases are NOT built here: they are signed with the maintainer's identity
+# and release key on a Mac (sydora/scripts/release.sh).
+name: Sydora CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts
+        run: shellcheck -S warning -x sydora/scripts/*.sh sydora/dev/*.sh sydora/brand.env sydora/identity.env
+      - name: Python tools
+        run: python3 -m py_compile sydora/tools/*.py
+      - name: Engine pin
+        run: |
+          source sydora/engine.lock
+          [[ "$ENGINE_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "engine.lock: bad ENGINE_SHA256"; exit 1; }
+          [[ "$ENGINE_TAG" == engine-"$CHROMIUM_VERSION"-* ]] || { echo "engine.lock: tag/version mismatch"; exit 1; }
+      - name: No secrets or personal data committed
+        # Personal patterns live only on maintainers' Macs
+        # (~/.config/sydora/leak-patterns.txt); CI checks the built-in ones.
+        run: sydora/dev/check-public.sh
+
+  build:
+    if: github.event_name != 'push'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - name: Build Sydora.app (ad hoc)
+        env:
+          SIGN_IDENTITY: "-"
+          GH_TOKEN: ${{ github.token }}
+        run: CONFIG=release App/build.sh
+      - name: Import self-test
+        run: TIMEOUT=300 sydora/dev/selftest.sh --import-test
+      - name: Full self-test (reported, not gating)
+        continue-on-error: true
+        run: TIMEOUT=240 sydora/dev/selftest.sh
