@@ -13,6 +13,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=../identity.env
 source "$ROOT/sydora/identity.env"
+# shellcheck source=lib/distribution.sh
+source "$ROOT/sydora/scripts/lib/distribution.sh"
 KEY="$RELEASE_KEY"
 DRY=0; [[ "${1:-}" == "--dry-run" ]] && DRY=1
 VERSION="$(cat "$ROOT/sydora/VERSION")"
@@ -20,6 +22,9 @@ TAG="sydora-v$VERSION"   # prefixed: upstream OpenArch tags (v0.1.0 …) live in
 REPO="$REPOSITORY"
 [[ -f "$KEY" ]] || { echo "No release key at $KEY" >&2; exit 1; }
 [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || { echo "Working tree not clean" >&2; exit 1; }
+# Before any tag, build or upload: may this checkout publish to $REPO at all?
+# (personal builds never reach a public repo; the target must be origin.)
+if [[ $DRY == 0 ]]; then sydora_publish_guard "$ROOT" "$REPO" || exit 1; fi
 
 # Build number: strictly increasing, from the commit count (reproducible
 # from the tag alone).
@@ -58,6 +63,8 @@ source "$ROOT/sydora/engine.lock"
 cat > "$OUT/manifest.json" <<JSON
 {
   "product": "$NAME",
+  "distribution": "${DISTRIBUTION:-community}",
+  "repository": "$REPO",
   "bundleID": "$BUNDLE_ID",
   "teamID": "$TEAM_ID",
   "version": "$VERSION",
@@ -72,11 +79,12 @@ cat > "$OUT/manifest.json" <<JSON
 }
 JSON
 ssh-keygen -q -Y sign -f "$KEY" -n sydora-release "$OUT/manifest.json"   # -> manifest.json.sig
-ssh-keygen -q -Y verify -f "$ALLOWED_SIGNERS" -I sydora-release -n sydora-release \
+ssh-keygen -q -Y verify -f "$ALLOWED_SIGNERS" -I "$RELEASE_PRINCIPAL" -n sydora-release \
   -s "$OUT/manifest.json.sig" < "$OUT/manifest.json"
 echo "Release $TAG built and signed in $OUT"
 if [[ $DRY == 1 ]]; then echo "(dry run: not published, tag removed)"; exit 0; fi
 KEEP_TAG=1
+sydora_publish_guard "$ROOT" "$REPO" || exit 1   # again: nothing changed during the build
 git -C "$ROOT" push origin "$TAG"
 gh release create "$TAG" --repo "$REPO" --title "$NAME $VERSION" \
   --notes "Build $BUILD, commit $COMMIT, upstream $(git -C "$ROOT" rev-parse --short upstream-main), engine $ENGINE_TAG." \

@@ -2,11 +2,16 @@
 # this repository with `gh workflow disable`: they need OpenArch's signing,
 # notarization and relay secrets and publish OpenArch releases.
 #
-# - lint: every push and PR (Linux, cheap).
-# - build: PRs and manual runs only (macOS minutes on a private repo cost
-#   10x). Ad-hoc signed; runs the Arc-import self-test, which covers the
-#   migration, per-profile isolation (separate user-data folders, re-encrypted
-#   cookies) and the persistence of Library.json across a restart.
+# - lint: every push and PR (Linux): shell scripts, Python tools, engine
+#   pin, leak check, and the distribution-guard tests (a personal build can
+#   never publish to a public repository or replace another distribution).
+# - build: every push to main, PRs and manual runs (public repository:
+#   standard runners cost nothing). Ad-hoc signed; the Arc-import self-test
+#   gates it: migration, per-profile isolation (separate user-data folders,
+#   re-encrypted cookies), Library.json persistence across a restart.
+# - The full self-test has focus-dependent checks that fail on shared
+#   runners; it runs on demand in sydora-selftest-full.yml and is not part
+#   of this gate (never hidden behind continue-on-error).
 # Releases are NOT built here: they are signed with the maintainer's identity
 # and release key on a Mac (sydora/scripts/release.sh).
 name: Sydora CI
@@ -26,7 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shell scripts
-        run: shellcheck -S warning -x sydora/scripts/*.sh sydora/dev/*.sh sydora/brand.env sydora/identity.env
+        run: shellcheck -S warning -x sydora/scripts/*.sh sydora/scripts/lib/*.sh sydora/dev/*.sh sydora/tests/*.sh sydora/brand.env sydora/identity.env
+      - name: Distribution guard tests
+        run: sydora/tests/distribution-guard.test.sh
       - name: Python tools
         run: python3 -m py_compile sydora/tools/*.py
       - name: Engine pin
@@ -40,7 +47,7 @@ jobs:
         run: sydora/dev/check-public.sh
 
   build:
-    if: github.event_name != 'push'
+    needs: lint
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -53,6 +60,5 @@ jobs:
         run: CONFIG=release App/build.sh
       - name: Import self-test
         run: TIMEOUT=300 sydora/dev/selftest.sh --import-test
-      - name: Full self-test (reported, not gating)
-        continue-on-error: true
-        run: TIMEOUT=240 sydora/dev/selftest.sh
+      - name: Distribution guard tests (macOS, with PlistBuddy)
+        run: sydora/tests/distribution-guard.test.sh
