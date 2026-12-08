@@ -9,7 +9,9 @@
 # A private fork that is allowed to contain them runs with SYDORA_PRIVATE=1,
 # which checks secrets only.
 set -uo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# The repository this script lives in; for a copy run by the pre-push hook
+# (from main, on a branch that predates sydora/dev/), the current one.
+ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null || git rev-parse --show-toplevel)"
 cd "$ROOT"
 PERSONAL="${SYDORA_LEAK_PATTERNS:-$HOME/.config/sydora/leak-patterns.txt}"
 found=0
