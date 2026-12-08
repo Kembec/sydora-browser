@@ -27,6 +27,7 @@ extension SelfTest {
         arcBackupTest()
         arcSourceFolder()
         arcProfilesImport()
+        chromeSessionFiles()
         if CommandLine.arguments.contains("--import-test") {
             importThroughModel(home: home, then: done)
         } else {
@@ -484,6 +485,28 @@ extension SelfTest {
         try? Data(#"{"version": 1, "sidebarViewPreferences": {"sidebarWidth": 268, "sidebarMode": "x"}, "windows": [], "lastFocusedSpaceID": "\#(s2)"}"#.utf8)
             .write(to: folder.appendingPathComponent("StorableWindows.json"))
         return folder
+    }
+
+    /// Sydora: Chromium's session files go before it starts, only in profile
+    /// folders; everything else stays.
+    private func chromeSessionFiles() {
+        let fm = FileManager.default
+        let data = Self.importFixtures.appendingPathComponent("session-files", isDirectory: true)
+        let profile = data.appendingPathComponent("Profile 3", isDirectory: true)
+        let other = data.appendingPathComponent("Crashpad", isDirectory: true)
+        try? fm.createDirectory(at: profile.appendingPathComponent("Sessions"), withIntermediateDirectories: true)
+        try? fm.createDirectory(at: other.appendingPathComponent("Sessions"), withIntermediateDirectories: true)
+        try? Data("{}".utf8).write(to: profile.appendingPathComponent("Preferences"))
+        try? Data("x".utf8).write(to: profile.appendingPathComponent("Sessions/Session_1"))
+        try? Data("x".utf8).write(to: profile.appendingPathComponent("Current Tabs"))
+        try? Data("x".utf8).write(to: profile.appendingPathComponent("Cookies"))
+        let removed = ChromeSessionFiles.clear(in: data)
+        expect(removed == 2 && !fm.fileExists(atPath: profile.appendingPathComponent("Sessions").path)
+               && !fm.fileExists(atPath: profile.appendingPathComponent("Current Tabs").path)
+               && fm.fileExists(atPath: profile.appendingPathComponent("Cookies").path)
+               && fm.fileExists(atPath: profile.appendingPathComponent("Preferences").path)
+               && fm.fileExists(atPath: other.appendingPathComponent("Sessions").path),
+               "Chromium's session files are cleared in profile folders only (\(removed) removed)")
     }
 
     private func arcProfilesImport() {

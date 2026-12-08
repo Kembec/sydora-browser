@@ -124,8 +124,9 @@ if AppPaths.isSelfTest {
 settings.extraSwitches += ["no-first-run", "no-default-browser-check"]
 // Keep session cookies (those without an expiry) across launches, as Arc
 // does: Chrome deletes them at start unless the profile "continues where it
-// left off". That decision reads this switch (GetSessionStartupPref);
-// --no-startup-window still keeps Chrome from restoring windows of its own.
+// left off". That decision reads this switch (GetSessionStartupPref).
+// The same switch makes Chrome restore its last session into a profile's
+// first window: ChromeSessionFiles clears that session before Chrome starts.
 settings.extraSwitches += ["restore-last-session"]
 // Chrome treats a user data folder of its own (OpenArch's, always) as a sign
 // of cookie theft: it calls the keychain key unavailable ("v10") and
@@ -145,6 +146,13 @@ if let index = arguments.firstIndex(of: "--remote-debugging-port"), index + 1 < 
 } else if !AppPaths.isSelfTest {
     // Settings › KI-Steuerung: the DevTools protocol for AI agents.
     settings.remoteDebuggingPort = AIControl.port
+}
+// Sydora: no Chromium session to restore (ChromeSessionFiles), unless
+// another Sydora already runs on this folder (it gets the launch below).
+if NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+    .allSatisfy({ $0.processIdentifier == ProcessInfo.processInfo.processIdentifier }) {
+    let removed = ChromeSessionFiles.clear(in: AppPaths.chromiumData)
+    if removed > 0 { print("[Sydora] cleared \(removed) Chromium session entries") }
 }
 guard OACEngine.start(with: settings) else {
     // Usually another OpenArch (say, a second copy of the app) already uses
