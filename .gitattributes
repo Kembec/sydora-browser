@@ -1,0 +1,3 @@
+# Sydora keeps its own versions of these when merging OpenArch
+# (sydora/scripts/sync-upstream.sh sets up the "ours" merge driver).
+README.md merge=ours

@@ -1,0 +1,51 @@
+# Sydora — instructions for coding agents
+
+This is the **public** Sydora repository: a developer-focused macOS browser,
+fork of OpenArch (MIT). Anyone can read and build it. Read `README.md`,
+`sydora/README.md` and `sydora/docs/PUBLIC-PRIVATE.md` before larger work.
+
+## Hard rules (public repository)
+
+1. **No personal data, ever.** No emails, names of people or employers,
+   Apple team/certificate ids, signing identities, bundle ids of personal
+   builds, home paths (`/Users/<name>/…`), profile names, browsing data,
+   keys or tokens — in code, docs, tests, commit messages or PR text.
+   Examples use `you@example.com`, `/Users/someone`, `com.example.sydora`.
+2. **Identity is data**: read it from `sydora/identity.env`; never hard-code
+   a name, bundle id, team or repository in scripts. Personal values belong
+   in `sydora/identity.local.env`, which is git-ignored here.
+3. **Run `sydora/dev/check-public.sh` before every commit and push**; it must
+   print `clean`. Never bypass the pre-push hook.
+4. **Never push to `upstream`** (OpenArch). Its push URL is disabled on purpose.
+5. **Never touch everyday data**: run development builds with
+   `sydora/dev/run.sh` (isolated data folder) and tests with
+   `sydora/dev/selftest.sh`. Do not open, copy or modify
+   `~/Library/Application Support/<NAME>` of an installed build, Arc's
+   folder, or the keychain items, unless the user asks for that exact thing.
+6. Secrets (`~/.config/sydora/release_ed25519`, certificates) are never read
+   into the conversation, copied or committed.
+
+## Working here
+
+- Layout: `App/` (Swift/AppKit/SwiftUI on Chrome's framework, OpenArch's),
+  `engine/chromium/` (OpenArch's Chromium layer), `sydora/` (everything
+  Sydora adds). Keep changes outside `sydora/` small and mark them with a
+  `// Sydora:` comment where behaviour differs from OpenArch.
+- Build: `App/build.sh` (debug) or `CONFIG=release App/build.sh`. With
+  Swift 6.2.x the release build falls back to the debug configuration
+  (`sydora/docs/KNOWN-ISSUES.md`).
+- Verify: `sydora/dev/selftest.sh --import-test` must end `DONE failures=0`;
+  the full `sydora/dev/selftest.sh` has a few focus-dependent checks that
+  fail on a busy Mac (documented in KNOWN-ISSUES).
+- Performance work: measure before and after, write the numbers in the
+  commit and `sydora/docs/PERFORMANCE.md`. The main thread must not run
+  SQLite scans, JSON encoding of the library, image encoding or disk writes
+  on hot paths (typing, tab switches, page events).
+- Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`),
+  author `Kembec <121464889+Kembec@users.noreply.github.com>` (set in this
+  clone's git config; never a personal email).
+- Upstream merges: `sydora/scripts/sync-upstream.sh` on a branch, review,
+  PR. Never rewrite `upstream-main`.
+- UI strings are German source strings with translations in
+  `App/Resources/*.lproj/Localizable.strings` (OpenArch's convention);
+  add every new string to all five.
