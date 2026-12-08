@@ -1,0 +1,158 @@
+# Sydora security release gate (RF-006). Every push to main, every PR and by
+# hand. Read-only token; nothing here signs, publishes or uses a secret.
+# The chain and what each job proves: sydora/docs/RELEASE-SECURITY.md.
+#
+# - secret-scan: gitleaks over the whole history (all fetched refs); reviewed
+#   false positives by fingerprint in sydora/security/gitleaks-ignore.txt.
+# - actions-hardening: SHA-pinned actions, no pull_request_target,
+#   least-privilege permissions in sydora-*.yml (sydora/scripts/check-actions.sh).
+# - dependency-pins: no @latest / unpinned npx / curl|sh / unpinned pip,
+#   lockfiles present (sydora/scripts/check-dependency-pins.sh).
+# - entitlements: no hardened-runtime exception without a written reason
+#   (sydora/scripts/check-entitlements.sh + sydora/security/entitlements-allowlist.txt).
+# - release-gate-tests: the scripts above and update.sh's refusals
+#   (sydora/tests/release-gate.test.sh, distribution-guard.test.sh); on Linux
+#   and on macOS (codesign, PlistBuddy, ditto paths).
+# - security-standard: sydora/scripts/check-security-standard.sh, its tests,
+#   the Chromium watch tests and swift test of sydora/security (macOS).
+# - privacy-engine: cargo test --locked of sydora/privacy.
+# - sbom: SPDX SBOM of the repository with a pinned, checksum-verified syft
+#   (sydora/scripts/sbom.sh), kept as an artifact.
+# Tools are downloaded at an exact version and run only if their SHA-256
+# matches the one written here; actions are pinned to commit SHAs.
+name: Sydora security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sydora-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  # gitleaks_8.30.1_linux_x64.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (pinned, checksum-verified)
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan the full history
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --log-opts="--all" --redact --no-banner \
+            --gitleaks-ignore-path sydora/security/gitleaks-ignore.txt --exit-code 1 .
+
+  actions-hardening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sydora/scripts/check-actions.sh
+
+  dependency-pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sydora/scripts/check-dependency-pins.sh
+
+  entitlements:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sydora/scripts/check-entitlements.sh
+
+  release-gate-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ShellCheck (gate scripts)
+        if: runner.os == 'Linux'
+        run: |
+          shellcheck -S warning -x sydora/scripts/check-*.sh sydora/scripts/sbom.sh \
+            sydora/scripts/update.sh sydora/scripts/lib/distribution.sh sydora/tests/release-gate.test.sh
+      - name: Release gate tests
+        run: sydora/tests/release-gate.test.sh
+      - name: Distribution guard tests
+        run: sydora/tests/distribution-guard.test.sh
+
+  sbom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: SPDX SBOM (syft, pinned and checksum-verified by sbom.sh)
+        run: sydora/scripts/sbom.sh --tools "$RUNNER_TEMP/syft" --out "$RUNNER_TEMP/sbom.spdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-spdx-${{ github.sha }}
+          path: ${{ runner.temp }}/sbom.spdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+  security-standard:
+    # The canonical standard (sydora/security/STANDARD.md): registry, threat
+    # model, Chromium switches, extension privileges, pins and telemetry are
+    # checked; the checker's own negative tests run; the SydoraSecurity
+    # package's tests (launch policy, AI-control seal, agent gateway) run.
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Standard checker
+        run: sydora/scripts/check-security-standard.sh
+      - name: Standard checker tests
+        run: sydora/tests/security-standard.test.sh
+      - name: Chromium security watch tests
+        run: sydora/tests/chromium-security.test.sh
+      - name: SydoraSecurity tests
+        run: swift test --package-path sydora/security
+
+  privacy-engine:
+    # sydora/privacy (adblock-rust wrapper, signed list updates). The
+    # toolchain comes from sydora/privacy/rust-toolchain.toml; --locked keeps
+    # the reviewed Cargo.lock. Real-list tests skip without SYDORA_PRIVACY_LISTS.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: cargo test
+        working-directory: sydora/privacy
+        run: cargo test --locked

@@ -60,9 +60,13 @@ ZIP="$NAME-$VERSION.zip"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/$ZIP"
 SHA="$(shasum -a 256 "$OUT/$ZIP" | awk '{print $1}')"
 source "$ROOT/sydora/engine.lock"
+ISSUED="$(date -u +%s)"   # freshness: update.sh refuses expired or >90-day-old manifests
 cat > "$OUT/manifest.json" <<JSON
 {
   "product": "$NAME",
+  "channel": "$SYDORA_RELEASE_CHANNEL",
+  "issuedAt": $ISSUED,
+  "expiresAt": $((ISSUED + SYDORA_MANIFEST_MAX_AGE_DAYS * 86400)),
   "distribution": "${DISTRIBUTION:-community}",
   "repository": "$REPO",
   "bundleID": "$BUNDLE_ID",
