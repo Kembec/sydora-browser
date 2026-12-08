@@ -380,12 +380,33 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             }
         }
         layoutDividers(frames: frames, content: content)
+        background.setPageColor(framePageColor)
         layoutPageChat()
         layoutFocusRing(frames: frames)
         layoutLoadingLine(frames: frames)
         floatingSidebar.layout()
         peek.layout()
         manageSpaces.layout()
+    }
+
+    /// With the sidebar hidden, a lone page lends its color to the frame
+    /// around it (PageColor); nil keeps the space's theme or glass.
+    var framePageColor: NSColor? {
+        guard !state.sidebarVisible, visibleTabs.count == 1, let item = visibleTabs.first,
+              item === state.activeItem, item.kind == .tab else { return nil }
+        return item.pageColor
+    }
+
+    /// Reads |item|'s page color again and shows it if the frame takes it.
+    func samplePageColor(_ item: Item) {
+        guard item.kind == .tab, let pane = item.pane else { return }
+        PageColor.sample(pane) { [weak self, weak item] color in
+            guard let self, let item else { return }
+            item.pageColor = color
+            if self.visibleTabs.contains(where: { $0 === item }) {
+                self.background.setPageColor(self.framePageColor)
+            }
+        }
     }
 
     func paneFrames(in rect: NSRect) -> [NSRect] {
@@ -804,6 +825,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     func windowDidBecomeMain(_ notification: Notification) {
         (NSApp.delegate as? AppDelegate)?.browserBecameActive(self)
         applyTheme()
+        if !state.sidebarVisible, let item = state.activeItem {
+            samplePageColor(item)
+        }
     }
 
     func windowDidResignMain(_ notification: Notification) {
@@ -860,6 +884,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             agentSession(for: item).isUnread = false
         }
         layoutContent()
+        // A page may have changed its colors while in the background.
+        if !state.sidebarVisible {
+            samplePageColor(item)
+        }
         if focus {
             if item.kind == .agent {
                 focusAgentChat(item)
@@ -1783,6 +1811,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         state.sidebarVisible.toggle()
         state.downloadStack.dismiss()
         layoutContent()
+        if !state.sidebarVisible, let item = state.activeItem {
+            samplePageColor(item)
+        }
     }
 
     /// The sidebar moved to the other side (Settings › Allgemein › Sidebar):
@@ -2047,6 +2078,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if started, let item = item(for: pane) {
             item.screenShare = nil
             item.call = nil
+        }
+        // A loaded document brings its own colors; read only when the frame
+        // shows them (hiding the sidebar or showing a tab reads them too).
+        if !started, !state.sidebarVisible, let item = item(for: pane), visibleTabs.contains(where: { $0 === item }) {
+            samplePageColor(item)
         }
         // Boosts go in as early as the page allows and again once it is
         // complete (the style sheet is replaced, the script runs once).

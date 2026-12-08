@@ -111,6 +111,9 @@ final class Item: Identifiable {
     /// Chrome's recording indicator: the page uses the camera (video) or
     /// the microphone (audio).
     var mediaAccess = MediaAccess()
+    /// The color at the page's edges (PageColor), read when it loads and
+    /// when it is shown; the frame takes it while the sidebar is hidden.
+    @ObservationIgnored var pageColor: NSColor?
     /// The page's call, as the built-in extension sees it (call.js).
     var call: CallState?
     /// In a call: the page uses the camera or the microphone.

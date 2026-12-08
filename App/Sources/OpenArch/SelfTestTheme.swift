@@ -10,7 +10,9 @@ extension SelfTest {
         themeStorageTest()
         arcThemeImportTest()
         themeRenderingTest {
-            self.sidebarRightTest(then: done)
+            self.pageColorFrameTest {
+                self.sidebarRightTest(then: done)
+            }
         }
     }
 
@@ -200,6 +202,37 @@ extension SelfTest {
         let position = ColorDisc.position(of: hex)
         expect(abs(position.angle - 210) < 2 && abs(position.radius - 0.6) < 0.02 && ColorDisc.color(angle: position.angle, radius: position.radius).hex == hex,
                "a color picked on the disc sits where it was picked")
+    }
+
+    // MARK: The frame in the page's color
+
+    /// With the sidebar hidden, the frame around a lone page takes the
+    /// page's color, solid; with the sidebar back it shows the theme again.
+    private func pageColorFrameTest(then done: @escaping () -> Void) {
+        expect(PageColor.parse("#1A2B3C")?.hexString == "#1A2B3C" && PageColor.parse("") == nil
+               && PageColor.parse("rgba(0, 0, 0, 0)") == nil && PageColor.parse("#12345") == nil && PageColor.parse("#12345g") == nil,
+               "only an opaque #rrggbb from the page becomes the frame's color")
+        let probe = SpaceBackgroundView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+        probe.setPageColor(NSColor(hex: "#212121"))
+        let shown = probe.pageColor?.hexString
+        probe.setPageColor(nil)
+        expect(shown == "#212121" && probe.pageColor == nil, "the background shows a page color and drops it again")
+
+        let before = browser.state.activeItem
+        let html = "<html><body style='margin:0;background:#123456'>frame</body></html>"
+        let tab = browser.openInNewTab("data:text/html," + (html.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))
+        after(2.5) {
+            if self.browser.state.sidebarVisible { self.browser.toggleSidebar() }
+            after(1.5) {
+                self.expect(self.browser.background.pageColor?.hexString == "#123456",
+                            "with the sidebar hidden the frame takes the page's color (\(self.browser.background.pageColor?.hexString ?? "none"))")
+                self.browser.toggleSidebar()
+                self.expect(self.browser.background.pageColor == nil, "and with the sidebar back it shows the theme again")
+                self.browser.close(tab)
+                if let before { self.browser.select(before, focus: false) }
+                after(0.3) { done() }
+            }
+        }
     }
 
     // MARK: Sidebar on the right
