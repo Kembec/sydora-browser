@@ -1806,10 +1806,28 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         library.settings.showChromeToolbar.toggle()
         let visible = library.settings.showChromeToolbar
         let windows = (NSApp.delegate as? AppDelegate)?.browsers ?? [self]
-        for tab in windows.flatMap(\.allTabs) {
-            tab.pane?.toolbarVisible = visible
+        for window in windows {
+            for tab in window.allTabs {
+                tab.pane?.toolbarVisible = visible || Self.isDevelopmentURL(tab.currentURL)
+            }
         }
         library.setNeedsSave()
+    }
+
+    /// Sydora: Chrome's toolbar (address, extensions, DevTools) shows when
+    /// turned on (⌘⇧D), or for a tab of a local development site, like
+    /// Arc's developer mode; otherwise the sidebar has back/forward and the
+    /// extensions.
+    func toolbarShown(for item: Item?) -> Bool {
+        library.settings.showChromeToolbar || Self.isDevelopmentURL(item?.currentURL)
+    }
+
+    static func isDevelopmentURL(_ string: String?) -> Bool {
+        guard let string, let url = URL(string: string) else { return false }
+        if url.scheme == "file" { return true }
+        guard url.scheme == "http" || url.scheme == "https", let host = url.host()?.lowercased() else { return false }
+        return host == "localhost" || host == "127.0.0.1" || host == "[::1]" || host == "::1"
+            || host == "0.0.0.0" || host.hasSuffix(".localhost") || host.hasSuffix(".test")
     }
 
     func openChromePage(_ url: String) {
@@ -1857,6 +1875,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             item.media = nil  // Another site; its player reports anew.
         }
         item.liveURL = url
+        pane.toolbarVisible = toolbarShown(for: item)
         if !isPrivate { history.recordVisit(url: url, title: nil) }
         library.setNeedsSave()
     }

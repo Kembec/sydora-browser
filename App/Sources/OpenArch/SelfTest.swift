@@ -214,6 +214,24 @@ final class SelfTest {
             quitWithStuckBrowser()
             return
         }
+        // --sidebar-snapshot: the sidebar with sample data as a PNG, for
+        // design work (sidebar-snapshot.png in the self-test's folder).
+        if CommandLine.arguments.contains("--sidebar-snapshot") {
+            populate()
+            after(0.5) { self.selectToday() }
+            after(3) {
+                if let view = self.browser.window?.contentView,
+                   let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: bitmap)
+                    let url = AppPaths.support.appendingPathComponent("sidebar-snapshot.png")
+                    try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
+                    Swift.print("[selftest] sidebar rendered to \(url.path)")
+                }
+                Swift.print("[selftest] DONE failures=0 []")
+                Self.quit()
+            }
+            return
+        }
         // --sidebar-test: only the sidebar's details (SelfTestSidebar.swift).
         if CommandLine.arguments.contains("--sidebar-test") {
             populate()

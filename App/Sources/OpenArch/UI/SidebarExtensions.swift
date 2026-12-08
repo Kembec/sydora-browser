@@ -44,8 +44,9 @@ struct SidebarExtensions: View {
         let _ = ExtensionChanges.shared.revision
         let _ = browser.state.activeItem?.currentURL
         let pinned = OACPane.panesHaveWindows ? [] : (pane?.extensions ?? []).filter(\.pinned)
+        // Sydora: in the space's title row, not a row of their own.
         if let pane, !pinned.isEmpty {
-            HStack(spacing: 2) {
+            HStack(spacing: 0) {
                 ForEach(pinned, id: \.identifier) { info in
                     SidebarExtensionButton(info: info, theme: theme) {
                         pane.runExtension(info.identifier, from: NSRect(origin: NSEvent.mouseLocation, size: .zero))
@@ -53,9 +54,7 @@ struct SidebarExtensions: View {
                         pane.setExtension(info.identifier, pinned: false)
                     }
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 2)
         }
     }
 }
@@ -72,23 +71,25 @@ private struct SidebarExtensionButton: View {
             Image(nsImage: info.icon)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 16, height: 16)
-                .opacity(info.activeOnPage ? 1 : 0.4)
-                .frame(width: IconButton.width, height: 26)
-                .background(RoundedRectangle(cornerRadius: 6).fill(theme.foreground.opacity(hovering ? 0.1 : 0)))
+                .frame(width: 15, height: 15)
+                .opacity(info.activeOnPage ? 1 : 0.45)
                 .overlay(alignment: .topTrailing) {
+                    // Sydora: a small badge on the icon's corner, not over it.
                     if !info.badge.isEmpty {
                         Text(info.badge)
-                            .font(.system(size: 8, weight: .bold))
+                            .font(.system(size: 7, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                            .padding(.horizontal, 3)
-                            .frame(minWidth: 12, minHeight: 11)
+                            .fixedSize()
+                            .padding(.horizontal, 2)
+                            .frame(minWidth: 10, minHeight: 9)
                             .background(Capsule().fill(Color.red))
-                            .offset(x: 2, y: -1)
+                            .offset(x: 5, y: -4)
                             .allowsHitTesting(false)
                     }
                 }
+                .frame(width: 24, height: 24)
+                .background(RoundedRectangle(cornerRadius: 6).fill(theme.foreground.opacity(hovering ? 0.1 : 0)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
