@@ -65,6 +65,28 @@ FairPlay now follow those defaults instead of the unreadable file.
 `--selftest`: 347 checks passed, 2 failed (Peek, needs an idle Mac; also
 fails on upstream). `--import-test`: 34 passed, 0 failed.
 
+## App icons from the bundle (Kinetic, 2026-12-08)
+
+The Dock icons were drawn at run time from SVG strings; the Kinetic themes
+are `.icns` files built by `scripts/make-icons.sh` and loaded once each.
+"Space color" draws the Kinetic tile in the space's hue under a pre-rendered
+mark layer, only when a new color shows up, and keeps the last four.
+No timer, no new process: "Every day" still looks again when the app comes
+to the front, and the Dock plug-in at midnight.
+
+Same Mac, same ad hoc test identity, fresh data folder, three alternating
+runs each, a busy machine (load 8–15 from other builds):
+
+| | before (`main`) | after |
+|---|---|---|
+| Launch to DevTools endpoint | 1.23–1.38 s | 0.96–1.29 s |
+| Memory, app + helpers, 30 s after launch | 211–332 MB | 214–333 MB |
+| CPU at idle, 30 s window | ≈0 % | ≈0 % |
+| Choosing all 8 icons (self-test, `info app icon`) | — | 0.48 s |
+| App bundle | 387 048 KB | +976 KB (themes 853 KB, AppIcon.icns +62 KB, its copy in the FairPlay helper +62 KB) |
+
+Launch and memory differ by less than the run-to-run noise.
+
 ## Open items, by expected impact
 
 1. The Swift layer ships unoptimised because of the Swift 6.2 crash
