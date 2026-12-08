@@ -41,7 +41,7 @@ source "$ROOT/sydora/identity.env"
 if [[ -f "$ROOT/sydora/identity.local.env" ]]; then ok "identity: $NAME ($BUNDLE_ID), from identity.local.env"
 else ok "identity: $NAME ($BUNDLE_ID), public defaults"; fi
 if [[ -n "$SIGN_IDENTITY" ]]; then
-  security find-identity -v -p codesigning 2>/dev/null | grep -qF "$SIGN_IDENTITY" && ok "signing identity found" || bad "signing identity \"$SIGN_IDENTITY\" not in the keychain"
+  grep -qF "$SIGN_IDENTITY" <<<"$(security find-identity -v -p codesigning 2>/dev/null)" && ok "signing identity found" || bad "signing identity \"$SIGN_IDENTITY\" not in the keychain"
 else ok "signing: ad hoc"; fi
 [[ -x "$ROOT/.git/hooks/pre-push" ]] && ok "pre-push leak check installed" || warn "no pre-push leak check: sydora/dev/install-hooks.sh"
 

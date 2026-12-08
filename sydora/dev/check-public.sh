@@ -12,7 +12,7 @@ set -uo pipefail
 # The repository this script lives in; for a copy run by the pre-push hook
 # (from main, on a branch that predates sydora/dev/), the current one.
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null || git rev-parse --show-toplevel)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 PERSONAL="${SYDORA_LEAK_PATTERNS:-$HOME/.config/sydora/leak-patterns.txt}"
 found=0
 report() { printf '\033[31mleak\033[0m %s\n' "$*"; found=1; }

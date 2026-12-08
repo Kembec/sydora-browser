@@ -1,0 +1,23 @@
+# The full self-test: every feature, including checks that need window
+# focus and so fail on busy or shared machines (sydora/docs/KNOWN-ISSUES.md).
+# Experimental: run it by hand; its result is informative, not a merge gate.
+name: Sydora full self-test (experimental)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Sydora.app (ad hoc)
+        env:
+          SIGN_IDENTITY: "-"
+        run: CONFIG=release App/build.sh
+      - name: Full self-test
+        run: TIMEOUT=240 sydora/dev/selftest.sh

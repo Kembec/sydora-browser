@@ -24,6 +24,11 @@ fork of OpenArch (MIT). Anyone can read and build it. Read `README.md`,
    folder, or the keychain items, unless the user asks for that exact thing.
 6. Secrets (`~/.config/sydora/release_ed25519`, certificates) are never read
    into the conversation, copied or committed.
+7. **Publishing and installing go through the distribution guards**
+   (`sydora/scripts/lib/distribution.sh`). Never bypass or weaken them;
+   a change to release, update or engine scripts keeps
+   `sydora/tests/distribution-guard.test.sh` passing and adds a negative
+   test for any new target.
 
 ## Working here
 

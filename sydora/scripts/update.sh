@@ -15,7 +15,9 @@
 #   3. the app is validly signed (codesign --strict), by TEAM_ID when one is
 #      set, with BUNDLE_ID (sydora/identity.env), and its build number is the
 #      manifest's;
-#   4. its build is newer than the installed one (unless --allow-downgrade).
+#   4. its build is newer than the installed one (unless --allow-downgrade);
+#   5. the manifest names this distribution, bundle id and repository, and
+#      the app it replaces has the same bundle id (lib/distribution.sh).
 # Before replacing anything the current app and an APFS clone of the data
 # folder are kept in "~/Library/Application Support/Sydora Rollback/<build>".
 # After installing, Sydora is started; if it does not stay up, the previous
@@ -23,6 +25,8 @@
 set -euo pipefail
 # shellcheck source=../identity.env
 source "$(cd "$(dirname "$0")/.." && pwd)/identity.env"
+# shellcheck source=lib/distribution.sh
+source "$(cd "$(dirname "$0")" && pwd)/lib/distribution.sh"
 REPO="${SYDORA_REPO:-$REPOSITORY}"
 APP="${SYDORA_APP:-/Applications/$NAME.app}"
 DATA="$HOME/Library/Application Support/$NAME"
@@ -55,15 +59,16 @@ fetch_manifest() {  # <dir> [tag] -> verified manifest in <dir>
     [[ -n "$tag" && "$tag" != null ]] || die "no release in $REPO"
   fi
   gh release download "$tag" --repo "$REPO" --pattern manifest.json --pattern manifest.json.sig --dir "$dir" --clobber
-  ssh-keygen -q -Y verify -f "$SIGNERS" -I sydora-release -n sydora-release \
+  ssh-keygen -q -Y verify -f "$SIGNERS" -I "$RELEASE_PRINCIPAL" -n sydora-release \
     -s "$dir/manifest.json.sig" < "$dir/manifest.json" >/dev/null || die "manifest signature INVALID for $tag"
+  sydora_manifest_guard "$dir/manifest.json" "$REPOSITORY" >&2 || die "release $tag is not for this distribution"
   echo "$tag"
 }
 
 snapshot() {  # keep current app + data for rollback
   [[ -d "$APP" || -d "$DATA" ]] || { echo "(nothing installed before)"; return; }
   local build; build="$(installed_build)"
-  local dest="$ROLLBACK/$build-$(date +%Y%m%d-%H%M%S)"
+  local dest; dest="$ROLLBACK/$build-$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$dest"; chmod 700 "$ROLLBACK"
   [[ -d "$APP" ]] && ditto "$APP" "$dest/$NAME.app"
   [[ -d "$DATA" ]] && cp -cR "$DATA" "$dest/Data"   # APFS clone: instant, no extra space until changed
@@ -86,6 +91,7 @@ health_check() {
 
 install_app() {  # <verified app> <snapshot dir>
   running && die "$NAME is running: quit it (⌘Q) first, then run this again"
+  sydora_install_guard "$1" "$APP" || die "not replacing $APP"
   local snap="$2"
   place "$1"
   say "Installed build $(installed_build). Starting it for a health check…"
@@ -108,8 +114,9 @@ case "$cmd" in
     echo "newest: $tag (build $(json "$T/manifest.json" build)), installed build $(installed_build), signature OK" ;;
   verify)
     d="${1:?usage: verify <dir with manifest.json, manifest.json.sig and the zip>}"
-    ssh-keygen -q -Y verify -f "$SIGNERS" -I sydora-release -n sydora-release \
+    ssh-keygen -q -Y verify -f "$SIGNERS" -I "$RELEASE_PRINCIPAL" -n sydora-release \
       -s "$d/manifest.json.sig" < "$d/manifest.json" >/dev/null || die "manifest signature INVALID"
+    sydora_manifest_guard "$d/manifest.json" "$REPOSITORY" || die "release is not for this distribution"
     zip="$(json "$d/manifest.json" archive)"; build="$(json "$d/manifest.json" build)"
     echo "$(json "$d/manifest.json" sha256)  $d/$zip" | shasum -a 256 -c - >/dev/null || die "SHA-256 mismatch"
     [[ "$(stat -f %z "$d/$zip")" == "$(json "$d/manifest.json" size)" ]] || die "size mismatch"
@@ -128,10 +135,12 @@ case "$cmd" in
     [[ "$(stat -f %z "$T/$zip")" == "$(json "$T/manifest.json" size)" ]] || die "size mismatch"
     ditto -x -k "$T/$zip" "$T/x"; verify_app "$T/x/$NAME.app" "$build"
     running && die "$NAME is running: quit it (⌘Q) first, then run this again"
+    sydora_install_guard "$T/x/$NAME.app" "$APP" || die "not replacing $APP"   # before taking a snapshot
     install_app "$T/x/$NAME.app" "$(snapshot)" ;;
   install-local)
     src="${1:?usage: install-local <Sydora.app>}"; verify_app "$src"
     running && die "$NAME is running: quit it (⌘Q) first, then run this again"
+    sydora_install_guard "$src" "$APP" || die "not replacing $APP"   # before taking a snapshot
     install_app "$src" "$(snapshot)" ;;
   rollback)
     running && die "quit $NAME first"

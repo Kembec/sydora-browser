@@ -45,7 +45,7 @@ git remote add origin git@github.com:you/sydora-private.git
 
 # 2. Your identity, committed in the private fork only.
 cp sydora/identity.local.env.example sydora/identity.local.env
-$EDITOR sydora/identity.local.env
+$EDITOR sydora/identity.local.env   # DISTRIBUTION="personal", REPOSITORY="you/sydora-private", …
 git add -f sydora/identity.local.env && git commit -m "chore(private): identity"
 git push -u origin main
 ```
@@ -65,6 +65,30 @@ CONFIG=release App/build.sh && sydora/dev/selftest.sh --import-test
 
 Make the change on a branch of a **public** clone (never in the private
 one), run `sydora/dev/check-public.sh`, open a pull request.
+
+## What keeps distributions apart
+
+The rules above are enforced by `sydora/scripts/lib/distribution.sh`,
+called by `release.sh` and `update.sh`. Each check refuses when it cannot
+be made (no network, unknown visibility), and
+`sydora/tests/distribution-guard.test.sh` proves each refusal in CI.
+
+| Before… | Refused when |
+|---|---|
+| a release is tagged, built or uploaded | the target is not the checkout's own `origin`; `DISTRIBUTION="personal"` and the target is public; the checkout tracks `identity.local.env` or `private/` without `DISTRIBUTION="personal"`; the target is public and `check-public.sh` is not clean |
+| a release is installed or verified | its signed manifest names another distribution, bundle id or repository; it is not signed by `RELEASE_PRINCIPAL` |
+| an app is put in `/Applications` | the installed app there has another bundle id (they would share its data folder and keychain item); override only with `SYDORA_REPLACE_DISTRIBUTION=1` |
+
+What belongs to which distribution:
+
+| | Variable | Community default |
+|---|---|---|
+| Code and app releases | `REPOSITORY` (must be `origin`) | `Kembec/sydora-browser` |
+| Engine binaries (Chromium) | `ENGINE_MIRROR_REPO` in `engine.lock`, then `UPSTREAM_REPO`; pinned by SHA-256 | this repo, then OpenArch |
+| Release trust | `ALLOWED_SIGNERS` + `RELEASE_PRINCIPAL` (give each distribution its own key) | `sydora-release` |
+| App identity | `BUNDLE_ID`, `TYPE_PREFIX`, `URL_SCHEME`, `DOCKTILE_CLASS` | `dev.sydora.browser`, `sydora` |
+| Code signing | `SIGN_IDENTITY`, `TEAM_ID` | ad hoc, none |
+| Data folder, keychain item, rollback copies | `NAME` (`~/Library/Application Support/<NAME>`, `<NAME> Safe Storage`, `<NAME> Rollback`) | `Sydora` |
 
 ## Data isolation on one Mac
 
