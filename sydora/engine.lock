@@ -2,10 +2,10 @@
 # Source of the bytes: first Sydora's own release (MIRROR_REPO), then
 # OpenArch's public release. Either way the hash below must match.
 # To move: sydora/scripts/check-upstream.sh, then sydora/docs/ENGINE.md.
-CHROMIUM_VERSION=158.0.8127.88
-ENGINE_TAG=engine-158.0.8127.88-e6e4191d0b74
-ENGINE_ARCHIVE=openarch-engine-158.0.8127.88-macos-arm64.zip
-ENGINE_SHA256=a04128681ac4726bd312cc0b858a94482bc5bcba06cfa2fae14ab5d0ad88b84b
+CHROMIUM_VERSION=158.0.8127.91
+ENGINE_TAG=engine-158.0.8127.91-e6e4191d0b74
+ENGINE_ARCHIVE=openarch-engine-158.0.8127.91-macos-arm64.zip
+ENGINE_SHA256=326ae6b3130da502622d43a075af0ead3b75a86b538fa12c4a3e5c1d984defbe
 ENGINE_BUILT_BY=openarch-ci
 MIRROR_REPO=Kembec/sydora-browser
 UPSTREAM_REPO=dpfaffenbauer/OpenArch
