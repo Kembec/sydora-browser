@@ -35,7 +35,7 @@ final class CrashReports {
     }
 
     static let shared = CrashReports(folder: AppPaths.support.appendingPathComponent("CrashReports", isDirectory: true))
-    static let issueURL = "https://github.com/dpfaffenbauer/OpenArch/issues/new"
+    static let issueURL = "https://github.com/\(Brand.repository)/issues/new"
     static let maxPending = 20
 
     let folder: URL
@@ -147,7 +147,7 @@ final class CrashReports {
     func scanDiagnosticReports(since: Date) -> [Event] {
         let files = FileManager.default
         guard let names = try? files.contentsOfDirectory(atPath: diagnosticReports.path) else { return [] }
-        return names.filter { ($0.hasPrefix("OpenArch") || $0.hasPrefix("Chromium Helper")) && $0.hasSuffix(".ips") }.compactMap { name in
+        return names.filter { ($0.hasPrefix(Brand.executable) || $0.hasPrefix("Chromium Helper")) && $0.hasSuffix(".ips") }.compactMap { name in
             let url = diagnosticReports.appendingPathComponent(name)
             guard let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
                   date > since, let text = try? String(contentsOf: url, encoding: .utf8),
@@ -188,7 +188,7 @@ final class CrashReports {
     /// (Aperitif Renderer)" → "Renderer"; the plain helper runs the utility
     /// processes (network, storage, audio).
     static func processKind(_ name: String) -> String {
-        if name == "OpenArch" { return "App" }
+        if name == Brand.executable { return "App" }
         if let open = name.firstIndex(of: "("), let close = name.lastIndex(of: ")"), open < close {
             let kind = String(name[name.index(after: open)..<close])
             if kind == "Aperitif" { return "Utility" }

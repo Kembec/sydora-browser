@@ -35,8 +35,8 @@ enum SafeStorage {
     static let markerName = "OpenArch Keychain.json"
     private static let copySuffix = ".new"
 
-    static var service: String { AppPaths.isSelfTest ? "OpenArch SelfTest Safe Storage" : "OpenArch Safe Storage" }
-    static var account: String { AppPaths.isSelfTest ? "OpenArch SelfTest" : "OpenArch" }
+    static var service: String { AppPaths.isSelfTest ? Brand.name + " SelfTest Safe Storage" : Brand.name + " Safe Storage" }
+    static var account: String { AppPaths.isSelfTest ? Brand.name + " SelfTest" : Brand.name }
 
     /// This launch: does Chromium use the login keychain, and with which
     /// password. Set by prepare(), before Chromium starts.

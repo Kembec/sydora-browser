@@ -1073,7 +1073,7 @@ private struct AboutPage: View {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 .onTapGesture { AboutWindowController.shared.show() }
             VStack(alignment: .leading, spacing: 4) {
-                Text("OpenArch").font(.system(size: 22, weight: .bold))
+                Text(Brand.name).font(.system(size: 22, weight: .bold))
                 Text(L("Version %@ · Chromium %@", updater.versionDescription, OACEngine.versionString))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                 Text("von Dominik Pfaffenbauer").font(.system(size: 12)).foregroundStyle(.secondary)
@@ -1130,8 +1130,8 @@ private struct AboutPage: View {
         }
         Section(title: "Projekt") {
             Row(symbol: "chevron.left.forwardslash.chevron.right", color: .gray, title: "Quellcode auf GitHub",
-                detail: "github.com/dpfaffenbauer/OpenArch", showsDivider: false) {
-                Button("Öffnen") { app.browser?.openInNewTab("https://github.com/dpfaffenbauer/OpenArch") }
+                detail: "github.com/" + Brand.repository, showsDivider: false) {
+                Button("Öffnen") { app.browser?.openInNewTab("https://github.com/" + Brand.repository) }
             }
         }
     }

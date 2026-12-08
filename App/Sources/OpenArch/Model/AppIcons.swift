@@ -200,7 +200,7 @@ enum AppIcons {
             }
         }
         DistributedNotificationCenter.default().postNotificationName(
-            NSNotification.Name("dev.openarch.dockIconChanged"), object: nil, deliverImmediately: true)
+            NSNotification.Name(Brand.dockIconChanged), object: nil, deliverImmediately: true)
     }
 
     /// Drawn once per build and set of designs, not at every quit.

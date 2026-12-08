@@ -2417,14 +2417,14 @@ final class SelfTest {
     /// releases.
     private func updaterTest() {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("openarch-update-test-\(UUID().uuidString)")
-        let app = folder.appendingPathComponent("build/OpenArch.app/Contents")
+        let app = folder.appendingPathComponent("build/\(Brand.name).app/Contents")
         try? FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
         let plist: [String: Any] = ["CFBundleIdentifier": Bundle.main.bundleIdentifier ?? "", "CFBundleVersion": "999"]
         (plist as NSDictionary).write(to: app.appendingPathComponent("Info.plist"), atomically: true)
         let zip = folder.appendingPathComponent("OpenArch.zip")
         let ditto = Process()
         ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        ditto.arguments = ["-c", "-k", "--keepParent", folder.appendingPathComponent("build/OpenArch.app").path, zip.path]
+        ditto.arguments = ["-c", "-k", "--keepParent", folder.appendingPathComponent("build/\(Brand.name).app").path, zip.path]
         try? ditto.run()
         ditto.waitUntilExit()
         func manifest(_ name: String, sha: String) -> String {

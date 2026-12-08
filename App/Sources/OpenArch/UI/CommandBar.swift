@@ -439,10 +439,12 @@ final class CommandBarModel {
 
     private func matchingAgentChats(_ text: String) -> [Item] {
         guard !browser.isStandalone else { return [] }
-        return browser.library.spaces
-            .flatMap { ($0.pinned.allItems + $0.today.allItems).filter { $0.kind == .agent } }
-            .filter { matches(text, $0.displayTitle) }
-            .sorted { $0.lastActiveAt > $1.lastActiveAt }
+        let items: [Item] = browser.library.spaces.flatMap { space -> [Item] in
+            let all: [Item] = space.pinned.allItems + space.today.allItems
+            return all.filter { $0.kind == .agent }
+        }
+        let matching: [Item] = items.filter { matches(text, $0.displayTitle) }
+        return matching.sorted { (a: Item, b: Item) -> Bool in a.lastActiveAt > b.lastActiveAt }
     }
 
     private func searchResult(_ text: String) -> CommandResult {

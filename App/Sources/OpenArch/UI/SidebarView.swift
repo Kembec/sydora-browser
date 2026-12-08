@@ -25,7 +25,7 @@ struct SidebarView: View {
         }
         // Follows the fingers during a swipe between spaces.
         .offset(x: offset)
-        .opacity(1 - min(0.6, abs(offset) / 220))
+        .opacity(1 - min(CGFloat(0.6), abs(CGFloat(offset)) / CGFloat(220)))
         // Clip the swipe to the sidebar, but up into the transparent title
         // bar: plain .clipped() cut off the top row next to the window buttons.
         .mask { Rectangle().ignoresSafeArea() }
@@ -1966,9 +1966,9 @@ private struct SpaceDropDelegate: DropDelegate {
 extension UTType {
     /// A sidebar item being dragged: private to OpenArch, so Finder and other
     /// apps ignore it (no text clippings with an id in them).
-    static let openArchTab = UTType(exportedAs: "dev.openarch.tab", conformingTo: .data)
+    static let openArchTab = UTType(exportedAs: Brand.typePrefix + ".tab", conformingTo: .data)
     /// A space icon being dragged within the space bar.
-    static let openArchSpace = UTType(exportedAs: "dev.openarch.space", conformingTo: .data)
+    static let openArchSpace = UTType(exportedAs: Brand.typePrefix + ".space", conformingTo: .data)
 
     /// What the sidebar takes: its own tabs, links (files from Finder too)
     /// and text with an address in it.
@@ -1976,7 +1976,7 @@ extension UTType {
 }
 
 extension NSPasteboard.PasteboardType {
-    static let openArchTab = NSPasteboard.PasteboardType("dev.openarch.tab")
+    static let openArchTab = NSPasteboard.PasteboardType(Brand.typePrefix + ".tab")
 }
 
 /// What dragging a sidebar item carries: its id, as OpenArch's own type.

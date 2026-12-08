@@ -15,7 +15,7 @@ import OpenArchLocalization
 final class Backups {
     static let shared = Backups(support: AppPaths.support)
     static let keep = 14
-    static let dailyPrefix = "OpenArch Backup "
+    static let dailyPrefix = Brand.name + " Backup "
     /// Files of the data folder that go into a backup.
     static let files = ["Library.json", "Boosts.json"]
     static let settingsFile = "Settings.plist"
@@ -175,7 +175,7 @@ final class Backups {
         panel.prompt = L("Hier sichern")
         panel.message = L("Wohin soll die Sicherung von Sidebar, Boosts und Einstellungen?")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let name = "OpenArch Export " + Self.stamp(Date(), "yyyy-MM-dd HHmm")
+        let name = Brand.name + " Export " + Self.stamp(Date(), "yyyy-MM-dd HHmm")
         do {
             let backup = try write(library: library, into: folder, named: name)
             NSWorkspace.shared.activateFileViewerSelecting([backup])
@@ -210,7 +210,7 @@ final class Backups {
         alert.addButton(withTitle: L("Abbrechen"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
-            try write(library: library, into: folder, named: "OpenArch Backup vor Import "
+            try write(library: library, into: folder, named: Brand.name + " Backup vor Import "
                       + Self.stamp(Date(), "yyyy-MM-dd HHmmss"))
         } catch {
             NSAlert(error: error).runModal()

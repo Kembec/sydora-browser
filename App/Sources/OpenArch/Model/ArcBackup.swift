@@ -6,8 +6,7 @@ import OpenArchLocalization
 /// on 22 December 2026; with this the sidebar can still be imported later.
 /// Arc's folder is only read.
 enum ArcBackup {
-    static let arcFolder = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Arc")
+    static let arcFolder = ArcImporter.folder
 
     static var isAvailable: Bool {
         !files(in: arcFolder).isEmpty

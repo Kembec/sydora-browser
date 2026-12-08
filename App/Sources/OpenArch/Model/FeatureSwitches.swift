@@ -40,7 +40,7 @@ enum Feature: String, CaseIterable, Identifiable, Sendable {
 
 final class FeatureSwitches: Sendable {
     static let shared = FeatureSwitches()
-    static let remoteURL = "https://openarch.app/feature-switches.json"
+    static let remoteURL = Brand.featureSwitchesURL
     static let defaultsKey = "disabledFeatures"
 
     private struct State {
@@ -120,6 +120,8 @@ final class FeatureSwitches: Sendable {
 
     /// Fetches the remote list; on any failure every feature is on again.
     func refresh(build: Int, chromium: String) {
+        // Sydora: no remote kill switches unless a URL is configured.
+        guard Self.remoteURL.hasPrefix("https://") else { setRemote([:]); return }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("openarch-switches-\(UUID().uuidString).json")
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/curl")

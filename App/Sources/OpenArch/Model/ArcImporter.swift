@@ -5,8 +5,20 @@ import OpenArchLocalization
 /// folders, today tabs, split views) into OpenArch's library format. This is
 /// the user's own data in a plain JSON file; nothing of Arc itself is used.
 enum ArcImporter {
-    static let sidebarURL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Arc/StorableSidebar.json")
+    /// Arc's folder, or SYDORA_ARC_SOURCE: a copy of it elsewhere (a backup,
+    /// or Arc's folder from another Mac), with StorableSidebar.json and
+    /// "User Data" in it. Every reader of Arc's files goes through this.
+    static let folder: URL = {
+        if let custom = ProcessInfo.processInfo.environment["SYDORA_ARC_SOURCE"], !custom.isEmpty {
+            return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Arc", isDirectory: true)
+    }()
+    static let sidebarURL = folder.appendingPathComponent("StorableSidebar.json")
+    static let userData = folder.appendingPathComponent("User Data", isDirectory: true)
+    /// The name Arc gives the hidden profile of its own (info_cache).
+    static let systemProfileName = "__ARC_SYSTEM_PROFILE"
 
     static var isAvailable: Bool {
         FileManager.default.fileExists(atPath: sidebarURL.path)
@@ -18,6 +30,21 @@ enum ArcImporter {
         var pinned = 0
         var folders = 0
         var today = 0
+        var archived = 0
+        /// Each Arc profile's OpenArch directory, by Arc's key ("default" or
+        /// its directory). Kept in the settings, so the next import puts the
+        /// profile in the same place, and used for the full import.
+        var profileDirectories: [String: String] = [:]
+        /// Arc's choices that have a setting here (nil: Arc did not say).
+        var linksInLittleArc: Bool?
+        var sidebarWidth: Double?
+
+        /// Carries the profile directories and Arc's choices over.
+        func apply(to settings: inout Settings) {
+            settings.arcProfiles = (settings.arcProfiles ?? [:]).merging(profileDirectories) { $1 }
+            if let linksInLittleArc { settings.linksInLittleOpenArch = linksInLittleArc }
+            if let sidebarWidth { settings.sidebarWidth = sidebarWidth }
+        }
     }
 
     enum ImportError: LocalizedError {
@@ -30,12 +57,16 @@ enum ArcImporter {
         }
     }
 
-    /// |currentProfiles|: OpenArch's profiles now, directory by name. An Arc
-    /// profile imported before keeps its directory, and its logins; any
-    /// other gets one no profile has used. Arc's own profile goes into
-    /// |defaultDirectory| ("Default", or a fresh one the onboarding fills
-    /// with Arc's logins while Chromium runs).
-    static func load(from url: URL = sidebarURL, currentProfiles: [String: String] = [:],
+    /// |known|: the directory of each Arc profile imported before, by Arc's
+    /// key (Settings.arcProfiles); it keeps it, and its logins. Libraries
+    /// from before that was kept are matched by the old profile name
+    /// ("Arc – Profile 4") in |currentProfiles|, OpenArch's profiles now,
+    /// directory by name. Any other Arc profile gets a directory no profile
+    /// has used. Arc's own profile goes into |defaultDirectory| ("Default",
+    /// or a fresh one the onboarding fills with Arc's logins while Chromium
+    /// runs). Profiles are named as in Arc (Local State). Arc's other files
+    /// are read from beside |url|: its archive, link routing and windows.
+    static func load(from url: URL = sidebarURL, known: [String: String] = [:], currentProfiles: [String: String] = [:],
                      defaultDirectory: String = "Default") throws -> (LibraryData, Summary) {
         guard let raw = try? Data(contentsOf: url),
               let root = try? JSONSerialization.jsonObject(with: raw) as? [String: Any]
@@ -54,24 +85,27 @@ enum ArcImporter {
         let spaceObjects = pairs(main["spaces"]).compactMap { $0.value as? [String: Any] }
         let topApps = pairs(main["topAppsContainerIDs"])
 
+        let folder = url.deletingLastPathComponent()
+        let arcNames = profileNames(userData: folder.appendingPathComponent("User Data"))
         var summary = Summary()
         var profiles: [ProfileData] = []
-        var profileIDsByArcKey: [String: String] = [:]
 
         func profileID(for arcProfile: Any?) -> String {
             let key = profileKey(arcProfile)
-            if let existing = profileIDsByArcKey[key] { return existing }
-            let name = key == "default" ? L("Persönlich") : L("Arc – %@", key)
+            if let existing = summary.profileDirectories[key] { return existing }
+            let legacyName = key == "default" ? L("Persönlich") : L("Arc – %@", key)
+            let name = arcNames[key == "default" ? "Default" : key] ?? legacyName
             let taken = Set(profiles.map(\.id)).union([defaultDirectory])
+            let kept = known[key] ?? currentProfiles[legacyName]
             let id = if key == "default" {
                 defaultDirectory
-            } else if let kept = currentProfiles[name], kept != "Default", !taken.contains(kept) {
+            } else if let kept, kept != "Default", !taken.contains(kept) {
                 kept
             } else {
-                AppPaths.unusedProfileDirectory(besides: taken.union(currentProfiles.values))
+                AppPaths.unusedProfileDirectory(besides: taken.union(currentProfiles.values).union(known.values))
             }
             profiles.append(ProfileData(id: id, name: name, favorites: []))
-            profileIDsByArcKey[key] = id
+            summary.profileDirectories[key] = id
             return id
         }
 
@@ -111,7 +145,11 @@ enum ArcImporter {
         }
 
         var spaces: [SpaceData] = []
+        // The Macs Arc's spaces are on; favorites of another Mac's profile
+        // (Arc syncs the favorites) have nothing here.
+        var machines = Set<String>()
         for space in spaceObjects {
+            if let profile = space["profile"], let machine = findString(in: profile, key: "machineID") { machines.insert(machine) }
             guard let id = space["id"] as? String else { continue }
             let containerIDs = pairs(space["containerIDs"])
             let pinnedID = containerIDs.first { ($0.key as? String) == "pinned" }?.value as? String
@@ -122,7 +160,8 @@ enum ArcImporter {
             let today = (todayID.flatMap { byID[$0]?["childrenIds"] as? [String] } ?? []).compactMap { convert($0) }
                 .map(markActive)
             let info = space["customInfo"] as? [String: Any]
-            let theme = theme(from: info?["windowTheme"]) ?? ThemeData(hex: "#7B6CF6")
+            // No theme in Arc is Arc's default: neutral, following the Mac.
+            let theme = theme(from: info?["windowTheme"]) ?? ArcImporter.neutralTheme
             spaces.append(SpaceData(
                 id: UUID(uuidString: id) ?? UUID(),
                 name: space["title"] as? String ?? "Space",
@@ -140,8 +179,13 @@ enum ArcImporter {
 
         for (arcProfile, containerID) in topApps {
             guard let containerID = containerID as? String,
-                  let childIDs = byID[containerID]?["childrenIds"] as? [String] else { continue }
-            let id = profileID(for: arcProfile)
+                  let childIDs = byID[containerID]?["childrenIds"] as? [String],
+                  // Only profiles a space uses: no empty profile for
+                  // favorites alone.
+                  let id = summary.profileDirectories[profileKey(arcProfile)] else { continue }
+            if let machine = findString(in: arcProfile, key: "machineID"), !machines.isEmpty, !machines.contains(machine) {
+                continue
+            }
             let favorites = childIDs.compactMap { convert($0) }.filter { $0.kind == .tab }
             if let index = profiles.firstIndex(where: { $0.id == id }) {
                 profiles[index].favorites = favorites
@@ -149,7 +193,75 @@ enum ArcImporter {
             }
         }
 
-        return (LibraryData(profiles: profiles, spaces: spaces), summary)
+        var data = LibraryData(profiles: profiles, spaces: spaces)
+        data.archive = archive(in: folder.appendingPathComponent("StorableArchiveItems.json"),
+                               spaces: Set(spaces.map(\.id)))
+        summary.archived = data.archive?.count ?? 0
+        summary.linksInLittleArc = linksInLittleArc(folder.appendingPathComponent("StorableLinkRouting.json"))
+        let windows = self.windows(folder.appendingPathComponent("StorableWindows.json"))
+        summary.sidebarWidth = windows.sidebarWidth
+        if let focused = windows.focusedSpace, spaces.contains(where: { $0.id == focused }) {
+            data.selectedSpaceID = focused
+        }
+        return (data, summary)
+    }
+
+    // MARK: Arc's other files
+
+    /// Arc's profiles by directory, with the names Arc shows (Local State's
+    /// info_cache); its own hidden profile is "__ARC_SYSTEM_PROFILE".
+    static func profileNames(userData: URL = userData) -> [String: String] {
+        guard let raw = try? Data(contentsOf: userData.appendingPathComponent("Local State")),
+              let root = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let cache = (root["profile"] as? [String: Any])?["info_cache"] as? [String: Any] else { return [:] }
+        var names: [String: String] = [:]
+        for (directory, info) in cache {
+            if let name = (info as? [String: Any])?["name"] as? String, !name.isEmpty { names[directory] = name }
+        }
+        return names
+    }
+
+    /// The newest of Arc's archived tabs (StorableArchiveItems.json, items
+    /// as [id, item, …]; archivedAt in seconds since 2001), newest first, as
+    /// many as OpenArch's archive keeps. A tab keeps its space if it came.
+    /// Whole seconds, as Library.json keeps them, so a second import finds
+    /// the same entries (Library.replace merges by address and time).
+    static func archive(in url: URL, spaces: Set<UUID>) -> [ArchivedTab] {
+        guard let raw = try? Data(contentsOf: url),
+              let root = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] else { return [] }
+        let tabs: [ArchivedTab] = pairs(root["items"]).compactMap { pair in
+            guard let entry = pair.value as? [String: Any], let archivedAt = number(entry["archivedAt"]),
+                  let item = entry["sidebarItem"] as? [String: Any],
+                  let tab = (item["data"] as? [String: Any])?["tab"] as? [String: Any],
+                  let url = tab["savedURL"] as? String, !url.isEmpty else { return nil }
+            let space = ((entry["source"] as? [String: Any])?["space"] as? [String: Any])?["_0"] as? String
+            let title = item["title"] as? String ?? tab["savedTitle"] as? String ?? ""
+            return ArchivedTab(title: title, url: url, date: Date(timeIntervalSinceReferenceDate: archivedAt.rounded(.down)),
+                               spaceID: space.flatMap(UUID.init(uuidString:)).flatMap { spaces.contains($0) ? $0 : nil })
+        }
+        return Array(tabs.sorted { $0.date > $1.date }.prefix(Library.archiveLimit))
+    }
+
+    /// Where Arc sends links from other apps when no rule matches
+    /// (StorableLinkRouting.json): Little Arc, or a space.
+    private static func linksInLittleArc(_ url: URL) -> Bool? {
+        guard let raw = try? Data(contentsOf: url),
+              let root = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let destination = root["defaultDestination"] as? [String: Any] else { return nil }
+        if destination["littleArc"] != nil { return true }
+        if destination["space"] != nil { return false }
+        return nil
+    }
+
+    /// The sidebar's width and the space shown last (StorableWindows.json).
+    private static func windows(_ url: URL) -> (sidebarWidth: Double?, focusedSpace: UUID?) {
+        guard let raw = try? Data(contentsOf: url),
+              let root = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] else { return (nil, nil) }
+        let window = (root["windows"] as? [Any])?.first as? [String: Any]
+        let width = number((root["sidebarViewPreferences"] as? [String: Any])?["sidebarWidth"]) ?? number(window?["sidebarWidth"])
+        let focused = (root["lastFocusedSpaceID"] as? String ?? window?["focusedSpaceID"] as? String).flatMap(UUID.init(uuidString:))
+        // The widths OpenArch's sidebar can be dragged to.
+        return (width.map { min(max($0, 200), 440) }, focused)
     }
 
     // MARK: Helpers
@@ -240,8 +352,20 @@ enum ArcImporter {
             }
         }
         let palette = unwrap(windowTheme["primaryColorPalette"])
-        return hex(palette["midTone"]).map { ThemeData(hex: $0) }
+        guard let mid = hex(palette["midTone"]) else { return nil }
+        // A gray palette with no background color is Arc's gray/black theme:
+        // near black in dark mode, light gray in light mode (its
+        // semanticColorPalette backgrounds are 0 and 0.9), not a gray tint.
+        if let rgb = RGB(hex: mid), max(rgb.r, rgb.g, rgb.b) - min(rgb.r, rgb.g, rgb.b) < 0.02 {
+            return neutralTheme
+        }
+        return ThemeData(hex: mid)
     }
+
+    /// Arc's neutral theme (no color, or the gray swatch): over black or
+    /// white at a low intensity, so about #262626 in dark mode and #E4E4E4
+    /// in light mode, following the Mac like Arc.
+    static let neutralTheme = ThemeData(colors: ["#969696"], intensity: 0.1, grain: 0, appearance: .auto)
 
     /// {"_0": x} → x, however deep.
     private static func unwrap(_ value: Any?) -> [String: Any] {

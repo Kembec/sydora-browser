@@ -33,7 +33,7 @@
   // OpenArch says so when it changes the icon.
   __weak OpenArchDockTile* weakSelf = self;
   self.observer = [NSDistributedNotificationCenter.defaultCenter
-      addObserverForName:@"dev.openarch.dockIconChanged"
+      addObserverForName:([[NSBundle bundleForClass:[self class]] objectForInfoDictionaryKey:@"SydoraDockNotification"] ?: @"dev.openarch.dockIconChanged")
                   object:nil
                    queue:NSOperationQueue.mainQueue
               usingBlock:^(NSNotification* notification) {
@@ -51,7 +51,7 @@
 
 - (void)update {
   NSString* support =
-      [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/OpenArch"];
+      [NSHomeDirectory() stringByAppendingPathComponent:[@"Library/Application Support" stringByAppendingPathComponent:([[NSBundle bundleForClass:[OpenArchDockTile class]] objectForInfoDictionaryKey:@"SydoraSupportFolder"] ?: @"OpenArch")]];
   NSImage* image = nil;
   // Counted as AppIcons.design(for:) counts: the day in the era, modulo
   // the number of designs.

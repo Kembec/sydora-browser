@@ -9,7 +9,7 @@ enum NativeMessaging {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
         let sources = [
-            home.appendingPathComponent("Library/Application Support/Arc/User Data/NativeMessagingHosts"),
+            ArcImporter.userData.appendingPathComponent("NativeMessagingHosts"),
             home.appendingPathComponent("Library/Application Support/Google/Chrome/NativeMessagingHosts"),
             URL(fileURLWithPath: "/Library/Google/Chrome/NativeMessagingHosts"),
         ]

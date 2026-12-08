@@ -122,6 +122,11 @@ if AppPaths.isSelfTest {
 // OpenArch decides what a first launch shows (the onboarding); Chrome's own
 // first-run pages and its default browser question never appear.
 settings.extraSwitches += ["no-first-run", "no-default-browser-check"]
+// Keep session cookies (those without an expiry) across launches, as Arc
+// does: Chrome deletes them at start unless the profile "continues where it
+// left off". That decision reads this switch (GetSessionStartupPref);
+// --no-startup-window still keeps Chrome from restoring windows of its own.
+settings.extraSwitches += ["restore-last-session"]
 // Chrome treats a user data folder of its own (OpenArch's, always) as a sign
 // of cookie theft: it calls the keychain key unavailable ("v10") and
 // encrypts with one of its own ("v11"). Cookies, the protected preferences'

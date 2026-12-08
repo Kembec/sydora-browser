@@ -29,7 +29,7 @@ extension SelfTest {
 
     /// A zip with a fake OpenArch of build |build|, and its SHA-256.
     private func fakeBuild(_ build: Int, in folder: URL) -> (URL, String) {
-        let app = folder.appendingPathComponent("build-\(build)/OpenArch.app")
+        let app = folder.appendingPathComponent("build-\(build)/\(Brand.name).app")
         try? FileManager.default.createDirectory(at: app.appendingPathComponent("Contents"), withIntermediateDirectories: true)
         let plist: [String: Any] = ["CFBundleIdentifier": Bundle.main.bundleIdentifier ?? "", "CFBundleVersion": "\(build)"]
         (plist as NSDictionary).write(to: app.appendingPathComponent("Contents/Info.plist"), atomically: true)
@@ -314,11 +314,11 @@ extension SelfTest {
         }
         let names = ((try? files.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
         let daily = names.filter { $0.hasPrefix(Backups.dailyPrefix) }
-        expect(daily.count == 14 && daily.first == "OpenArch Backup 2030-03-03" && daily.last == "OpenArch Backup 2030-03-16",
+        expect(daily.count == 14 && daily.first == Backups.dailyPrefix + "2030-03-03" && daily.last == Backups.dailyPrefix + "2030-03-16",
                "the daily backup keeps the newest 14 days (\(daily.first ?? "-") … \(daily.last ?? "-"), \(daily.count))")
         expect(names.contains("Notizen") && names.contains("OpenArch Export 2020-01-01 1200"),
                "rotating backups leaves everything else in the folder alone")
-        let newest = folder.appendingPathComponent("OpenArch Backup 2030-03-16")
+        let newest = folder.appendingPathComponent(Backups.dailyPrefix + "2030-03-16")
         let contents = Set((try? files.contentsOfDirectory(atPath: newest.path)) ?? [])
         expect(contents == ["Library.json", "Boosts.json", "Settings.plist", "Backup.json"],
                "a backup has the library, boosts and settings (\(contents.sorted()))")

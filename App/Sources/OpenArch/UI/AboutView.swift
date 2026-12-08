@@ -74,7 +74,7 @@ struct AboutView: View {
                 Spacer(minLength: 40)
                 logo
                 Spacer().frame(height: 26)
-                LetterTitle(text: "OpenArch", appeared: appeared)
+                LetterTitle(text: Brand.name, appeared: appeared)
                 Spacer().frame(height: 10)
                 ShimmerName(appeared: appeared, reduceMotion: reduceMotion)
                 Spacer(minLength: 30)

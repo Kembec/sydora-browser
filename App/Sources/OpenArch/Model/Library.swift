@@ -13,6 +13,8 @@ final class Library {
     var settings = Settings()
     /// Today tabs closed or archived, newest first (for ⌘⇧T and the command bar).
     private(set) var archive: [ArchivedTab] = []
+    /// How many archived tabs are kept.
+    nonisolated static let archiveLimit = 500
     var selectedSpaceID: UUID?
     /// The separate windows as last saved; at launch, the ones to bring back.
     @ObservationIgnored private(set) var separateWindows: [SeparateWindowData] = []
@@ -131,9 +133,9 @@ final class Library {
         archive.insert(ArchivedTab(title: item.displayTitle, url: item.currentURL, date: Date(),
                                    spaceID: space?.id, index: index,
                                    sessionID: session.flatMap(ClosedTabSessions.save)), at: 0)
-        if archive.count > 500 {
-            for dropped in archive[500...] { ClosedTabSessions.delete(dropped.sessionID) }
-            archive.removeLast(archive.count - 500)
+        if archive.count > Self.archiveLimit {
+            for dropped in archive[Self.archiveLimit...] { ClosedTabSessions.delete(dropped.sessionID) }
+            archive.removeLast(archive.count - Self.archiveLimit)
         }
     }
 
@@ -257,7 +259,9 @@ final class Library {
         separateWindows = data.separateWindows ?? []
     }
 
-    /// Replaces spaces and favorites with an import (e.g. from Arc).
+    /// Replaces spaces and favorites with an import (e.g. from Arc). The
+    /// archive is history, not sidebar: the import's archived tabs join the
+    /// ones here (with their saved page histories) instead of replacing them.
     func replace(with data: LibraryData) {
         for container in allContainers {
             for item in container.allItems {
@@ -265,9 +269,24 @@ final class Library {
             }
         }
         let keepSettings = settings
-        apply(data)
+        var merged = data
+        merged.archive = Self.mergedArchive(archive, data.archive ?? [])
+        apply(merged)
         settings = keepSettings
         setNeedsSave()
+    }
+
+    /// |kept| and |added|, newest first, without an entry twice (the same
+    /// address archived in the same second: an import done again), as many
+    /// as the archive keeps. A kept entry wins, with its page history.
+    nonisolated static func mergedArchive(_ kept: [ArchivedTab], _ added: [ArchivedTab]) -> [ArchivedTab] {
+        func key(_ tab: ArchivedTab) -> String { "\(Int(tab.date.timeIntervalSinceReferenceDate.rounded(.down))) \(tab.url)" }
+        var seen = Set(kept.map(key))
+        let new = added.filter { seen.insert(key($0)).inserted }
+        // A stable sort: entries of one second keep their order.
+        return Array((kept + new).enumerated()
+            .sorted { $0.element.date != $1.element.date ? $0.element.date > $1.element.date : $0.offset < $1.offset }
+            .map(\.element).prefix(archiveLimit))
     }
 }
 
@@ -490,6 +509,10 @@ struct Settings: Codable, Equatable {
     /// The profile directory of Arc's own profile when the onboarding gave
     /// it one of its own (a later import from Arc goes there too).
     var arcDefaultProfile: String?
+    /// The directory of each Arc profile imported, by Arc's key ("default",
+    /// or Arc's directory: "Profile 4"), so an import done again puts each
+    /// one, and its logins, where it went before.
+    var arcProfiles: [String: String]?
 
     init() {}
 
@@ -541,6 +564,7 @@ struct Settings: Codable, Equatable {
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? defaults.language
         onboardingPending = try container.decodeIfPresent(Bool.self, forKey: .onboardingPending) ?? defaults.onboardingPending
         arcDefaultProfile = try container.decodeIfPresent(String.self, forKey: .arcDefaultProfile)
+        arcProfiles = try container.decodeIfPresent([String: String].self, forKey: .arcProfiles)
         // 260 was the first default; Arc's rows need a bit more room.
         if sidebarWidth == 260 { sidebarWidth = defaults.sidebarWidth }
     }

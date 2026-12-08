@@ -10,8 +10,7 @@ enum ArcExtensions {
     }
 
     static func installed() -> [Extension] {
-        let root = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Arc/User Data")
+        let root = ArcImporter.userData
         let fm = FileManager.default
         let profiles = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? [])
             .filter { $0 == "Default" || $0.hasPrefix("Profile ") }

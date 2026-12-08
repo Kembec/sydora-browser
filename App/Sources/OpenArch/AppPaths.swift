@@ -20,7 +20,7 @@ enum AppPaths {
             try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             return url
         }
-        let url = base.appendingPathComponent(isSelfTest ? "OpenArch SelfTest" : "OpenArch", isDirectory: true)
+        let url = base.appendingPathComponent(isSelfTest ? Brand.name + " SelfTest" : Brand.name, isDirectory: true)
         // A fresh folder per test run; --keep-data starts a second instance on
         // the running test's data (the second-launch test).
         if isSelfTest && !CommandLine.arguments.contains("--keep-data") {

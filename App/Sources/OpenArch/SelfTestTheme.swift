@@ -80,10 +80,16 @@ extension SelfTest {
                "contentOverBackgroundAppearance": "dark"}}}}
             """#
         let old = #"{"primaryColorPalette": {"midTone": \#(rgb(0.557, 0.863, 0.753))}}"#
+        // Arc's gray theme: a gray palette, no background color.
+        let gray = #"""
+            {"background": {"single": {"_0": {"isVibrant": true, "contentOverBackgroundAppearance": "dark"}}},
+             "primaryColorPalette": {"midTone": \#(rgb(0.59, 0.59, 0.59)), "shaded": \#(rgb(0, 0, 0))}}
+            """#
         func space(_ number: Int, _ theme: String) -> String {
             #"["s\#(number)", {"id": "5A1D2F3E-0000-4000-8000-00000000000\#(number)", "title": "S\#(number)", "containerIDs": ["pinned", "p", "unpinned", "u"], "customInfo": {"windowTheme": \#(theme)}}]"#
         }
-        let spaces = [space(1, gradient), space(2, single), space(3, old)]
+        let none = #"["s5", {"id": "5A1D2F3E-0000-4000-8000-000000000005", "title": "S5", "containerIDs": ["pinned", "p", "unpinned", "u"], "customInfo": {}}]"#
+        let spaces = [space(1, gradient), space(2, single), space(3, old), space(4, gray), none]
             .map { String($0.dropFirst().dropLast()) }.joined(separator: ", ")
         let json = #"""
             {"sidebar": {"containers": [{"global": {}}, {
@@ -97,14 +103,21 @@ extension SelfTest {
             return expect(false, "the Arc fixture with themes reads")
         }
         let themes = data.spaces.map(\.theme)
-        expect(themes.count == 3 && themes[0] == ThemeData(colors: ["#FF0000", "#0000FF", "#00FF00"], intensity: 0.42, grain: 0.3,
+        expect(themes.count == 5 && themes[0] == ThemeData(colors: ["#FF0000", "#0000FF", "#00FF00"], intensity: 0.42, grain: 0.3,
                                                            appearance: .dark),
                "an Arc gradient comes over exactly: its colors in order, intensity, grain and dark (\(String(describing: themes.first ?? nil)))")
-        expect(themes.count == 3 && themes[1] == ThemeData(colors: ["#666789"], intensity: 0.8, grain: 0, appearance: .light)
+        expect(themes.count == 5 && themes[1] == ThemeData(colors: ["#666789"], intensity: 0.8, grain: 0, appearance: .light)
                && data.spaces[1].colorHex == "#666789",
                "an Arc single color with its intensity and light look (\(String(describing: themes.count > 1 ? themes[1] : nil)))")
-        expect(themes.count == 3 && themes[2] == ThemeData(colors: ["#8EDCC0"]),
+        expect(themes.count == 5 && themes[2] == ThemeData(colors: ["#8EDCC0"]),
                "an old Arc theme with only its palette becomes one color at Arc's intensity")
+        expect(themes.count == 5 && themes[3] == ArcImporter.neutralTheme && themes[4] == ArcImporter.neutralTheme,
+               "Arc's gray theme and a space without a theme become the neutral theme")
+        let darkNeutral = SpaceTheme(ArcImporter.neutralTheme, systemDark: true)
+        let lightNeutral = SpaceTheme(ArcImporter.neutralTheme, systemDark: false)
+        expect(darkNeutral.isDark && darkNeutral.average.luminance < 0.04 && !lightNeutral.isDark
+               && lightNeutral.average.luminance > 0.7,
+               "the neutral theme is near black on a dark Mac and light gray on a light one, like Arc")
     }
 
     // MARK: Drawing

@@ -138,5 +138,9 @@ public enum Localization {
 /// (`Text("…")`, `Button("…")`) are localized by SwiftUI itself; use `L`
 /// for AppKit, model strings and interpolated values.
 public func L(_ key: String, _ args: CVarArg...) -> String {
-    Localization.format(key, arguments: args)
+    let text = Localization.format(key, arguments: args)
+    // Sydora: a rebranded build shows its own name.
+    return productName == "OpenArch" ? text : text.replacingOccurrences(of: "OpenArch", with: productName)
 }
+
+private let productName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "OpenArch"

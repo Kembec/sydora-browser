@@ -12,6 +12,14 @@ APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$APP_DIR/.." && pwd)"
 CONFIG="${CONFIG:-debug}"
 NAME="OpenArch"
+BUNDLE_ID="dev.openarch.browser"
+URL_SCHEME="openarch"
+TYPE_PREFIX="dev.openarch"
+BRAND_PLIST=""
+# Sydora: the product identity (name, bundle id, scheme, repository,
+# updater, signing) overrides OpenArch's here; see sydora/README.md.
+BRAND_ENV="${BRAND_ENV:-$ROOT/sydora/brand.env}"
+if [[ -f "$BRAND_ENV" ]]; then source "$BRAND_ENV"; fi
 APP="$APP_DIR/build/$NAME.app"
 SWIFT_ARGS=(--package-path "$APP_DIR" -c "$CONFIG")
 ENGINE_APP="${OPENARCH_ENGINE_APP:-$HOME/chromium/src/out/OpenArch/Chromium.app}"
@@ -22,7 +30,6 @@ fi
 export OPENARCH_ENGINE_FRAMEWORKS="$ENGINE_APP/Contents/Frameworks"  # read by Package.swift
 [[ -d "$OPENARCH_ENGINE_FRAMEWORKS/Chromium Framework.framework" ]] ||
   { echo "No engine in $OPENARCH_ENGINE_FRAMEWORKS" >&2; exit 1; }
-BUNDLE_ID="dev.openarch.browser"
 VERSION="${OPENARCH_VERSION:-0.1.0}"
 # CI sets these; local builds are build 0 and never update themselves.
 BUILD="${OPENARCH_BUILD:-0}"
@@ -69,12 +76,13 @@ install_file() {
 }
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resources"
-install_file "$BIN/$NAME" "$APP/Contents/MacOS/$NAME"
+install_file "$BIN/OpenArch" "$APP/Contents/MacOS/$NAME"
 write_plist "$APP/Contents/Info.plist" "$NAME" "$BUNDLE_ID" "$NAME" "
   <key>NSPrincipalClass</key><string>OACApplication</string>
   <key>NSDockTilePlugIn</key><string>OpenArchDockTile.docktileplugin</string>
   <key>OpenArchCommit</key><string>$COMMIT</string>
   <key>OpenArchChannel</key><string>$CHANNEL</string>
+  $BRAND_PLIST
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleURLTypes</key>
   <array><dict>
@@ -82,7 +90,7 @@ write_plist "$APP/Contents/Info.plist" "$NAME" "$BUNDLE_ID" "$NAME" "
     <key>CFBundleURLSchemes</key><array><string>http</string><string>https</string></array>
   </dict><dict>
     <key>CFBundleURLName</key><string>OpenArch share link</string>
-    <key>CFBundleURLSchemes</key><array><string>openarch</string></array>
+    <key>CFBundleURLSchemes</key><array><string>$URL_SCHEME</string></array>
   </dict></array>
   <key>CFBundleDocumentTypes</key>
   <array><dict>
@@ -93,12 +101,12 @@ write_plist "$APP/Contents/Info.plist" "$NAME" "$BUNDLE_ID" "$NAME" "
   </dict></array>
   <key>UTExportedTypeDeclarations</key>
   <array><dict>
-    <key>UTTypeIdentifier</key><string>dev.openarch.tab</string>
-    <key>UTTypeDescription</key><string>OpenArch tab</string>
+    <key>UTTypeIdentifier</key><string>$TYPE_PREFIX.tab</string>
+    <key>UTTypeDescription</key><string>$NAME tab</string>
     <key>UTTypeConformsTo</key><array><string>public.data</string></array>
   </dict><dict>
-    <key>UTTypeIdentifier</key><string>dev.openarch.space</string>
-    <key>UTTypeDescription</key><string>OpenArch space</string>
+    <key>UTTypeIdentifier</key><string>$TYPE_PREFIX.space</string>
+    <key>UTTypeDescription</key><string>$NAME space</string>
     <key>UTTypeConformsTo</key><array><string>public.data</string></array>
   </dict></array>
   <key>NSCameraUsageDescription</key><string>Websites can ask to use your camera.</string>
@@ -122,10 +130,12 @@ done
 # closed (Sources/OpenArchDockTile).
 PLUGIN="$APP/Contents/PlugIns/OpenArchDockTile.docktileplugin"
 mkdir -p "$PLUGIN/Contents/MacOS"
-clang -bundle -fobjc-arc -O2 -arch arm64 -mmacosx-version-min=15.0 -framework AppKit \
+clang -bundle -fobjc-arc -O2 -arch arm64 ${DOCKTILE_CLASS:+-DOpenArchDockTile=$DOCKTILE_CLASS} -mmacosx-version-min=15.0 -framework AppKit \
   -o "$PLUGIN/Contents/MacOS/OpenArchDockTile" "$APP_DIR/Sources/OpenArchDockTile/OpenArchDockTile.m"
 write_plist "$PLUGIN/Contents/Info.plist" "OpenArchDockTile" "$BUNDLE_ID.docktile" "OpenArchDockTile" \
-  "<key>NSPrincipalClass</key><string>OpenArchDockTile</string>"
+  "<key>NSPrincipalClass</key><string>${DOCKTILE_CLASS:-OpenArchDockTile}</string>
+  <key>SydoraSupportFolder</key><string>$NAME</string>
+  <key>SydoraDockNotification</key><string>$TYPE_PREFIX.dockIconChanged</string>"
 sed -i '' 's|<key>CFBundlePackageType</key><string>APPL</string>|<key>CFBundlePackageType</key><string>BNDL</string>|' "$PLUGIN/Contents/Info.plist"
 
 # The helper that plays Spotify's FairPlay tracks for Chromium pages

@@ -7,7 +7,8 @@ import SQLite3
 
 /// The full import from Arc: logins and cookies, saved passwords, autofill,
 /// history, website data (local storage, IndexedDB, service workers) and the
-/// installed extensions with their settings.
+/// installed extensions with their settings, of every Arc profile a space
+/// uses, each into the profile directory ArcImporter gave it.
 ///
 /// Arc and OpenArch are both Chromium 156, so Arc's profile files can be used
 /// as they are, except for values Chromium encrypts with a key from the macOS
@@ -15,12 +16,13 @@ import SQLite3
 /// encrypted again with OpenArch's ("OpenArch Safe Storage", SafeStorage).Chromium must not run while its profile
 /// changes, so the import runs at the next launch, before Chromium starts.
 enum ArcProfileImport {
-    static let arcProfile = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Arc/User Data/Default")
+    static let arcProfile = ArcImporter.userData.appendingPathComponent("Default")
     static let arcBundleID = "company.thebrowser.Browser"
     private static let pendingKey = "pendingArcProfileImport"
-    /// The profile directory the scheduled import goes into ("Default"
-    /// unless the onboarding gave Arc's profile a directory of its own).
+    /// The scheduled import: OpenArch's profile directory for each of Arc's,
+    /// by Arc's directory.
+    private static let targetsKey = "pendingArcProfileImportTargets"
+    /// Where an import scheduled by an older version goes (Arc's Default only).
     private static let targetKey = "pendingArcProfileImportTarget"
     private static let resultKey = "arcProfileImportResult"
 
@@ -38,11 +40,30 @@ enum ArcProfileImport {
         return UserDefaults.standard.string(forKey: resultKey)
     }
 
-    /// Asks for the import at the next launch and restarts OpenArch.
+    /// The Arc profiles to import, by Arc's directory, with the directory
+    /// each goes into: of |directories| (ArcImporter.Summary's, by Arc's
+    /// key), those whose folder is in |userData|. Arc's hidden profile of its
+    /// own, and profiles of another Mac (synced favorites), are left out.
+    static func profiles(for directories: [String: String], userData: URL = ArcImporter.userData) -> [String: String] {
+        let names = ArcImporter.profileNames(userData: userData)
+        var result: [String: String] = [:]
+        for (key, target) in directories {
+            let source = key == "default" ? "Default" : key
+            guard names[source] != ArcImporter.systemProfileName,
+                  FileManager.default.fileExists(atPath: userData.appendingPathComponent(source)
+                      .appendingPathComponent("Preferences").path) else { continue }
+            result[source] = target
+        }
+        return result
+    }
+
+    /// Asks for the import of |profiles| (by Arc's directory, see
+    /// profiles(for:)) at the next launch and restarts OpenArch.
     @MainActor
-    static func scheduleAndRelaunch(into directory: String = "Default") {
+    static func scheduleAndRelaunch(profiles: [String: String]) {
         UserDefaults.standard.set(true, forKey: pendingKey)
-        UserDefaults.standard.set(directory, forKey: targetKey)
+        UserDefaults.standard.set(profiles, forKey: targetsKey)
+        UserDefaults.standard.removeObject(forKey: targetKey)
         UserDefaults.standard.synchronize()
         let pid = ProcessInfo.processInfo.processIdentifier
         let relaunch = Process()
@@ -62,6 +83,12 @@ enum ArcProfileImport {
         var historyEntries = 0
         var extensions = 0
         var undecryptable = 0
+
+        static func + (a: Self, b: Self) -> Self {
+            Summary(cookies: a.cookies + b.cookies, passwords: a.passwords + b.passwords, cards: a.cards + b.cards,
+                    historyEntries: a.historyEntries + b.historyEntries, extensions: a.extensions + b.extensions,
+                    undecryptable: a.undecryptable + b.undecryptable)
+        }
 
         var text: String {
             L("%lld Cookies (Logins), %lld Passwörter, %lld Verlaufseinträge und %lld Extensions mit ihren Einstellungen.%@",
@@ -92,21 +119,47 @@ enum ArcProfileImport {
         "WebRTC Logs", "GCM Store", "LOCK", "LOG", "LOG.old", "SingletonLock", "SingletonCookie", "SingletonSocket",
     ]
 
-    /// Runs a scheduled import into |chromiumData|/Default. Call before
-    /// Chromium starts.
+    /// Runs a scheduled import into |chromiumData|. Call before Chromium
+    /// starts.
     static func runIfPending(chromiumData: URL, history: (URL) -> Int) {
         guard isPending else { return }
-        UserDefaults.standard.set(false, forKey: pendingKey)
-        let directory = UserDefaults.standard.string(forKey: targetKey) ?? "Default"
-        UserDefaults.standard.removeObject(forKey: targetKey)
+        let defaults = UserDefaults.standard
+        defaults.set(false, forKey: pendingKey)
+        let profiles = defaults.dictionary(forKey: targetsKey) as? [String: String]
+            ?? ["Default": defaults.string(forKey: targetKey) ?? "Default"]
+        defaults.removeObject(forKey: targetsKey)
+        defaults.removeObject(forKey: targetKey)
         let message: String
         do {
-            let summary = try run(into: chromiumData.appendingPathComponent(directory), history: history)
+            let summary = try run(profiles, into: chromiumData, history: history)
             message = L("Aus Arc übernommen: %@", summary.text)
         } catch {
             message = L("Der vollständige Import ist fehlgeschlagen. %@", error.localizedDescription)
         }
         UserDefaults.standard.set(message, forKey: resultKey)
+    }
+
+    /// Imports each of |profiles| (Arc's directory in |userData|: OpenArch's
+    /// in |chromiumData|), one after the other. Arc's key is read once, and
+    /// not at all without a profile to import.
+    static func run(_ profiles: [String: String], from userData: URL = ArcImporter.userData, into chromiumData: URL,
+                    key: Data? = nil, progress: (@Sendable (Double, String) -> Void)? = nil,
+                    history: (URL) -> Int) throws -> Summary {
+        guard !profiles.isEmpty else { return Summary() }
+        progress?(0.05, L("Schlüssel von Arc"))
+        let arcKey = try key ?? keychainKey(service: "Arc Safe Storage")
+        let order = profiles.keys.sorted()
+        var total = Summary()
+        for (index, source) in order.enumerated() {
+            let share = 1 / Double(order.count)
+            let step: (@Sendable (Double, String) -> Void)? = progress.map { report in
+                { @Sendable value, label in report((Double(index) + value) * share, label) }
+            }
+            let summary = try run(into: chromiumData.appendingPathComponent(profiles[source] ?? source),
+                                  from: userData.appendingPathComponent(source), key: arcKey, progress: step, history: history)
+            total = total + summary
+        }
+        return total
     }
 
     /// |source| and |key|: Arc's profile and its key (the self-test brings
@@ -120,34 +173,56 @@ enum ArcProfileImport {
         let openArchKey = SafeStorage.key
         let fm = FileManager.default
 
-        // Keep what OpenArch had, just in case.
+        // Keep what OpenArch had, under the directory's own name: an import
+        // done again must not lose what was added since.
         if fm.fileExists(atPath: target.path) {
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyy-MM-dd-HHmmss"
             let backup = target.deletingLastPathComponent()
-                .appendingPathComponent("Default (vor Arc-Import \(formatter.string(from: Date())))")
-            try? fm.moveItem(at: target, to: backup)
+                .appendingPathComponent("\(target.lastPathComponent) (vor Arc-Import \(formatter.string(from: Date())))")
+            do {
+                try fm.moveItem(at: target, to: backup)
+            } catch {
+                throw ImportError.copyFailed("\(target.lastPathComponent): \(error.localizedDescription)")
+            }
         }
         progress?(0.15, "Profil kopieren")
         try cloneProfile(into: target, from: source)
 
+        // Every encrypted value of every database, as the move to the login
+        // keychain does it (SafeStorageMigration), not only the columns
+        // known today. Values Arc's key does not open stay as they were.
         var summary = Summary()
-        let reencrypt: [(file: String, table: String, column: String, count: WritableKeyPath<Summary, Int>)] = [
-            ("Cookies", "cookies", "encrypted_value", \.cookies),
-            ("Login Data", "logins", "password_value", \.passwords),
-            ("Login Data For Account", "logins", "password_value", \.passwords),
-            ("Web Data", "credit_cards", "card_number_encrypted", \.cards),
-        ]
-        for (index, entry) in reencrypt.enumerated() {
-            progress?(0.3 + 0.5 * Double(index) / Double(reencrypt.count),
-                      entry.table == "cookies" ? L("Logins") : entry.table == "logins" ? L("Passwörter") : L("Formulardaten"))
-            let url = target.appendingPathComponent(entry.file)
+        let databases = SafeStorageMigration.databases
+        for (index, name) in databases.enumerated() {
+            let url = target.appendingPathComponent(name)
             guard fm.fileExists(atPath: url.path) else { continue }
-            let (converted, failed) = reencryptColumn(database: url, table: entry.table, column: entry.column,
-                                                      from: arcKey, to: openArchKey)
-            summary[keyPath: entry.count] += converted
-            summary.undecryptable += failed
+            progress?(0.3 + 0.5 * Double(index) / Double(databases.count),
+                      name.hasSuffix("Cookies") ? L("Logins") : name.hasPrefix("Login Data") ? L("Passwörter") : L("Formulardaten"))
+            do {
+                let (moved, skipped) = try SafeStorageMigration.reencrypt(database: url, from: arcKey, to: openArchKey)
+                if name.hasSuffix("Cookies") {
+                    summary.cookies += moved
+                } else if name.hasPrefix("Login Data") {
+                    summary.passwords += moved
+                } else {
+                    summary.cards += moved
+                }
+                summary.undecryptable += skipped
+            } catch {
+                // That database keeps Arc's values, which Chromium cannot
+                // open: as if they could not be decrypted.
+                log("Arc import: \(error)")
+                summary.undecryptable += 1
+            }
         }
+        // The protected preferences' hashes (which extensions are installed,
+        // homepage, search engine) are encrypted with the same key: with
+        // Arc's left in, Chromium resets them at start and deletes every
+        // extension.
+        let (hashes, badHashes) = reencryptPreferenceHashes(in: target, from: arcKey, to: openArchKey)
+        summary.undecryptable += badHashes
+        log("Arc import: \(hashes) preference hashes moved to \(Brand.name)'s key, \(badHashes) not")
         progress?(0.85, "Verlauf")
         summary.historyEntries = history(target.appendingPathComponent("History"))
         summary.extensions = ((try? fm.contentsOfDirectory(atPath: target.appendingPathComponent("Extensions").path)) ?? [])
@@ -229,6 +304,45 @@ enum ArcProfileImport {
         }
         guard status == kCCSuccess else { return nil }
         return output.prefix(written)
+    }
+
+    /// Re-encrypts the "…encrypted_hash" values (base64 of "v10" + AES) under
+    /// "protection" in a profile's Secure Preferences and Preferences, in
+    /// place in the text, so that nothing else in the files changes (the
+    /// other hashes cover the exact values). Returns how many were
+    /// converted and how many could not be decrypted (left as they were).
+    static func reencryptPreferenceHashes(in profile: URL, from oldKey: Data, to newKey: Data) -> (Int, Int) {
+        var moved = 0, failed = 0
+        for name in ["Secure Preferences", "Preferences"] {
+            let file = profile.appendingPathComponent(name)
+            guard let data = try? Data(contentsOf: file), var text = String(data: data, encoding: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let protection = json["protection"] else { continue }
+            var values = Set<String>()
+            func collect(_ value: Any, underHash: Bool) {
+                if let dict = value as? [String: Any] {
+                    for (key, inner) in dict { collect(inner, underHash: underHash || key.hasSuffix("encrypted_hash")) }
+                } else if underHash, let string = value as? String {
+                    values.insert(string)
+                }
+            }
+            collect(protection, underHash: false)
+            var changed = false
+            for value in values {
+                guard let raw = Data(base64Encoded: value), raw.starts(with: Data("v10".utf8)) else { continue }
+                guard let plain = aes(CCOperation(kCCDecrypt), raw.dropFirst(3), key: oldKey),
+                      let encrypted = aes(CCOperation(kCCEncrypt), plain, key: newKey) else {
+                    failed += 1
+                    continue
+                }
+                let replacement = (Data("v10".utf8) + encrypted).base64EncodedString()
+                let before = text
+                text = text.replacingOccurrences(of: "\"\(value)\"", with: "\"\(replacement)\"")
+                if text != before { moved += 1; changed = true } else { failed += 1 }
+            }
+            if changed { try? Data(text.utf8).write(to: file, options: .atomic) }
+        }
+        return (moved, failed)
     }
 
     /// Re-encrypts Chromium's "v10" values in one column. Returns how many

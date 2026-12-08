@@ -62,11 +62,11 @@ final class Updater {
     }
 
     static let shared = Updater()
-    static let releaseManifest = "https://github.com/dpfaffenbauer/OpenArch/releases/download/nightly/latest.json"
+    static let releaseManifest = "https://github.com/\(Brand.repository)/releases/download/nightly/latest.json"
     /// OpenArch's releases, newest first; Stable picks the newest version tag.
-    static let releaseList = "https://api.github.com/repos/dpfaffenbauer/OpenArch/releases?per_page=50"
+    static let releaseList = "https://api.github.com/repos/\(Brand.repository)/releases?per_page=50"
     /// Where updates may come from: files of OpenArch's own releases.
-    static let releaseDownloads = "https://github.com/dpfaffenbauer/OpenArch/releases/download/"
+    static let releaseDownloads = "https://github.com/\(Brand.repository)/releases/download/"
     /// OpenArch's Apple developer team (TEAM_ID in .github/workflows/build.yml),
     /// whose Developer ID signs the releases.
     static let teamID = "5QAM4Z73EV"
@@ -136,7 +136,7 @@ final class Updater {
 
     /// Builds made with App/build.sh outside CI have build number 0 and do
     /// not update themselves.
-    var isDevelopmentBuild: Bool { currentBuild == 0 }
+    var isDevelopmentBuild: Bool { currentBuild == 0 || !Brand.inAppUpdates }
 
     var versionDescription: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"

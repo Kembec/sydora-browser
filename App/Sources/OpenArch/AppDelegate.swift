@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var quitHelperPage: OACPane?
     /// Quitting has started: Chrome is closing.
     private var isQuitting = false
+    private var quitStarted: Date?
 
     /// The window menu commands act on: the one used last.
     var browser: BrowserWindowController? {
@@ -220,8 +221,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Chrome, while it closes its windows, asks NSApp to terminate again
         // (its own path to the end): that must not start the quit once more,
         // or Chrome waits for the pages' "Leave site?" after all.
-        if isQuitting { return .terminateCancel }
+        if isQuitting {
+            // ⌘Q again while Chrome has not closed: it never will on its own
+            // (the DevTools "Browser.close" got lost), and every quit would be
+            // cancelled from now on. Chrome's own orderly shutdown instead.
+            if let quitStarted, Date().timeIntervalSince(quitStarted) > 3 { forceChromeShutdown() }
+            return .terminateCancel
+        }
         isQuitting = true
+        quitStarted = Date()
+        // The same if Chrome is still running after a while.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.forceChromeShutdown() }
         AgentSession.stopAll()
         // Separate windows are saved with the library (see
         // restoreSeparateWindows) and come back at the next launch.
@@ -240,6 +250,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// asks it to quit. A page's own DevTools connection tells it, then Chrome
     /// quits as usual (pages close without "Leave site?", as OpenArch closes
     /// tabs anyway).
+    /// SIGTERM to ourselves: Chrome's handler shuts the browser down in
+    /// order (profiles, cookies and the library are written), as for ⌘Q.
+    private func forceChromeShutdown() {
+        guard isQuitting, !selfTest else { return }
+        log("quit: Chrome did not close after Browser.close; SIGTERM")
+        kill(getpid(), SIGTERM)
+    }
+
     private func releaseChromeForQuit() {
         log("quitting")
         let loaded = browsers.lazy.flatMap(\.allTabs).compactMap { $0.pane as? OACPane }.first { $0.isLoaded }
@@ -513,7 +531,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             let current = Dictionary(library.profiles.map { ($0.name, $0.id) }, uniquingKeysWith: { first, _ in first })
             let arcProfile = library.settings.arcDefaultProfile ?? "Default"
-            let (data, summary) = try ArcImporter.load(currentProfiles: current, defaultDirectory: arcProfile)
+            let (data, summary) = try ArcImporter.load(known: library.settings.arcProfiles ?? [:], currentProfiles: current,
+                                                       defaultDirectory: arcProfile)
             let alert = NSAlert()
             alert.messageText = L("Aus Arc importieren")
             alert.informativeText = L("""
@@ -539,11 +558,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             library.backUp(before: "Arc-Import")
             browser.prepareForLibraryReplacement()
             library.replace(with: data)
+            summary.apply(to: &library.settings)
             ArcFavicons.importIcons(for: ArcFavicons.urls(in: library))
             browser.libraryWasReplaced()
             if choice == .alertFirstButtonReturn {
                 library.save()
-                ArcProfileImport.scheduleAndRelaunch(into: arcProfile)
+                ArcProfileImport.scheduleAndRelaunch(profiles: ArcProfileImport.profiles(for: summary.profileDirectories))
             }
         } catch {
             NSAlert(error: error).runModal()
@@ -815,7 +835,7 @@ enum MainMenu {
             return holder
         }
 
-        main.addItem(submenu("OpenArch", [
+        main.addItem(submenu(Brand.name, [
             item("Über OpenArch", #selector(AppDelegate.showAbout(_:))),
             .separator(),
             item("Einstellungen …", #selector(AppDelegate.showSettings(_:)), ","),

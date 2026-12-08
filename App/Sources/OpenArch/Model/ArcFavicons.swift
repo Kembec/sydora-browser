@@ -5,8 +5,7 @@ import SQLite3
 /// the tabs in OpenArch's sidebar, so pinned tabs look right before they are
 /// ever loaded.
 enum ArcFavicons {
-    static let databaseURL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Arc/User Data/Default/Favicons")
+    static let databaseURL = ArcProfileImport.arcProfile.appendingPathComponent("Favicons")
 
     /// Returns how many hosts got an icon.
     @MainActor @discardableResult
