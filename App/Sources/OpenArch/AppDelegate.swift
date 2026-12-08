@@ -118,7 +118,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 for browser in self?.browsers ?? [] { browser.applyBoost(boost) }
             }
             OACPane.externalTabHandler = { [weak self] url in
-                MainActor.assumeIsolated { _ = self?.mainBrowser?.openInNewTab(url) }
+                MainActor.assumeIsolated {
+                    guard let browser = self?.mainBrowser else { return }
+                    // Sydora: a tab Chrome or an extension opens at an
+                    // address that is already open selects that tab instead
+                    // of adding a copy (as a restored session did).
+                    if let open = browser.allTabs.first(where: { $0.currentURL == url }) {
+                        browser.select(open)
+                    } else {
+                        _ = browser.openInNewTab(url)
+                    }
+                }
             }
             // chrome://help: OpenArch's own About window, with both versions.
             OACPane.aboutPageHandler = { [weak self] in
