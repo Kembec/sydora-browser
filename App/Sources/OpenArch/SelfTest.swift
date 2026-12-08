@@ -1106,6 +1106,18 @@ final class SelfTest {
             return expect(false, "library saved and readable")
         }
         expect(saved.spaces.count == library.spaces.count, "library saved with \(saved.spaces.count) spaces")
+        // Sydora: the launch-time readers (Widevine, FairPlay in Chromium)
+        // see what the library saved, and a rewritten file is decoded anew.
+        let before = library.settings
+        library.settings.widevine.toggle()
+        library.settings.fairPlayInChromium.toggle()
+        library.save()
+        let seen = LaunchLibrary.settings
+        expect(seen.widevine == library.settings.widevine && seen.fairPlayInChromium == library.settings.fairPlayInChromium,
+               "launch settings follow the saved library (widevine \(seen.widevine), FairPlay \(seen.fairPlayInChromium))")
+        library.settings = before
+        library.save()
+        expect(LaunchLibrary.settings.widevine == before.widevine, "launch settings follow it back")
     }
 
     /// The window that shows a page: the window holding a Chromium page's

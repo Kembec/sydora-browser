@@ -240,10 +240,8 @@ final class Library {
     /// Loads the saved library, or sets up a first-run one.
     static func load() -> Library {
         let library = Library()
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        if let raw = try? Data(contentsOf: library.fileURL),
-           let data = try? decoder.decode(LibraryData.self, from: raw), !data.spaces.isEmpty {
+        // Sydora: decoded once at launch, shared with main.swift's readers.
+        if let data = LaunchLibrary.take(), !data.spaces.isEmpty {
             library.apply(data)
         } else {
             library.profiles = [Profile(id: "Default", name: L("Persönlich"))]

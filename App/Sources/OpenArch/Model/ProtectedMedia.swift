@@ -210,10 +210,8 @@ enum ProtectedContent {
     /// |extensions| are the built-in extensions' folders (their copies in
     /// Application Support). Reads the setting from Library.json.
     static func prepare(extensions: [String]) {
-        let library = AppPaths.support.appendingPathComponent("Library.json")
-        let settings = (try? Data(contentsOf: library))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["settings"] as? [String: Any]
-        let allowed = (settings?["widevine"] as? Bool ?? false)
+        // Sydora: from the one decode of Library.json at launch.
+        let allowed = LaunchLibrary.settings.widevine
             || (AppPaths.isSelfTest && CommandLine.arguments.contains("--widevine"))
         for folder in extensions {
             let target = URL(fileURLWithPath: folder).appendingPathComponent("protected-content.js")
