@@ -32,6 +32,34 @@ building it took 15.7 s and the file grew from 30 MB to 162 MB.
 | **Memory pressure**: on macOS's warning, background tabs idle for 15 min go to sleep (if tab sleeping is on); on critical, every background tab idle for 1 min. | OpenArch only slept tabs on a 60 s timer after Settings' delay (default 120 min). |
 | Download spinner limited to 30 fps. | `TimelineView(.animation)` ran at the display's full rate. |
 
+## Library.json read once at launch (2026-12-08)
+
+Before Chromium starts, `ProtectedContent.prepare` (Widevine) and
+`ProtectedVideo.wasOnAtLaunch` (FairPlay in Chromium) each read the whole
+`Library.json` and parsed it with `JSONSerialization` for one boolean;
+`Library.load()` then read and decoded it a third time. Now
+`Model/LaunchLibrary.swift` decodes it once, both readers take their
+setting from that decode, and `Library.load()` takes the decoded library
+(only while the file is unchanged on disk; the copy is dropped once taken).
+
+Measured: the work removed from every launch (2 reads + 2 parses), on
+synthetic libraries built from the import self-test's library (tabs with
+docs-like URLs, folders), median of 50 runs, warm cache, Apple silicon,
+`swiftc -O`:
+
+| Tabs in the library | File | Removed per launch (median / p95) |
+|---|---|---|
+| 50 | 18 KB | 0.47 / 0.69 ms |
+| 200 | 64 KB | 0.72 / 1.03 ms |
+| 1,000 | 306 KB | 2.93 / 3.10 ms |
+| 3,000 | 917 KB | 8.47 / 14.99 ms |
+
+Small, and proportional to the library; it also avoids building two
+throw-away object graphs of the whole file before the first window. One
+behaviour is now consistent: a `Library.json` that does not decode (or has
+no spaces) starts a new library with default settings, and Widevine and
+FairPlay now follow those defaults instead of the unreadable file.
+
 ## Self-test after these changes
 
 `--selftest`: 347 checks passed, 2 failed (Peek, needs an idle Mac; also
@@ -44,8 +72,8 @@ fails on upstream). `--import-test`: 34 passed, 0 failed.
    newer Xcode.
 2. History queries still run on the main thread (now ~10–20 ms): move them
    to a background connection with cancellation.
-3. Library.json is decoded three times before Chromium starts
-   (`ProtectedMedia.swift`, `ProtectedVideo.swift`, `Library.load`).
+3. ~~Library.json is decoded three times before Chromium starts~~: once
+   since 2026-12-08 (above).
 4. Built-in content scripts run in every frame (`media.js` in an isolated
    world, `protected-content.js` in all frames).
 5. `scripts/memory-bench.sh` measures with background throttling off; add

@@ -61,10 +61,8 @@ final class ProtectedVideo {
     /// read at launch, before the library is), and no kill switch of this
     /// Mac is against it.
     static func wasOnAtLaunch() -> Bool {
-        let library = AppPaths.support.appendingPathComponent("Library.json")
-        let settings = (try? Data(contentsOf: library))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["settings"] as? [String: Any]
-        return settings?["fairPlayInChromium"] as? Bool == true
+        // Sydora: from the one decode of Library.json at launch.
+        return LaunchLibrary.settings.fairPlayInChromium
             && FeatureSwitches.shared.isOn(.fairPlay) && FeatureSwitches.shared.isOn(.fairPlayVideo)
     }
 
