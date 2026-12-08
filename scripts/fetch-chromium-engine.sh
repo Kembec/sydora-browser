@@ -19,7 +19,7 @@
 # Written for bash 3.2.
 set -euo pipefail
 
-REPO_SLUG="${ENGINE_REPO:-dpfaffenbauer/OpenArch}"
+REPO_SLUG="${ENGINE_REPO:-Kembec/sydora-browser}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${CHROMIUM_VERSION:-$(cat "$ROOT/engine/chromium/VERSION")}"
 TARGET="$ROOT/Vendor/engine"

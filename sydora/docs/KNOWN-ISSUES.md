@@ -4,15 +4,14 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
 
 ## Security: the engine lags Chrome stable
 
-- Sydora runs OpenArch's engine **Chrome 158.0.8127.88**
-  (`sydora/engine.lock`). Chrome stable for Mac is **159.0.8154.59**; per
-  the Chrome Releases blog (`scripts/chrome-cves.py 158.0.8127.88
-  159.0.8154.59`) 159 fixes **229 CVEs: 21 Critical, 182 High**, 21 Medium,
-  5 Low. OpenArch has no 159 engine yet.
-- Same exposure as OpenArch itself. `sydora-watch.yml` opens an issue daily
-  until it is closed; when OpenArch publishes a 159 engine, re-pin
-  (`sydora/README.md`, "New engine"). Building it yourself needs ~80 GB
-  free: [ENGINE.md](ENGINE.md).
+- Sydora runs **Chrome 158.0.8127.91** (`sydora/engine.lock`). Chrome
+  stable for Mac is **159.0.8154.59**; per the Chrome Releases blog
+  (`scripts/chrome-cves.py 158.0.8127.88 159.0.8154.59`) 159 fixes
+  **229 CVEs: 21 Critical, 182 High**, 21 Medium, 5 Low.
+- Lifted by building Sydora's own 159 engine: a major version with
+  Critical fixes, so 72 hours under the
+  [Chromium update protocol](ENGINE.md). `sydora-chromium-watch.yml` keeps
+  the "Chromium update" issue open until it is pinned.
 
 ## Swift 6.2.3 (Xcode 26.2) and the release configuration
 
