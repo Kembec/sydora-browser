@@ -178,13 +178,23 @@ final class Library {
     func setNeedsSave() {
         guard !saveScheduled, !isFrozen else { return }
         saveScheduled = true
-        after(1) {
+        // Coalesces bursts (a page whose title counts up, address changes
+        // while it loads) into one write every two seconds at most.
+        after(2) {
             self.saveScheduled = false
-            self.save()
+            self.save(inBackground: true)
         }
     }
 
-    func save() {
+    /// Writes Library.json in order: a save made on the main thread waits
+    /// for one still being written in the background, so an older snapshot
+    /// never replaces a newer one.
+    private static let writer = DispatchQueue(label: "Library.save", qos: .utility)
+
+    /// The snapshot is taken here, on the main thread; encoding and writing
+    /// it happen on |writer|, in the background for the throttled saves and
+    /// synchronously for everything else (quit, import, backups).
+    func save(inBackground: Bool = false) {
         guard !isFrozen else { return }
         if let separateWindowsSnapshot { separateWindows = separateWindowsSnapshot() }
         let data = LibraryData(
@@ -194,14 +204,18 @@ final class Library {
             archive: archive,
             selectedSpaceID: selectedSpaceID,
             separateWindows: separateWindows.isEmpty ? nil : separateWindows)
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            encoder.dateEncodingStrategy = .iso8601
-            try encoder.encode(data).write(to: fileURL, options: .atomic)
-        } catch {
-            log("could not save library: \(error)")
+        let target = fileURL
+        let write = {
+            do {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                encoder.dateEncodingStrategy = .iso8601
+                try encoder.encode(data).write(to: target, options: .atomic)
+            } catch {
+                log("could not save library: \(error)")
+            }
         }
+        if inBackground { Self.writer.async(execute: write) } else { Self.writer.sync(execute: write) }
         Sharing.shared.libraryDidSave()
     }
 

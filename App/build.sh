@@ -21,7 +21,7 @@ BRAND_PLIST=""
 BRAND_ENV="${BRAND_ENV:-$ROOT/sydora/brand.env}"
 if [[ -f "$BRAND_ENV" ]]; then source "$BRAND_ENV"; fi
 APP="$APP_DIR/build/$NAME.app"
-SWIFT_ARGS=(--package-path "$APP_DIR" -c "$CONFIG")
+SWIFT_ARGS=(--package-path "$APP_DIR" -c "$CONFIG" ${SWIFT_EXTRA_ARGS[@]+"${SWIFT_EXTRA_ARGS[@]}"})
 ENGINE_APP="${OPENARCH_ENGINE_APP:-$HOME/chromium/src/out/OpenArch/Chromium.app}"
 if [[ -z "${OPENARCH_ENGINE_APP:-}" && ! -d "$ENGINE_APP" ]]; then
   "$ROOT/scripts/fetch-chromium-engine.sh"

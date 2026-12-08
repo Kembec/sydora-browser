@@ -1572,7 +1572,7 @@ private struct DownloadRing: View {
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 0.3), value: overall)
                 } else {
-                    TimelineView(.animation) { context in
+                    TimelineView(.animation(minimumInterval: 1 / 30)) { context in
                         Circle().trim(from: 0, to: 0.25)
                             .stroke(theme.foreground, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                             .rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate * 360))

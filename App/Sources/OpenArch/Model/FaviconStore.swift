@@ -9,7 +9,12 @@ final class FaviconStore {
 
     @ObservationIgnored private var images: [String: NSImage] = [:]
     @ObservationIgnored private var requested = Set<String>()
-    /// Bumped whenever an icon arrives so views re-read.
+    /// Hosts with no icon file on disk, so a miss reads the disk once, not
+    /// on every view update.
+    @ObservationIgnored private var missing = Set<String>()
+    /// PNG encoding and writing, off the main thread and in order.
+    private static let writer = DispatchQueue(label: "FaviconStore.save", qos: .utility)
+    /// Bumped whenever a host gets its first icon, so views re-read.
     private(set) var version = 0
 
     private let directory: URL = {
@@ -24,10 +29,13 @@ final class FaviconStore {
         if let image = images[host] {
             return image
         }
-        let file = directory.appendingPathComponent(host + ".png")
-        if let image = NSImage(contentsOf: file) {
-            images[host] = image
-            return image
+        if !missing.contains(host) {
+            let file = directory.appendingPathComponent(host + ".png")
+            if let image = NSImage(contentsOf: file) {
+                images[host] = image
+                return image
+            }
+            missing.insert(host)
         }
         fetch(host: host)
         return nil
@@ -35,15 +43,28 @@ final class FaviconStore {
 
     func store(_ image: NSImage, forURL url: String) {
         guard let host = URL(string: url)?.host(), !host.isEmpty else { return }
+        let known = images[host]
+        guard known !== image else { return }
         images[host] = image
-        version += 1
+        missing.remove(host)
+        // Open tabs show their own live favicon (Item.favicon); this store
+        // serves the rest (pinned tabs not loaded yet, history rows). Only a
+        // host's first icon makes every view re-read: a page that redraws
+        // its icon (a badge, a counter) no longer invalidates the sidebar.
+        if known == nil { version += 1 }
         save(image, host: host)
     }
 
+    /// Encodes and writes the icon in the background; skips the write when
+    /// the file already holds the same bytes.
     private func save(_ image: NSImage, host: String) {
-        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-              let png = bitmap.representation(using: .png, properties: [:]) else { return }
-        try? png.write(to: directory.appendingPathComponent(host + ".png"), options: .atomic)
+        let file = directory.appendingPathComponent(host + ".png")
+        Self.writer.async {
+            guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
+                  let png = bitmap.representation(using: .png, properties: [:]) else { return }
+            if let existing = try? Data(contentsOf: file), existing == png { return }
+            try? png.write(to: file, options: .atomic)
+        }
     }
 
     private func fetch(host: String) {
@@ -57,6 +78,7 @@ final class FaviconStore {
                 guard status == 200, let data, let image = NSImage(data: data), image.isValid, image.size.width > 0
                 else { continue }
                 images[host] = image
+                missing.remove(host)
                 version += 1
                 save(image, host: host)
                 return

@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Quitting has started: Chrome is closing.
     private var isQuitting = false
     private var quitStarted: Date?
+    /// macOS's memory-pressure notifications (watchMemoryPressure).
+    private var memoryPressure: DispatchSourceMemoryPressure?
 
     /// The window menu commands act on: the one used last.
     var browser: BrowserWindowController? {
@@ -39,6 +41,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.selfTest = selfTest
     }
 
+    /// When macOS runs short of memory, background tabs go to sleep early
+    /// instead of after Settings' delay: on a warning those idle for 15
+    /// minutes (only if sleeping tabs is on), on critical pressure every
+    /// background tab idle for a minute. Sleeping keeps a tab's place,
+    /// address and title; it loads again when shown (sleepInactiveTabs).
+    private func watchMemoryPressure() {
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self, weak source] in
+            guard let event = source?.data else { return }
+            MainActor.assumeIsolated {
+                guard let self, !self.isQuitting else { return }
+                let critical = event.contains(.critical)
+                let setting = self.library?.settings.sleepAfterMinutes ?? 0
+                guard critical || setting > 0 else { return }
+                let minutes = critical ? 1 : min(15, setting)
+                log("memory pressure (\(critical ? "critical" : "warning")): sleeping tabs idle for \(minutes) min")
+                for browser in self.browsers { browser.sleepInactiveTabs(olderThan: minutes) }
+            }
+        }
+        source.resume()
+        memoryPressure = source
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The self-test runs in the background: no Dock icon, no focus.
         NSApp.setActivationPolicy(selfTest ? .accessory : .regular)
@@ -56,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             CrashReports.shared.collectAtLaunch()
             CrashReports.shared.installSignalHandlers()
             startFeatureSwitches()
+            watchMemoryPressure()
         }
         OACPane.renderProcessGoneHandler = { status, code in
             MainActor.assumeIsolated { CrashReports.shared.rendererGone(status: status, code: code) }

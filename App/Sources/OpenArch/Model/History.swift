@@ -14,6 +14,17 @@ final class History {
     }
 
     private var db: OpaquePointer?
+    /// Recent search results by query, so the command bar does not run the
+    /// same full-table LIKE twice (once per keystroke, again when the search
+    /// suggestions arrive). Any write empties it.
+    private var searchCache: [String: [Entry]] = [:]
+
+    /// Pages seen once and not for this long are dropped from the index at
+    /// launch, as Chrome's omnibox ignores them (its in-memory index keeps
+    /// ~72 days). Chromium's own history (chrome://history) keeps them. An
+    /// imported Arc history is mostly such pages, long tracking URLs, and
+    /// made every search scan ~10x more text.
+    static let pruneAfterDays = 90
 
     init(url: URL = AppPaths.support.appendingPathComponent("History.sqlite")) {
         guard sqlite3_open(url.path, &db) == SQLITE_OK else {
@@ -22,6 +33,7 @@ final class History {
         }
         exec("""
             PRAGMA journal_mode = WAL;
+            PRAGMA synchronous = NORMAL;
             CREATE TABLE IF NOT EXISTS visits (
               url TEXT PRIMARY KEY,
               title TEXT NOT NULL DEFAULT '',
@@ -30,6 +42,15 @@ final class History {
             );
             CREATE INDEX IF NOT EXISTS visits_last_visit ON visits(last_visit);
             """)
+        prune()
+    }
+
+    /// Drops pages visited once, longer than |pruneAfterDays| ago.
+    private func prune() {
+        let cutoff = Date().timeIntervalSince1970 - Double(Self.pruneAfterDays) * 86400
+        run("DELETE FROM visits WHERE visit_count <= 1 AND last_visit < ?1", [cutoff])
+        let removed = Int(sqlite3_changes(db))
+        if removed > 0 { log("history index: pruned \(removed) pages visited once before \(Self.pruneAfterDays) days") }
     }
 
     func recordVisit(url: String, title: String?) {
@@ -50,14 +71,20 @@ final class History {
     func search(_ query: String, limit: Int = 8) -> [Entry] {
         let words = query.lowercased().split(separator: " ").map(String.init).filter { !$0.isEmpty }
         guard !words.isEmpty else { return [] }
-        let conditions = words.indices.map { "(lower(url) LIKE ?\($0 + 1) OR lower(title) LIKE ?\($0 + 1))" }
+        let key = "\(limit)|" + words.joined(separator: " ")
+        if let cached = searchCache[key] { return cached }
+        // LIKE is case-insensitive for ASCII, as lower() is: no lower() per row.
+        let conditions = words.indices.map { "(url LIKE ?\($0 + 1) OR title LIKE ?\($0 + 1))" }
         let sql = """
             SELECT url, title, visit_count, last_visit FROM visits
             WHERE \(conditions.joined(separator: " AND "))
             ORDER BY (visit_count * 2 + (last_visit - strftime('%s','now') + 2592000) / 86400.0) DESC
             LIMIT \(limit)
             """
-        return fetch(sql, words.map { "%\($0)%" })
+        let entries = fetch(sql, words.map { "%\($0)%" })
+        if searchCache.count >= 64 { searchCache.removeAll(keepingCapacity: true) }
+        searchCache[key] = entries
+        return entries
     }
 
     /// Chrome's inline autocompletion: the address the command bar fills in
@@ -69,7 +96,7 @@ final class History {
         guard !typed.isEmpty, !typed.contains(" "), !typed.contains("://") else { return nil }
         let candidates = fetch("""
             SELECT url, title, visit_count, last_visit FROM visits
-            WHERE lower(url) LIKE ?1 ORDER BY visit_count DESC, last_visit DESC LIMIT 400
+            WHERE url LIKE ?1 ORDER BY visit_count DESC, last_visit DESC LIMIT 400
             """, ["%\(typed)%"])
         if !typed.contains("/") {
             var visits: [String: (count: Int, url: String)] = [:]
@@ -175,6 +202,7 @@ final class History {
     // MARK: SQLite
 
     private func exec(_ sql: String) {
+        searchCache.removeAll(keepingCapacity: true)
         sqlite3_exec(db, sql, nil, nil, nil)
     }
 
@@ -195,6 +223,7 @@ final class History {
     }
 
     private func run(_ sql: String, _ values: [Any]) {
+        searchCache.removeAll(keepingCapacity: true)
         guard let statement = prepare(sql, values) else { return }
         sqlite3_step(statement)
         sqlite3_finalize(statement)
