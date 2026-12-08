@@ -1065,3 +1065,20 @@
 "„Neuer Agent-Chat“ im Plus-Menü der Sidebar, in der Befehlsleiste (⌘T) und unter Ablage." = "“Nuova chat dell’agente” nel menu + della barra laterale, nella barra dei comandi (⌘T) e nel menu File.";
 "⌘T" = "⌘T";
 "⌘T öffnet einen Tab, ⌘S blendet die Sidebar aus, ⌃1–9 wechselt den Space. Einstellungen › Allgemein zeigt diese Einführung noch einmal." = "⌘T apre una scheda, ⌘S nasconde la barra laterale, ⌃1–9 cambia Space. Impostazioni › Generale mostra di nuovo questa introduzione.";
+"Heute" = "Oggi";
+
+/* Sydora: space menu, pinned header */
+"Angeheftet" = "Fissati";
+"Darstellung" = "Aspetto";
+"Umbenennen …" = "Rinomina …";
+"Weitere Farben …" = "Altri colori …";
+"Neutral" = "Neutro";
+"Creme" = "Crema";
+"Rosa" = "Rosa";
+"Malve" = "Malva";
+"Rot" = "Rosso";
+"Orange" = "Arancione";
+"Gelb" = "Giallo";
+"Grün" = "Verde";
+"Blau" = "Blu";
+"Schiefer" = "Ardesia";

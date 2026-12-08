@@ -416,7 +416,12 @@ struct Settings: Codable, Equatable {
     var searchSuggestions = true
     /// Hours after which inactive today tabs are archived; 0 = never.
     var archiveAfterHours = 12
-    var showChromeToolbar = true
+    /// Sydora: off by default, as in Arc; tabs of local development sites
+    /// (localhost, *.test, files) show it anyway (developer mode).
+    var showChromeToolbar = false
+    /// Sydora: set once the toolbar became opt-in. A library saved before
+    /// has upstream's default (on), which is reset once to off.
+    var chromeToolbarOptIn = true
     var showSidebarAddress = false
     var sidebarWidth = 300.0
     /// Links from other apps open in a Little OpenArch window, as in Arc,
@@ -536,7 +541,11 @@ struct Settings: Codable, Equatable {
         searchEngine = try container.decodeIfPresent(SearchEngine.self, forKey: .searchEngine) ?? defaults.searchEngine
         searchSuggestions = try container.decodeIfPresent(Bool.self, forKey: .searchSuggestions) ?? defaults.searchSuggestions
         archiveAfterHours = try container.decodeIfPresent(Int.self, forKey: .archiveAfterHours) ?? defaults.archiveAfterHours
-        showChromeToolbar = try container.decodeIfPresent(Bool.self, forKey: .showChromeToolbar) ?? defaults.showChromeToolbar
+        if try container.decodeIfPresent(Bool.self, forKey: .chromeToolbarOptIn) ?? false {
+            showChromeToolbar = try container.decodeIfPresent(Bool.self, forKey: .showChromeToolbar) ?? defaults.showChromeToolbar
+        } else {
+            showChromeToolbar = false
+        }
         showSidebarAddress = try container.decodeIfPresent(Bool.self, forKey: .showSidebarAddress) ?? defaults.showSidebarAddress
         sidebarWidth = try container.decodeIfPresent(Double.self, forKey: .sidebarWidth) ?? defaults.sidebarWidth
         linksInLittleOpenArch = try container.decodeIfPresent(Bool.self, forKey: .linksInLittleOpenArch) ?? defaults.linksInLittleOpenArch
