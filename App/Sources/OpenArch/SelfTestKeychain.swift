@@ -28,7 +28,9 @@ enum KeychainSelfTest {
 
     /// Without touching AppPaths.support, which empties the folder on first use.
     private static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("OpenArch SelfTest", isDirectory: true)
+        // Sydora: the self-test's folder of this build (AppPaths.support's
+        // name), not OpenArch's, or the checks read an empty folder.
+        .appendingPathComponent(Brand.name + " SelfTest", isDirectory: true)
     private static var chromium: URL { folder.appendingPathComponent("Chromium", isDirectory: true) }
 
     static func report(phase: Int, failures: Int) {
