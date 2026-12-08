@@ -28,15 +28,25 @@ security fixes in between (`scripts/chrome-cves.py`, Chrome Releases blog).
 | Layer | usually applies unchanged | expect hook work in `apply.sh` |
 | Engine key | unchanged (`e6e4…` stays) | unchanged unless the layer changes |
 
-Urgency, from the highest CVE severity the check reports:
+Urgency targets, counted from the moment Chrome ships the fix (the most
+urgent case that applies wins):
 
-| Severity | Engine built, pinned and released within |
+| The pinned engine lacks… | Engine built, pinned and released within |
 |---|---|
-| Critical, High | 72 hours |
-| Medium, Low, none | 2 weeks, batched with the next update if one comes |
+| a fix Google says is exploited "in the wild" | 24 hours |
+| a Critical fix | 48 hours |
+| any other security fix (High, Medium, Low, or no severity given) | 72 hours |
+| a newer stable milestone, with no security fix | 7 days |
 
-A Critical or High fix is worth an update even when it is a patch-only
-version.
+`check-chromium.sh` reports the highest severity; whether a fix is
+exploited in the wild is stated in the Chrome Releases post ("Google is
+aware that an exploit for CVE-… exists in the wild"): read it for every
+update. Any security fix is worth an update, even a patch-only version.
+
+These are targets, not guarantees: a CI build takes a day or more, so 24
+and 48 hours are realistic for patch versions (the layer applies
+unchanged) or a local build. A major version that needs hook work can miss
+them; then say so in the "Chromium update" issue with the expected date.
 
 ### 3. Branch
 
