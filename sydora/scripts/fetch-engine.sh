@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Puts the engine pinned in sydora/engine.lock into Vendor/engine/Chromium.app,
-# verified by SHA-256. Tries the engine mirror first (ENGINE_MIRROR_REPO, or
-# SYDORA_ENGINE_MIRROR; anonymous HTTPS, then `gh` for a private mirror),
-# then OpenArch's public release. Never trusts a hash fetched from the network.
+# verified by SHA-256. Downloads only from Sydora's own engine releases
+# (ENGINE_REPO, or SYDORA_ENGINE_MIRROR): anonymous HTTPS, then `gh` for a
+# private mirror. Never trusts a hash fetched from the network.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=/dev/null
 source "$ROOT/sydora/engine.lock"
-MIRROR="${SYDORA_ENGINE_MIRROR:-${ENGINE_MIRROR_REPO:-${MIRROR_REPO:-}}}"   # MIRROR_REPO: locks before the rename
+MIRROR="${SYDORA_ENGINE_MIRROR:-${ENGINE_REPO:-${ENGINE_MIRROR_REPO:-${MIRROR_REPO:-}}}}"   # older locks: ENGINE_MIRROR_REPO, MIRROR_REPO
 TARGET="$ROOT/Vendor/engine"
 if [[ -f "$TARGET/.tag" && -d "$TARGET/Chromium.app" ]]; then
   read -r have_tag have_sha < "$TARGET/.tag" || true
@@ -23,11 +23,10 @@ if [[ -n "$MIRROR" ]] && curl -fsL -o "$TARGET/$ENGINE_ARCHIVE" \
 elif [[ -n "$MIRROR" ]] && command -v gh >/dev/null && gh release download "$ENGINE_TAG" --repo "$MIRROR" \
      --pattern "$ENGINE_ARCHIVE" --dir "$TARGET" --clobber 2>/dev/null; then
   fetched="$MIRROR (gh: a private mirror)"
-elif curl -fL --progress-bar -o "$TARGET/$ENGINE_ARCHIVE" \
-     "https://github.com/$UPSTREAM_REPO/releases/download/$ENGINE_TAG/$ENGINE_ARCHIVE"; then
-  fetched="$UPSTREAM_REPO"
 else
-  echo "Could not download $ENGINE_ARCHIVE from ${MIRROR:-no mirror} or $UPSTREAM_REPO" >&2; exit 1
+  echo "Could not download $ENGINE_ARCHIVE ($ENGINE_TAG) from ${MIRROR:-no ENGINE_REPO set}." >&2
+  echo "Is that engine published there? sydora/docs/ENGINE.md, step 6 (Publish)." >&2
+  exit 1
 fi
 echo "$ENGINE_SHA256  $TARGET/$ENGINE_ARCHIVE" | shasum -a 256 -c - >/dev/null ||
   { echo "SHA-256 MISMATCH for $ENGINE_ARCHIVE from $fetched: refusing it" >&2; rm -f "$TARGET/$ENGINE_ARCHIVE"; exit 1; }

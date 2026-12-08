@@ -6,8 +6,8 @@ their own signing, tools or experiments keeps a **private fork** on top of
 it and pulls the engine's changes in.
 
 ```
-OpenArch (dpfaffenbauer/OpenArch)       upstream, MIT
-   │  merged on purpose (sync-upstream.sh)
+Chrome stable (Chromium)                the engine underneath, updated by
+   │  sydora/docs/ENGINE.md               Sydora's Chromium update protocol
    ▼
 sydora-browser (this repo, public)      the engine: generic, documented, tested
    │  merged on purpose (git merge public/main)
@@ -17,8 +17,7 @@ your private fork                       your identity, signing, tools, data-spec
 
 ## Rules
 
-1. **Changes flow down, never up by accident.** OpenArch → Sydora → private
-   fork. A change made in a private fork that is useful to everyone is
+1. **Changes flow down, never up by accident.** Sydora → private fork. A change made in a private fork that is useful to everyone is
    re-done (or cherry-picked, after review) as a clean commit in the public
    repository, never pushed from the private clone.
 2. **Nothing personal in the public repository**: no emails, Apple team or
@@ -84,7 +83,7 @@ What belongs to which distribution:
 | | Variable | Community default |
 |---|---|---|
 | Code and app releases | `REPOSITORY` (must be `origin`) | `Kembec/sydora-browser` |
-| Engine binaries (Chromium) | `ENGINE_MIRROR_REPO` in `engine.lock`, then `UPSTREAM_REPO`; pinned by SHA-256 | this repo, then OpenArch |
+| Engine binaries (Chromium) | `ENGINE_REPO` in `engine.lock` (or `SYDORA_ENGINE_MIRROR`); pinned by SHA-256 | this repo's `engine-*` releases |
 | Release trust | `ALLOWED_SIGNERS` + `RELEASE_PRINCIPAL` (give each distribution its own key) | `sydora-release` |
 | App identity | `BUNDLE_ID`, `TYPE_PREFIX`, `URL_SCHEME`, `DOCKTILE_CLASS` | `dev.sydora.browser`, `sydora` |
 | Code signing | `SIGN_IDENTITY`, `TEAM_ID` | ad hoc, none |

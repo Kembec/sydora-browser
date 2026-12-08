@@ -2,7 +2,7 @@
 # Builds a Sydora release from a clean checkout of a tag and publishes it
 # to $REPOSITORY's GitHub releases (sydora/identity.env):
 #   <NAME>-<version>.zip, manifest.json, manifest.json.sig
-# manifest.json carries version, build, commit, upstream commit, engine tag
+# manifest.json carries version, build, commit, engine tag
 # and the zip's SHA-256; manifest.json.sig is an SSH (Ed25519) signature by
 # the release key ($RELEASE_KEY, never committed).
 # sydora/scripts/update.sh accepts only releases signed by that key.
@@ -18,7 +18,7 @@ source "$ROOT/sydora/scripts/lib/distribution.sh"
 KEY="$RELEASE_KEY"
 DRY=0; [[ "${1:-}" == "--dry-run" ]] && DRY=1
 VERSION="$(cat "$ROOT/sydora/VERSION")"
-TAG="sydora-v$VERSION"   # prefixed: upstream OpenArch tags (v0.1.0 …) live in this repo too
+TAG="sydora-v$VERSION"   # prefixed: older v0.x tags from before the fork live in this repo too
 REPO="$REPOSITORY"
 [[ -f "$KEY" ]] || { echo "No release key at $KEY" >&2; exit 1; }
 [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || { echo "Working tree not clean" >&2; exit 1; }
@@ -42,7 +42,6 @@ cleanup() { git -C "$ROOT" worktree remove --force "$WORK/src" 2>/dev/null; rm -
   [[ ${KEEP_TAG:-0} == 1 ]] || git -C "$ROOT" tag -d "$TAG" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 git -C "$ROOT" worktree add -q --detach "$WORK/src" "$TAG"
-git -C "$WORK/src" branch -f upstream-main "$(git -C "$ROOT" rev-parse upstream-main)" 2>/dev/null || true
 cp -cR "$ROOT/Vendor" "$WORK/src/" 2>/dev/null || true   # APFS clone; re-verified by fetch-engine.sh
 (cd "$WORK/src" && CONFIG=release OPENARCH_BUILD="$BUILD" OPENARCH_CHANNEL=stable OPENARCH_COMMIT="$COMMIT" App/build.sh)
 APP="$WORK/src/App/build/$NAME.app"
@@ -70,7 +69,6 @@ cat > "$OUT/manifest.json" <<JSON
   "version": "$VERSION",
   "build": $BUILD,
   "commit": "$COMMIT",
-  "upstreamCommit": "$(git -C "$ROOT" rev-parse --short upstream-main)",
   "engineTag": "$ENGINE_TAG",
   "engineSHA256": "$ENGINE_SHA256",
   "archive": "$ZIP",
@@ -87,5 +85,5 @@ KEEP_TAG=1
 sydora_publish_guard "$ROOT" "$REPO" || exit 1   # again: nothing changed during the build
 git -C "$ROOT" push origin "$TAG"
 gh release create "$TAG" --repo "$REPO" --title "$NAME $VERSION" \
-  --notes "Build $BUILD, commit $COMMIT, upstream $(git -C "$ROOT" rev-parse --short upstream-main), engine $ENGINE_TAG." \
+  --notes "Build $BUILD, commit $COMMIT, engine $ENGINE_TAG (Chromium $CHROMIUM_VERSION)." \
   "$OUT/$ZIP" "$OUT/manifest.json" "$OUT/manifest.json.sig"

@@ -1,70 +1,140 @@
-# Building the engine (Chromium) without OpenArch's releases
+# The engine and the Chromium update protocol
 
-Today Sydora uses OpenArch's prebuilt engine, pinned by SHA-256 in
-`sydora/engine.lock` and mirrored to this repo's releases. This is the
-procedure to produce it yourself, for when upstream stops publishing, lags
-behind a Chrome security release, or you change `engine/chromium`.
+Sydora's engine is Chrome's own `Chromium Framework.framework`, built from a
+Chrome stable tag with Sydora's layer compiled in (`engine/chromium/`: the
+layer, its hooks and `apply.sh`; how it works: `docs/chromium-engine.md`).
+Sydora owns all of it: the layer, the Chrome version it builds on
+(`engine/chromium/VERSION`), the binaries (this repository's `engine-*`
+releases) and the pin (`sydora/engine.lock`, by SHA-256). Nothing is taken
+from another project's releases.
 
-The engine is Chrome's own `Chromium Framework.framework` built from a
-Chrome stable tag with OpenArch's layer (`engine/chromium/`, see
-`docs/chromium-engine.md`). The scripts are upstream's and work unchanged.
+## The protocol
 
-## Requirements
+Every Chrome update goes through these steps, in order. Nothing moves the
+pin automatically.
 
-| | First build | Later builds |
+### 1. Detect
+
+`sydora/scripts/check-chromium.sh` compares Chrome stable for Mac
+(chromiumdash) with `CHROMIUM_VERSION` in `engine.lock` and reads the
+security fixes in between (`scripts/chrome-cves.py`, Chrome Releases blog).
+`sydora-chromium-watch.yml` runs it daily and keeps one open issue
+"Chromium update" with the facts.
+
+### 2. Classify
+
+| | Patch (same major: 158.0.x → 158.0.y) | Major (158 → 159) |
 |---|---|---|
-| Disk | ~35 GB checkout + ~25–35 GB `out/` → **plan for 80 GB free** | a new tag adds a few GB |
-| Time (Apple silicon, Max-class chip) | ~1 h sync + ~2.5 h build (non-official) | minutes after a layer change; ~1 h after a new tag |
-| Tools | Xcode (same as the app), Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`), Python 3 | |
+| Layer | usually applies unchanged | expect hook work in `apply.sh` |
+| Engine key | unchanged (`e6e4…` stays) | unchanged unless the layer changes |
 
-Check `df -h` first (`sydora/dev/doctor.sh` warns below 80 GB). Options when it does not fit: free space / an external APFS SSD (set `CHROMIUM_DIR`), a
-self-hosted runner, or the hosted-runner chain below.
+Urgency, from the highest CVE severity the check reports:
 
-## Local build
+| Severity | Engine built, pinned and released within |
+|---|---|
+| Critical, High | 72 hours |
+| Medium, Low, none | 2 weeks, batched with the next update if one comes |
 
-    export CHROMIUM_DIR=/Volumes/<ssd>/chromium      # default ~/chromium
-    echo 159.0.8154.59 > engine/chromium/VERSION      # the Chrome stable tag to build
-    scripts/build-chromium.sh all                     # sync, apply layer, gn gen, build
-    OPENARCH_ENGINE_APP="$CHROMIUM_DIR/src/out/OpenArch/Chromium.app" CONFIG=release App/build.sh
+A Critical or High fix is worth an update even when it is a patch-only
+version.
 
-If `apply` fails, the layer needs rebasing onto the new Chrome
-(`engine/chromium/apply.sh` and its patches): this is the real maintenance
-work of a new major version. `OFFICIAL=1` gives an official build (ThinLTO,
-PGO; several hours longer), which is what OpenArch publishes.
+### 3. Branch
 
-Then pin it for reproducible builds:
+In the public repository, from `main`:
+
+    git switch -c engine/chrome-<version> origin/main
+    echo <version> > engine/chromium/VERSION
+
+### 4. Build the engine
+
+Either way the result is `Chromium.app` built from that tag with the layer.
+
+- **CI (default)**: `.github/workflows/chromium-engine.yml`, by hand
+  (`gh workflow run chromium-engine.yml --ref engine/chrome-<version>`) or
+  by pushing a branch that changes the layer. GitHub's macOS runners are
+  free on this public repository. It is an official build (ThinLTO, PGO,
+  H.264/AAC) split into chained five-hour jobs, a day or more in all, and
+  it publishes the pre-release `engine-<version>-<key>` with the zip and
+  its `.sha256` on this repository. A lost runner: "Re-run failed jobs".
+- **Local (urgent, or to debug the layer)**: needs ~80 GB free (`df -h`;
+  `sydora/dev/doctor.sh` warns), Xcode with the Metal Toolchain
+  (`xcodebuild -downloadComponent MetalToolchain`), ~1 h sync + ~2.5 h
+  build the first time. Run it at low priority (`nice -n 15`).
+
+      export CHROMIUM_DIR=/Volumes/<ssd>/chromium   # default ~/chromium
+      nice -n 15 scripts/build-chromium.sh all      # sync, apply layer, gn gen, build
+      OPENARCH_ENGINE_APP="$CHROMIUM_DIR/src/out/OpenArch/Chromium.app" App/build.sh
+
+  `OFFICIAL=1` gives the same official build as CI (several hours longer).
+
+### 5. Fix the layer (when `apply` or the build fails)
+
+This is the real maintenance work of a major version. Fix the hooks in
+`engine/chromium/apply.sh` / `engine/chromium/hooks` and the layer in
+`engine/chromium/openarch` on the same branch, until it applies and builds.
+A change there changes the key (`scripts/fetch-chromium-engine.sh --key`),
+so the engine is built again for it. Write what Chrome changed under
+"Learned" in `docs/chromium-engine.md`.
+
+### 6. Publish
+
+CI publishes by itself. A local build is published by hand:
 
     cd "$CHROMIUM_DIR/src/out/OpenArch"
     ditto -c -k --sequesterRsrc --keepParent Chromium.app openarch-engine-<version>-macos-arm64.zip
     shasum -a 256 openarch-engine-<version>-macos-arm64.zip > openarch-engine-<version>-macos-arm64.zip.sha256
     TAG="engine-<version>-$(scripts/fetch-chromium-engine.sh --key)"
-    gh release create "$TAG" --repo "$REPOSITORY" --prerelease \
-      --title "Engine <version> (built locally from <commit>)" openarch-engine-*.zip*
+    gh release create "$TAG" --repo Kembec/sydora-browser --prerelease \
+      --title "Engine <version> (built locally from <commit>)" openarch-engine-<version>-macos-arm64.zip*
 
-and update `sydora/engine.lock` (`CHROMIUM_VERSION`, `ENGINE_TAG`,
-`ENGINE_ARCHIVE`, `ENGINE_SHA256`, `ENGINE_BUILT_BY=local:<machine>`).
+(The archive keeps its historical `openarch-engine-` prefix until the
+build scripts are renamed.)
 
-## In CI
+### 7. Pin
 
-- **Self-hosted runner** (recommended if a spare Mac with 100 GB exists):
-  register it on this repo, copy `.github/workflows/chromium-engine.yml`
-  to `sydora-engine.yml` with `runs-on: self-hosted`, and drop the
-  job-chaining (one job builds in ~3–4 h).
-- **Hosted macOS runners**: upstream's `chromium-engine.yml` chains up to 20
-  five-hour jobs passing the tree as an artifact (~15–17 h). On a private
-  repo macOS minutes count 10×: one engine build is ~10 000 billed minutes,
-  far beyond the free allowance. Only worth it if the repo is made public or
-  paid minutes are acceptable.
+Update `sydora/engine.lock` from the release:
 
-## Verifying an upstream engine before pinning
+| Key | Value |
+|---|---|
+| `CHROMIUM_VERSION` | the Chrome version |
+| `ENGINE_TAG` | `engine-<version>-<key>` |
+| `ENGINE_ARCHIVE` | the zip's name |
+| `ENGINE_SHA256` | from the release's `.sha256`, checked against the downloaded zip |
+| `ENGINE_BUILT_BY` | `sydora-ci` (with the run's URL in the commit message) or `local:<machine>` |
 
-1. The release notes name the commit and the Actions run that built it:
-   check the commit is in `upstream-main` and the run belongs to
-   `dpfaffenbauer/OpenArch`.
-2. `scripts/fetch-chromium-engine.sh --key` on that commit equals the key in
-   the tag.
-3. The downloaded zip matches the release's `.sha256`; that value goes into
-   `engine.lock`, and `fetch-engine.sh` enforces it from then on.
-4. `codesign -dv` of the extracted `Chromium.app` and `Contents/Frameworks/…`
-   (OpenArch signs ad hoc; `App/build.sh` re-signs everything with Sydora's
-   identity).
+`sydora/scripts/fetch-engine.sh` downloads only from `ENGINE_REPO` and
+refuses any byte that does not match `ENGINE_SHA256`.
+
+### 8. Verify
+
+- `App/build.sh` and `sydora/dev/selftest.sh --import-test`: `DONE failures=0`.
+- `codesign -dv` of the extracted `Chromium.app`; `App/build.sh` re-signs it
+  with the build's identity.
+- `sydora/dev/check-public.sh` prints `clean`.
+
+### 9. Land and release
+
+Pull request (`fix(engine): Chromium <version>`, with the CVE summary in
+the description and a link that closes the "Chromium update" issue), CI
+green, merge, then `sydora/scripts/release.sh`. Private forks pick it up
+with `git fetch public && git merge public/main`.
+
+## Requirements and options for the build
+
+| | First build | Later builds |
+|---|---|---|
+| Disk | ~35 GB checkout + ~25–35 GB `out/` → **plan for 80 GB free** | a new tag adds a few GB |
+| Time (Apple silicon, Max-class chip) | ~1 h sync + ~2.5 h build (non-official) | minutes after a layer change; ~1 h after a new tag |
+
+When the disk is too small: free space, an external APFS SSD
+(`CHROMIUM_DIR`), or CI. A self-hosted runner (a spare Mac with 100 GB)
+can run `chromium-engine.yml` with `runner: self-hosted` in one job of
+~3–4 h.
+
+## History
+
+The 158 engines pinned before this protocol (`engine-158.0.8127.88-…`,
+`engine-158.0.8127.91-…`) were built by the CI of the project Sydora
+started from and are kept as copies in this repository's releases, with
+the same SHA-256 (`ENGINE_BUILT_BY=openarch-ci`). The first engine Sydora
+builds itself replaces them.
