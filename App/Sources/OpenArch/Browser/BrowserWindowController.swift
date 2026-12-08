@@ -633,7 +633,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     private func hidePanesForTransition() {
         commandBar.hide()
         floatingSidebar.hide()
-        peek.close()
+        // A card in a corner stays, like a video, across spaces too.
+        if !peek.isMini { peek.close() }
         for tab in visibleTabs {
             tab.pane?.hide()
         }
@@ -853,7 +854,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         case .tab, .agent:
             break
         }
-        if peek.isOpen {
+        if peek.isOpen, !peek.isMini {
             peek.close()
         }
         // From the Agents list, a chat opens where you are, whichever space keeps it.
@@ -1243,7 +1244,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// With Peek open it closes Peek: the card is what is in front, and its
     /// window belongs to this one, so the key never reaches Peek itself.
     func closeActiveTab() {
-        if peek.isOpen {
+        if peek.isOpen, !peek.isMini || peek.isKey {
             peek.close()
         } else if let active = state.activeItem {
             close(active)
@@ -1755,10 +1756,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// The page in front: Peek's card while it is open, else the tab. With
     /// rows selected in the sidebar, all their addresses.
     func copyURL() {
-        if selectedItems.count > 1, !peek.isOpen {
+        let peekInFront = peek.isOpen && (!peek.isMini || peek.isKey)
+        if selectedItems.count > 1, !peekInFront {
             return copySelectedURLs()
         }
-        guard let url = peek.isOpen ? peek.model.url : state.activeItem?.currentURL, !url.isEmpty else { return }
+        guard let url = peekInFront ? peek.model.url : state.activeItem?.currentURL, !url.isEmpty else { return }
         OpenArch.copy(url)
         showToast("Link kopiert")
     }

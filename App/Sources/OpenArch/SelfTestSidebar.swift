@@ -214,6 +214,32 @@ extension SelfTest {
         expect(!manage.isOpen, "the card closes")
     }
 
+    /// Peek fills the window, shrinks into a corner (where only the small
+    /// card takes clicks and a tab switch leaves it open) and comes back.
+    private func peekModesCheck(_ peek: PeekController, source: Item) {
+        guard let window = browser.window else { return }
+        let content = window.convertToScreen(browser.contentRect)
+        func close(_ a: NSRect?, _ b: NSRect) -> Bool {
+            guard let a else { return false }
+            return abs(a.minX - b.minX) < 1 && abs(a.minY - b.minY) < 1 && abs(a.width - b.width) < 1 && abs(a.height - b.height) < 1
+        }
+        peek.setMode(.expanded)
+        expect(abs(peek.cardFrame.width - browser.contentRect.width) < 1 && close(peek.backdropScreenFrame, content),
+               "Peek fills the window (\(peek.cardFrame))")
+        peek.setMode(.mini)
+        let mini = peek.backdropScreenFrame ?? .zero, margin = PeekController.miniMargin
+        expect(mini.width <= PeekController.miniSize.width + 1 && abs(mini.maxX - (content.maxX - margin)) < 1
+               && abs(mini.minY - (content.minY + margin)) < 1,
+               "Peek shrinks into the bottom right corner, and only the small card takes clicks (\(mini) in \(content))")
+        let other = browser.openInNewTab("https://example.org/?peek-mini")
+        expect(peek.isMini, "a tab switch leaves the card in its corner")
+        browser.select(source, focus: false)
+        browser.close(other)
+        peek.setMode(.card)
+        expect(peek.isOpen && close(peek.backdropScreenFrame, content) && peek.cardFrame.width < browser.contentRect.width,
+               "and it comes back to a card over the page")
+    }
+
     /// ⇧-click on any link opens Peek; ⌘Z right after closing it, and
     /// ⇧⌘T, open it again; with Peek off it is a new tab.
     private func peekShiftClickTest(then done: @escaping () -> Void) {
@@ -228,6 +254,7 @@ extension SelfTest {
             self.expect(peek.isOpen && peek.model.url.contains("iana.org") && tab.currentURL.contains("example.com"),
                         "⇧-click on a link in a today tab opens it in Peek (\(peek.model.url))")
             if !peek.isOpen { peek.open("https://www.iana.org/", from: tab) }
+            self.peekModesCheck(peek, source: tab)
             let url = peek.model.url
             peek.close()
             let undo = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
