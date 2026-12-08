@@ -47,10 +47,14 @@ does not track). Anyone can read and build it. Read `README.md`,
 - Verify: `sydora/dev/selftest.sh --import-test` must end `DONE failures=0`;
   the full `sydora/dev/selftest.sh` has a few focus-dependent checks that
   fail on a busy Mac (documented in KNOWN-ISSUES).
-- Performance work: measure before and after, write the numbers in the
-  commit and `sydora/docs/PERFORMANCE.md`. The main thread must not run
-  SQLite scans, JSON encoding of the library, image encoding or disk writes
-  on hot paths (typing, tab switches, page events).
+- **Performance is a feature.** Every change that adds background work, a
+  cache, a timer, an observer, a process or a network call follows
+  `sydora/docs/PERFORMANCE-CONSTITUTION.md` (the canonical rules, the
+  integration contract in `sydora/perf/budgets.json`, the regression gate).
+  Measure before and after; numbers go in the commit and
+  `sydora/docs/PERFORMANCE.md`. The main thread must not run SQLite scans,
+  JSON encoding of the library, image encoding or disk writes on hot paths
+  (typing, tab switches, page events).
 - Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`),
   author `Kembec <121464889+Kembec@users.noreply.github.com>` (set in this
   clone's git config; never a personal email).

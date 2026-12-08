@@ -78,6 +78,17 @@ final class SelfTest {
             }
             return
         }
+        // Sydora: --livefolders-test: Live Folders' lifecycle, sharing and
+        // limits with a fake github.com (SelfTestLiveFolders.swift).
+        if CommandLine.arguments.contains("--livefolders-test") {
+            after(1) {
+                self.liveFoldersPerformance {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
         // --dia-test: only the features from Dia (SelfTestDia.swift), in a few seconds.
         if CommandLine.arguments.contains("--dia-test") {
             populate()

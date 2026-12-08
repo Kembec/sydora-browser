@@ -11,7 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var library: Library!
     private(set) var history: History!
     /// All browser windows, the first one opened at launch.
-    private(set) var browsers: [BrowserWindowController] = []
+    private(set) var browsers: [BrowserWindowController] = [] {
+        // Sydora: live folders refresh only the spaces shown in a window.
+        didSet { LiveFolders.shared.visibilityChanged() }
+    }
     private weak var lastActiveBrowser: BrowserWindowController?
     /// The blank page that tells Chrome to quit when no other page is open.
     private var quitHelperPage: OACPane?
@@ -53,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 guard let self, !self.isQuitting else { return }
                 let critical = event.contains(.critical)
+                // Sydora: integrations stop background work under pressure.
+                LiveFolders.shared.memoryPressure(critical: critical)
                 let setting = self.library?.settings.sleepAfterMinutes ?? 0
                 guard critical || setting > 0 else { return }
                 let minutes = critical ? 1 : min(15, setting)
@@ -133,6 +138,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // chrome://help: OpenArch's own About window, with both versions.
             OACPane.aboutPageHandler = { [weak self] in
                 MainActor.assumeIsolated { self?.showAbout(nil) }
+            }
+            LiveFolders.shared.visibleSpaceIDs = { [weak self] in
+                Set(self?.browsers.filter { $0.window?.isVisible == true && $0.window?.isMiniaturized == false }
+                    .map(\.state.space.id) ?? [])
             }
             LiveFolders.shared.start(library)
             if !selfTest { Sharing.shared.start(library) }
