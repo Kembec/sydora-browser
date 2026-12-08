@@ -1065,6 +1065,23 @@
 "„Neuer Agent-Chat“ im Plus-Menü der Sidebar, in der Befehlsleiste (⌘T) und unter Ablage." = "“Nuevo chat con agente” en el menú + de la barra lateral, en la barra de comandos (⌘T) y en Archivo.";
 "⌘T" = "⌘T";
 "⌘T öffnet einen Tab, ⌘S blendet die Sidebar aus, ⌃1–9 wechselt den Space. Einstellungen › Allgemein zeigt diese Einführung noch einmal." = "⌘T abre una pestaña, ⌘S oculta la barra lateral y ⌃1–9 cambia de Space. En Ajustes › General puedes volver a ver esta introducción.";
+"Heute" = "Hoy";
+
+/* Sydora: space menu, pinned header */
+"Angeheftet" = "Fijados";
+"Darstellung" = "Apariencia";
+"Umbenennen …" = "Cambiar nombre …";
+"Weitere Farben …" = "Más colores …";
+"Neutral" = "Neutro";
+"Creme" = "Crema";
+"Rosa" = "Rosa";
+"Malve" = "Malva";
+"Rot" = "Rojo";
+"Orange" = "Naranja";
+"Gelb" = "Amarillo";
+"Grün" = "Verde";
+"Blau" = "Azul";
+"Schiefer" = "Pizarra";
 
 /* Sydora: security (SafeStorage, AI control) */
 "OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen." = "OpenArch no pudo proteger tus datos con el llavero.";

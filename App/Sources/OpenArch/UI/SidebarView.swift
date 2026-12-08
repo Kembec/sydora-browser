@@ -47,11 +47,9 @@ struct SidebarView: View {
                             .transition(.opacity)
                     }
                 }
-            if browser.isStandalone {
-                Spacer().frame(height: 12)
-            } else {
-                SpaceBar(browser: browser, theme: theme, isDocked: !floating)
-            }
+            // Sydora: no space bar at the bottom (it got in the way); the
+            // space title bar at the top switches spaces and holds its tools.
+            Spacer().frame(height: 8)
         }
         .padding(.horizontal, 8)
         .ignoresSafeArea()
@@ -66,27 +64,26 @@ struct SidebarView: View {
         let space = state.space
         return VStack(alignment: .leading, spacing: 0) {
             SidebarTopBar(browser: browser, theme: theme, floating: floating)
+            if !browser.isPrivate, !browser.isSeparate, !browser.isStandalone {
+                SpaceTitleBar(browser: browser, space: space, theme: theme, isDocked: !floating)
+                    .padding(.bottom, 6)
+            }
             if browser.library.settings.showSidebarAddress {
                 AddressPill(browser: browser, theme: theme)
                     .padding(.bottom, 8)
             }
             // The toolbar above the page has them while it shows.
-            if !browser.library.settings.showChromeToolbar {
-                SidebarExtensions(browser: browser, theme: theme)
-                    .padding(.bottom, 6)
-            }
             if state.agentsVisible {
                 AgentsList(browser: browser, theme: theme)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         if browser.isPrivate {
                             PrivateHeader(theme: theme)
                         } else if !browser.isSeparate {
                             // A separate window has only tabs, no bookmarks.
                             FavoritesGrid(browser: browser, theme: theme)
-                            SpaceHeader(browser: browser, space: space, theme: theme)
                             PinnedSection(browser: browser, space: space, theme: theme)
                         }
                         TodaySection(browser: browser, space: space, theme: theme)
@@ -690,7 +687,7 @@ private struct SidebarTopBar: View {
                 }
             }
             // The toolbar above the page has them while it shows (as Arc).
-            if !browser.library.settings.showChromeToolbar {
+            if !browser.toolbarShown(for: browser.state.activeItem) {
                 IconButton(symbol: "arrow.left", help: "Zurück (⌘[)") { browser.historyButtonClicked(offset: -1) }
                     .disabled(!(active?.canGoBack ?? false))
                     .secondaryClickMenu { browser.historyMenu(direction: -1) }
@@ -801,7 +798,8 @@ private struct FavoritesGrid: View {
 
     var body: some View {
         let favorites = browser.library.profile(id: browser.state.space.profileID).favorites
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 9), count: favorites.items.count > 9 ? 4 : 3)
+                // As Arc: the tiles share the width, up to four a row.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: max(1, min(4, favorites.items.count)))
         Group {
             if favorites.items.isEmpty {
                 Text("Tabs hierher ziehen, um sie als Favoriten oben zu halten")
@@ -810,7 +808,7 @@ private struct FavoritesGrid: View {
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .background(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.tile, style: StrokeStyle(lineWidth: 1, dash: [4])))
             } else {
-                LazyVGrid(columns: columns, spacing: 8) {
+                LazyVGrid(columns: columns, spacing: 6) {
                     ForEach(favorites.items) { item in
                         FavoriteTile(browser: browser, item: item, theme: theme)
                     }
@@ -833,9 +831,9 @@ private struct FavoriteTile: View {
     var body: some View {
         let isActive = browser.state.activeItem === item
         ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 11)
+            RoundedRectangle(cornerRadius: 10)
                 .fill(isActive ? theme.selection : (hovering ? theme.tileHover : theme.tile))
-            FaviconView(item: item, size: 17)
+            FaviconView(item: item, size: 20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topTrailing) {
                     AudioButton(browser: browser, item: item, size: 9)
@@ -850,7 +848,7 @@ private struct FavoriteTile: View {
                 Capsule().fill(theme.foreground.opacity(0.5)).frame(width: 12, height: 2.5).padding(.bottom, 4)
             }
         }
-        .frame(height: 46)
+        .frame(height: 42)
         .contentShape(Rectangle())
         .onTapGesture { browser.click(item) }
         .onMiddleClick { if item.pane != nil { browser.close(item) } }
@@ -874,6 +872,230 @@ private struct FavoriteTile: View {
             Divider()
             Button("Aus Favoriten entfernen") { browser.removeFromFavorites(item) }
         }
+    }
+}
+
+// MARK: - Space title bar (Sydora)
+
+/// The space's name at the top of the sidebar, with what the space bar at
+/// the bottom used to hold: switching spaces (also ⌃1–9 and swiping), the
+/// space's colors and settings, the library and the "+" menu.
+private struct SpaceTitleBar: View {
+    let browser: BrowserWindowController
+    let space: Space
+    let theme: SpaceTheme
+    var isDocked = true
+    @State private var hovering = false
+
+    var body: some View {
+        let library = browser.library
+        let editing = Binding(
+            get: { browser.state.editingSpaceID == space.id },
+            set: { browser.state.editingSpaceID = $0 ? space.id : nil })
+        let stack = browser.state.downloadStack
+        let downloads = library.settings.downloadStack
+        HStack(spacing: 2) {
+            Menu {
+                ForEach(Array(library.spaces.enumerated()), id: \.element.id) { index, other in
+                    Button {
+                        browser.state.agentsVisible = false
+                        browser.switchSpace(to: other)
+                    } label: {
+                        let mark = other === space && !browser.state.agentsVisible ? "✓  " : "     "
+                        Text(mark + other.name + (index < 9 ? "   ⌃\(index + 1)" : ""))
+                    }
+                }
+                if library.settings.agentChatsOn, !browser.isPrivate {
+                    Button(L("Agents (⌃0)")) { browser.toggleAgents() }
+                }
+                Divider()
+                Button("Space bearbeiten …") { editing.wrappedValue = true }
+                Button("Neuer Ordner") { browser.newFolder() }
+                Divider()
+                Button("Neuer Space") { browser.addSpace() }
+                Button("Spaces verwalten …") { browser.manageSpaces.show() }
+                Button("Space löschen …") { browser.deleteSpace(space) }
+                    .disabled(library.spaces.count < 2)
+            } label: {
+                HStack(spacing: 7) {
+                    Circle().fill(Color(nsColor: theme.data.colors.first.flatMap(RGB.init(hex:))?.nsColor ?? .gray))
+                        .frame(width: 8, height: 8)
+                        .overlay(Circle().strokeBorder(theme.foreground.opacity(0.25), lineWidth: 0.5))
+                    if space.icon != "circle.fill" {
+                        SpaceIcon(icon: space.icon, size: 11)
+                    }
+                    Text(browser.state.agentsVisible ? "Agents" : space.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .bold))
+                        .opacity(hovering ? 0.7 : 0.35)
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? theme.hover : .clear))
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .onHover { hovering = $0 }
+            .help(library.profiles.count > 1 ? "\(space.name)\nProfil: \(library.profile(id: space.profileID).name)" : space.name)
+            .popover(isPresented: editing, arrowEdge: .bottom) {
+                SpaceEditor(browser: browser, space: space)
+            }
+            .secondaryClickMenu { SpaceQuickMenu.menu(browser: browser, space: space) }
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .secondaryClickMenu { SpaceQuickMenu.menu(browser: browser, space: space) }
+            // The toolbar above the page has them while it shows.
+            if !browser.toolbarShown(for: browser.state.activeItem) {
+                SidebarExtensions(browser: browser, theme: theme)
+                    .layoutPriority(-1)
+            }
+            IconButton(symbol: "books.vertical", help: downloads ? "Letzte Downloads; Bibliothek mit ⌥⌘B oder Rechtsklick"
+                       : "Bibliothek: Medien, Downloads, Spaces, Archiv (⌥⌘B)", size: 12) {
+                if downloads { stack.toggle() } else { browser.toggleLibrary() }
+            }
+            .background(RoundedRectangle(cornerRadius: 6).fill(stack.isShown ? theme.tile : .clear))
+            .overlay { DownloadRing(theme: theme) }
+            .symbolEffect(.bounce, value: Downloads.shared.finished)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                if isDocked { browser.state.libraryButtonFrame = $0 }
+            }
+            .contextMenu { LibraryButtonMenu(browser: browser) }
+            Menu {
+                Button("Neuer Space") { browser.addSpace() }
+                Button("Neuer Ordner") { browser.newFolder() }
+                if library.settings.agentChatsOn, !browser.isPrivate {
+                    Button("Neuer Agent-Chat") { browser.newAgentChat() }
+                }
+                Menu("GitHub-Live-Ordner") {
+                    Button("Meine Pull Requests") { browser.newLiveFolder(.myPullRequests, name: "Meine Pull Requests") }
+                    Button("Reviews für mich") { browser.newLiveFolder(.reviewRequests, name: L("Reviews für mich")) }
+                    Button("Meine Issues") { browser.newLiveFolder(.myIssues, name: "Meine Issues") }
+                }
+                Divider()
+                Button("Geteilten Link öffnen …") {
+                    if let app = NSApp.delegate as? AppDelegate { ShareWindows.askForLink(app: app) }
+                }
+                Button("Aus Arc importieren …") { (NSApp.delegate as? AppDelegate)?.importFromArc(nil) }
+                Button("Aus anderem Browser importieren …") { (NSApp.delegate as? AppDelegate)?.importFromOtherBrowser(nil) }
+            } label: {
+                Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
+                    .frame(width: IconButton.width, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .opacity(0.75)
+            .help("Neuer Space")
+        }
+        .foregroundStyle(theme.foreground)
+        .frame(height: 28)
+    }
+}
+
+/// Sydora: right-click on the space's name (or the free part of its row):
+/// colour, appearance and profile right there; the rest in the editor. A
+/// native menu, because SwiftUI's context menu never reaches a Menu button.
+@MainActor
+private enum SpaceQuickMenu {
+    /// ThemeData.presets with names (same order).
+    static let colors: [(String, String)] = [
+        ("Creme", "#F0EAE5"), ("Rosa", "#E59EBA"), ("Malve", "#9E749B"),
+        ("Rot", "#E1676F"), ("Orange", "#EF8C63"), ("Gelb", "#F2D46C"),
+        ("Grün", "#73E49B"), ("Blau", "#7EB6D5"), ("Schiefer", "#656786"),
+    ]
+
+    static func menu(browser: BrowserWindowController, space: Space) -> NSMenu {
+        let library = browser.library
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        func item(_ title: String, _ action: @escaping () -> Void) -> NSMenuItem {
+            ClosureMenuItem(title: L(title), action: action)
+        }
+        menu.addItem(item("Space bearbeiten …") { browser.state.editingSpaceID = space.id })
+
+        let colors = NSMenu()
+        let neutral = ArcImporter.neutralTheme
+        let current = space.theme.colors.count == 1 ? space.theme.colors[0].uppercased() : ""
+        let neutralItem = item("Neutral") {
+            space.theme = ThemeData(colors: neutral.colors, intensity: neutral.intensity,
+                                    grain: space.theme.grain, appearance: space.theme.appearance)
+            library.setNeedsSave()
+        }
+        neutralItem.image = swatch(neutral.colors[0])
+        neutralItem.state = current == neutral.colors[0] ? .on : .off
+        colors.addItem(neutralItem)
+        for (name, hex) in Self.colors {
+            let colorItem = item(name) {
+                space.theme.colors = [hex]
+                if space.theme.intensity < 0.3 { space.theme.intensity = 0.5 }
+                library.setNeedsSave()
+            }
+            colorItem.image = swatch(hex)
+            colorItem.state = current == hex ? .on : .off
+            colors.addItem(colorItem)
+        }
+        colors.addItem(.separator())
+        colors.addItem(item("Weitere Farben …") { browser.state.editingSpaceID = space.id })
+        let colorsItem = NSMenuItem(title: L("Farbe"), action: nil, keyEquivalent: "")
+        colorsItem.submenu = colors
+        menu.addItem(colorsItem)
+
+        let looks = NSMenu()
+        for appearance in ThemeAppearance.allCases {
+            let lookItem = ClosureMenuItem(title: appearance.title) {
+                space.theme.appearance = appearance
+                library.setNeedsSave()
+            }
+            lookItem.state = space.theme.appearance == appearance ? .on : .off
+            looks.addItem(lookItem)
+        }
+        let looksItem = NSMenuItem(title: L("Darstellung"), action: nil, keyEquivalent: "")
+        looksItem.submenu = looks
+        menu.addItem(looksItem)
+
+        if library.profiles.count > 1 {
+            let profiles = NSMenu()
+            for profile in library.profiles {
+                let id = profile.id
+                let profileItem = ClosureMenuItem(title: profile.name) { browser.setProfile(id, for: space) }
+                profileItem.state = space.profileID == id ? .on : .off
+                profiles.addItem(profileItem)
+            }
+            let profilesItem = NSMenuItem(title: L("Profil"), action: nil, keyEquivalent: "")
+            profilesItem.submenu = profiles
+            menu.addItem(profilesItem)
+        }
+
+        menu.addItem(.separator())
+        menu.addItem(item("Neuer Ordner") { browser.newFolder() })
+        menu.addItem(item("Neuer Space") { browser.addSpace() })
+        menu.addItem(item("Spaces verwalten …") { browser.manageSpaces.show() })
+        menu.addItem(.separator())
+        let delete = item("Space löschen …") { browser.deleteSpace(space) }
+        delete.isEnabled = library.spaces.count > 1
+        menu.addItem(delete)
+        return menu
+    }
+
+    /// A colour dot that keeps its colour in a menu (not a template image).
+    static func swatch(_ hex: String) -> NSImage {
+        let image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
+            (RGB(hex: hex)?.nsColor ?? .gray).setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+            NSColor.black.withAlphaComponent(0.2).setStroke()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).stroke()
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 }
 
@@ -974,12 +1196,28 @@ private struct PinnedSection: View {
     let theme: SpaceTheme
     @State private var dropTargeted = false
 
+    // Sydora: pinned tabs stay; Today's come and go. So pinned get a
+    // header like Today's and sit together on a tile (like the favorites),
+    // Today stays flat: favorites › pinned › today.
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            ForEach(space.pinned.items) { item in
-                SidebarNode(browser: browser, item: item, theme: theme, depth: 0)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text("Angeheftet")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(theme.secondary)
+                Rectangle().fill(theme.foreground.opacity(0.10)).frame(height: 1)
             }
-            Color.clear.frame(height: space.pinned.items.isEmpty ? 30 : 8)
+            .frame(height: 24)
+            .padding(.leading, 10)
+            .padding(.trailing, 4)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(space.pinned.items) { item in
+                    SidebarNode(browser: browser, item: item, theme: theme, depth: 0)
+                }
+            }
+            .padding(space.pinned.items.isEmpty ? 0 : 3)
+            .background(RoundedRectangle(cornerRadius: 10).fill(space.pinned.items.isEmpty ? .clear : theme.tile.opacity(0.6)))
+            Color.clear.frame(height: space.pinned.items.isEmpty ? 30 : 4)
                 .overlay {
                     if space.pinned.items.isEmpty {
                         Text("Tabs hierher ziehen zum Anheften").font(.system(size: 11)).opacity(0.45)
@@ -1031,10 +1269,10 @@ private struct FolderRow: View {
     @State private var dropZone: DropZone?
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             FolderIcon(icon: item.icon, isOpen: item.isExpanded)
             RenamableTitle(browser: browser, item: item)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13, weight: .medium))
             Spacer(minLength: 4)
             if Sharing.shared.isShared(item.id) {
                 Image(systemName: "person.2.fill")
@@ -1156,17 +1394,17 @@ private struct TabRow: View {
 
     var body: some View {
         let isActive = browser.state.activeItem === item
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             FaviconView(item: item, size: 16)
                 .opacity(item.isAsleep ? 0.5 : 1)
                 .help(L(item.isAsleep ? "Schläft: lädt neu, wenn du den Tab öffnest" : ""))
             AudioButton(browser: browser, item: item)
             ScreenShareMark(browser: browser, item: item)
             if item.hasNavigatedAway {
-                Text("/").font(.system(size: 14)).opacity(0.5).padding(.horizontal, -4)
+                Text("/").font(.system(size: 13)).opacity(0.5).padding(.horizontal, -4)
             }
             RenamableTitle(browser: browser, item: item, title: ShortTitles.shared.title(of: item, in: browser))
-                .font(.system(size: 14))
+                .font(.system(size: 13))
             Spacer(minLength: 2)
             if hovering {
                 if item.hasNavigatedAway {
@@ -1302,7 +1540,7 @@ private struct SplitRow: View {
                     Text(child.displayTitle).font(.system(size: 13)).lineLimit(1)
                 }
                 .padding(.horizontal, 7)
-                .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 7).fill(isActive && isShown ? theme.foreground.opacity(0.14) : .clear))
                 .contentShape(Rectangle())
                 .onTapGesture { browser.click(child) }
@@ -1437,31 +1675,38 @@ private struct TodaySection: View {
     @State private var dropTargeted = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Rectangle().fill(theme.foreground.opacity(0.18)).frame(height: 1)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text("Heute")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(theme.secondary)
+                Rectangle().fill(theme.foreground.opacity(0.10)).frame(height: 1)
                 if hoveringHeader, !space.today.items.isEmpty {
                     Button("Aufräumen") { browser.clearToday() }
                         .buttonStyle(.plain)
                         .font(.system(size: 11, weight: .medium))
-                        .opacity(0.6)
+                        .foregroundStyle(theme.secondary)
                         .help("Alle Tabs unter dem Strich archivieren")
                 }
+                SmallButton(symbol: "plus", help: "Neuer Tab (⌘T)") { browser.commandBar.show(mode: .newTab) }
+                    .foregroundStyle(theme.secondary)
             }
-            .frame(height: 16)
-            .padding(.horizontal, 8)
+            .frame(height: 24)
+            .padding(.leading, 10)
+            .padding(.trailing, 4)
+            .padding(.top, 4)
+            .contentShape(Rectangle())
             .onHover { hoveringHeader = $0 }
             .onDrop(of: UTType.sidebarDrops, isTargeted: $dropTargeted) { providers in
                 browser.handleDrop(providers, target: space.today.items.first.map { .before($0) } ?? .end(space.today))
             }
-
-            NewTabRow(browser: browser, theme: theme)
-                .onDrop(of: UTType.sidebarDrops, isTargeted: $dropTargeted) { providers in
-                    browser.handleDrop(providers, target: space.today.items.first.map { .before($0) } ?? .end(space.today))
+            // Inset like the pinned tile's rows, so the icons line up.
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(space.today.items) { item in
+                    SidebarNode(browser: browser, item: item, theme: theme, depth: 0)
                 }
-            ForEach(space.today.items) { item in
-                SidebarNode(browser: browser, item: item, theme: theme, depth: 0)
             }
+            .padding(.horizontal, 3)
         }
         .background(RoundedRectangle(cornerRadius: 8).fill(dropTargeted ? theme.hover : .clear))
     }
@@ -1846,9 +2091,9 @@ extension View {
         self
             .padding(.leading, horizontalPadding + CGFloat(depth) * 16)
             .padding(.trailing, horizontalPadding - 4)
-            .frame(minHeight: 36)
+            .frame(minHeight: 32)
             .background(
-                RoundedRectangle(cornerRadius: 10)
+                RoundedRectangle(cornerRadius: 8)
                     .fill(isActive ? theme.selection
                           : (isSelected ? theme.tileHover
                              : (hovering || dropZone == .into || dropZone == .split ? theme.hover : .clear)))
@@ -1856,7 +2101,7 @@ extension View {
             // Rows selected with ⇧- or ⌘⇧-click.
             .overlay {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 10).strokeBorder(theme.foreground.opacity(0.45), lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: 8).strokeBorder(theme.foreground.opacity(0.45), lineWidth: 1.5)
                 }
             }
             .overlay(alignment: dropZone == .after ? .bottom : .top) {

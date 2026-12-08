@@ -1065,6 +1065,23 @@
 "„Neuer Agent-Chat“ im Plus-Menü der Sidebar, in der Befehlsleiste (⌘T) und unter Ablage." = "« Nouvelle discussion avec un agent » dans le menu + de la barre latérale, dans la barre de commandes (⌘T) et dans le menu Fichier.";
 "⌘T" = "⌘T";
 "⌘T öffnet einen Tab, ⌘S blendet die Sidebar aus, ⌃1–9 wechselt den Space. Einstellungen › Allgemein zeigt diese Einführung noch einmal." = "⌘T ouvre un onglet, ⌘S masque la barre latérale, ⌃1–9 change de Space. Réglages › Général affiche de nouveau cette introduction.";
+"Heute" = "Aujourd’hui";
+
+/* Sydora: space menu, pinned header */
+"Angeheftet" = "Épinglés";
+"Darstellung" = "Apparence";
+"Umbenennen …" = "Renommer …";
+"Weitere Farben …" = "Plus de couleurs …";
+"Neutral" = "Neutre";
+"Creme" = "Crème";
+"Rosa" = "Rose";
+"Malve" = "Mauve";
+"Rot" = "Rouge";
+"Orange" = "Orange";
+"Gelb" = "Jaune";
+"Grün" = "Vert";
+"Blau" = "Bleu";
+"Schiefer" = "Ardoise";
 
 /* Sydora: security (SafeStorage, AI control) */
 "OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen." = "OpenArch n’a pas pu protéger tes données avec le trousseau.";
