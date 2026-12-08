@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "defaultTheme": "kinetic",
+  "themes": [
+    {
+      "id": "kinetic",
+      "name": "Kinetic",
+      "sourceSvg": "svg/kinetic.svg",
+      "png1024": "png/kinetic/1024.png",
+      "icns": "App/Resources/AppIcon.icns"
+    },
+    {
+      "id": "ivory",
+      "name": "Ivory",
+      "sourceSvg": "svg/ivory.svg",
+      "png1024": "png/ivory/1024.png",
+      "icns": "App/Resources/AppIcons/ivory.icns"
+    },
+    {
+      "id": "aqua",
+      "name": "Aqua",
+      "sourceSvg": "svg/aqua.svg",
+      "png1024": "png/aqua/1024.png",
+      "icns": "App/Resources/AppIcons/aqua.icns"
+    },
+    {
+      "id": "citron",
+      "name": "Citron",
+      "sourceSvg": "svg/citron.svg",
+      "png1024": "png/citron/1024.png",
+      "icns": "App/Resources/AppIcons/citron.icns"
+    },
+    {
+      "id": "outline",
+      "name": "Outline",
+      "sourceSvg": "svg/outline.svg",
+      "png1024": "png/outline/1024.png",
+      "icns": "App/Resources/AppIcons/outline.icns"
+    },
+    {
+      "id": "prism",
+      "name": "Prism",
+      "sourceSvg": "svg/prism.svg",
+      "png1024": "png/prism/1024.png",
+      "icns": "App/Resources/AppIcons/prism.icns"
+    }
+  ],
+  "dynamicModes": [
+    {
+      "id": "space",
+      "basedOn": "kinetic"
+    },
+    {
+      "id": "daily",
+      "themes": [
+        "kinetic",
+        "ivory",
+        "aqua",
+        "citron",
+        "outline",
+        "prism"
+      ]
+    }
+  ],
+  "migration": {
+    "key": "appIconTheme",
+    "legacyKey": "appIcon",
+    "note": "see AppIconStyle.retired in App/Sources/OpenArch/Model/AppIcons.swift"
+  }
+}

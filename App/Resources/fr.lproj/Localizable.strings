@@ -1001,7 +1001,9 @@
 "Zurück zu %@" = "Revenir à %@";
 "Zurücksetzen" = "Réinitialiser";
 "Zwischenablage" = "Presse-papiers";
-"Zwölf Wege durch den Bogen; Tunnel ist OpenArchs eigenes. „Space-Farbe“ nimmt im Dock die Farbe des Space an, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag ein anderes. Im Finder bleibt es der Tunnel: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt." = "Douze chemins à travers l’arche ; Tunnel est celui d’OpenArch. « Couleur du Space » donne à l’icône du Dock la couleur du Space actuel, tandis que « Chaque jour » en choisit une autre chaque jour. Le Finder conserve l’icône Tunnel : l’application elle-même n’est jamais modifiée, pour que sa signature reste valide.";
+"Sechs Fassungen des Zeichens; Kinetic ist das Standardsymbol. „Space-Farbe“ zeigt es im Dock in der Farbe des Space, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag eine andere Fassung. Im Finder bleibt es Kinetic: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt." = "Six versions du symbole ; Kinetic est l’icône standard. « Couleur du Space » l’affiche dans le Dock dans la couleur du Space où vous êtes, et « Chaque jour » choisit une version différente chaque jour. Le Finder garde Kinetic : l’app elle-même n’est jamais modifiée, pour que sa signature reste valide.";
+"Space-Farbe" = "Couleur du Space";
+"Jeden Tag" = "Chaque jour";
 "aktuell gehalten" = "maintenu à jour";
 "an " = "sur ";
 "auf diesem Mac abgeschaltet" = "désactivé sur ce Mac";
