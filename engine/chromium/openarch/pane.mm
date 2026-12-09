@@ -82,6 +82,7 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/restore_type.h"
 #include "content/public/browser/web_contents.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
@@ -289,6 +290,33 @@ class PaneObserver : public content::WebContentsObserver,
     if (favicons_) {
       favicons_->AddObserver(this);
     }
+    UpdatePrePaintColor();
+  }
+
+  // Sydora: what a page's view shows before the page paints (a new tab, a
+  // new document, another site's process). Chrome's ContentsWebView sets it
+  // from its theme; OpenArch's pages have no ContentsWebView, so it stayed
+  // white, a flash of white in dark mode. It follows the system's
+  // appearance, as pages do (prefers-color-scheme): Chromium's dark canvas,
+  // or white. It is not the page's base background (pages without one
+  // still paint their canvas), and it is read again for every new document,
+  // so a change of appearance applies from the next page on.
+  void UpdatePrePaintColor() {
+    content::RenderWidgetHostView* view = web_contents()->GetRenderWidgetHostView();
+    if (!view) {
+      return;
+    }
+    NSAppearanceName name = [NSApp.effectiveAppearance
+        bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+    view->SetBackgroundColor([name isEqualToString:NSAppearanceNameDarkAqua]
+                                 ? SkColorSetRGB(0x12, 0x12, 0x12)
+                                 : SK_ColorWHITE);
+  }
+  void RenderViewReady() override { UpdatePrePaintColor(); }
+  void RenderFrameHostChanged(content::RenderFrameHost*, content::RenderFrameHost* new_host) override {
+    if (new_host && new_host->IsInPrimaryMainFrame()) {
+      UpdatePrePaintColor();
+    }
   }
   ~PaneObserver() override {
     if (favicons_) {
@@ -373,6 +401,7 @@ class PaneObserver : public content::WebContentsObserver,
   void OnBackgroundColorChanged() override { [pane_ pageColorChanged]; }
   void DidStartNavigation(content::NavigationHandle* handle) override {
     if (handle->IsInPrimaryMainFrame() && !handle->IsSameDocument()) {
+      UpdatePrePaintColor();
       [pane_ mainFrameLoad:YES url:handle->GetURL()];
     }
   }
