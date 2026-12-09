@@ -154,12 +154,11 @@ extension SelfTest {
         let labels = grounds.map { ink.over($0, alpha: gray.secondaryOpacity).contrast(with: $0) }.min() ?? 0
         expect(titles >= 6.9 && labels >= 4.45 && gray.secondaryOpacity < 0.9,
                "on a middle gray, titles read at 7:1 and labels at 4.5:1 (\(String(format: "%.1f / %.1f, secondary %.2f", titles, labels, gray.secondaryOpacity)))")
-        expect(SpaceTheme.rendersDark(ThemeData(colors: ["#F0EAE5"]), systemDark: true) == false
-               && SpaceTheme.rendersDark(ThemeData(colors: ["#101850"]), systemDark: false) == true
-               && SpaceTheme.rendersDark(ThemeData(colors: ["#7B6CF6"]), systemDark: true) == true
-               && SpaceTheme.rendersDark(ThemeData(colors: ["#7B6CF6"]), systemDark: false) == false,
-               "auto follows the Mac, but very light colors stay light and very dark ones dark")
-        let dark = SpaceTheme(ThemeData(colors: ["#2F6AF0", "#13B5B0"], appearance: .dark), systemDark: false)
+        let samples = [ThemeData(colors: ["#F0EAE5"]), ThemeData(colors: ["#101850"], appearance: .light),
+                       ThemeData(colors: ["#7B6CF6"], appearance: .dark)]
+        expect(samples.allSatisfy { SpaceTheme.rendersDark($0, systemDark: true) && !SpaceTheme.rendersDark($0, systemDark: false) },
+               "one setting decides light or dark: a Space's colors and its stored choice do not")
+        let dark = SpaceTheme(ThemeData(colors: ["#2F6AF0", "#13B5B0"]), systemDark: true)
         expect(dark.isDark && dark.underlay == .black && dark.surfaceRGB.luminance < 0.1 && theme.surfaceRGB.luminance > 0.9
                && RGB.white.contrast(with: dark.accentRGB) >= 4.5 && RGB.white.contrast(with: theme.accentRGB) >= 4.5,
                "one theme gives the command bar's card, the accent and the toasts their colors")
@@ -192,7 +191,24 @@ extension SelfTest {
             }
             self.renderThemeEditor()
             space.theme = before
-            after(0.2) { done() }
+            after(0.2) { self.appearanceSettingTest(done) }
+        }
+    }
+
+    /// Settings › Appearance turns the whole window light or dark at once:
+    /// sidebar, command bar and menus, whatever the Space's colors.
+    private func appearanceSettingTest(_ done: @escaping () -> Void) {
+        let saved = NSApp.appearance
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        after(0.3) {
+            let darkNow = self.browser.theme.isDark && self.browser.window?.appearance?.name == .darkAqua
+            NSApp.appearance = NSAppearance(named: .aqua)
+            after(0.3) {
+                let lightNow = !self.browser.theme.isDark && self.browser.window?.appearance?.name == .aqua
+                self.expect(darkNow && lightNow, "the appearance setting turns the window dark and light at once (dark \(darkNow), light \(lightNow))")
+                NSApp.appearance = saved
+                after(0.3) { done() }
+            }
         }
     }
 

@@ -1092,18 +1092,6 @@ private enum SpaceQuickMenu {
         colorsItem.submenu = colors
         menu.addItem(colorsItem)
 
-        let looks = NSMenu()
-        for appearance in ThemeAppearance.allCases {
-            let lookItem = ClosureMenuItem(title: appearance.title) {
-                space.theme.appearance = appearance
-                library.setNeedsSave()
-            }
-            lookItem.state = space.theme.appearance == appearance ? .on : .off
-            looks.addItem(lookItem)
-        }
-        let looksItem = NSMenuItem(title: L("Darstellung"), action: nil, keyEquivalent: "")
-        looksItem.submenu = looks
-        menu.addItem(looksItem)
 
         if library.profiles.count > 1 {
             let profiles = NSMenu()

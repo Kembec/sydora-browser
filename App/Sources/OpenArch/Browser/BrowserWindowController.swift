@@ -15,6 +15,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// A private window: its own in-memory profile, no history, and tabs
     /// that are gone once it closes.
     let isPrivate: Bool
+    private var appearanceObservation: NSKeyValueObservation?
     private var privateProfile: OACProfile?
     /// A window of its own, for tabs dragged out of the sidebar: the space
     /// it came from (its profile and color), with tabs but without
@@ -170,6 +171,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
                 }
             }
         }
+        // Settings › Appearance (light, dark or like macOS) changes the app's
+        // appearance without that notification: every color follows it.
+        appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.state.systemDark != SpaceTheme.systemIsDark else { return }
+                    self.state.systemDark = SpaceTheme.systemIsDark
+                    self.applyTheme()
+                }
+            }
+        }
         for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.applyTheme() }
@@ -236,7 +248,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// The space's theme, resolved for the Mac's light or dark mode: every
     /// color of the sidebar, the command bar, menus and toasts comes from it.
     var theme: SpaceTheme {
-        SpaceTheme.resolve(state.space.theme, systemDark: state.systemDark)
+        // A private window is always dark, whatever the app's appearance.
+        SpaceTheme.resolve(state.space.theme, systemDark: state.systemDark || isPrivate)
     }
 
     func applyTheme() {
