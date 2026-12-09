@@ -1,0 +1,40 @@
+# Entitlements that may ship, per signed object, and why.
+# Checked by sydora/scripts/check-entitlements.sh (CI: sydora-security.yml).
+#
+#   <entitlement> | <subject glob> | <justification>
+#
+# Subjects: App/Signing/<file>.entitlements (what App/build.sh signs with),
+# or a path inside a built app: "<App>.app/…/Helpers/<helper>.app".
+# Anything not listed here fails the gate: get-task-allow (debugger attach),
+# allow-dyld-environment-variables (DYLD_* injection), disable-executable-
+# page-protection, debugger and com.apple.private.* are deliberately absent.
+# These exceptions only take effect under the hardened runtime, i.e. builds
+# signed with a Developer ID (App/build.sh with SIGN_IDENTITY); ad-hoc builds
+# do not use the hardened runtime.
+#
+# Review at every engine bump: compare with the pinned Chromium's
+# chrome/app/helper-*-entitlements.plist and drop what Chrome no longer needs.
+
+# V8 and SwiftShader generate machine code at run time (MAP_JIT). Renderer,
+# GPU, utility and plugin helpers only; the browser process does not get it.
+com.apple.security.cs.allow-jit | App/Signing/Helper.entitlements | V8/SwiftShader JIT in renderer and GPU helpers (Chromium)
+com.apple.security.cs.allow-jit | App/Signing/HelperUtility.entitlements | V8 in utility processes (proxy resolver, Widevine CDM host)
+com.apple.security.cs.allow-jit | App/Signing/HelperPlugin.entitlements | V8/plugin code generation in the plugin helper (Chromium)
+com.apple.security.cs.allow-jit | *.app/Contents/Frameworks/*/Helpers/*.app | Same helpers, as signed in a built app
+
+# Writable+executable memory without MAP_JIT. Inherited from OpenArch, which
+# mirrors Chrome's helper entitlements for V8/WebAssembly and SwiftShader.
+# Candidate for removal: verify against the pinned engine (see above).
+com.apple.security.cs.allow-unsigned-executable-memory | App/Signing/Helper.entitlements | V8/WebAssembly and SwiftShader code buffers (Chrome helper entitlements); re-check each engine bump
+com.apple.security.cs.allow-unsigned-executable-memory | App/Signing/HelperUtility.entitlements | As Helper.entitlements, for utility processes; re-check each engine bump
+com.apple.security.cs.allow-unsigned-executable-memory | App/Signing/HelperPlugin.entitlements | As Helper.entitlements, for the plugin helper; re-check each engine bump
+com.apple.security.cs.allow-unsigned-executable-memory | *.app/Contents/Frameworks/*/Helpers/*.app | Same helpers, as signed in a built app
+
+# Loading code signed by another team: Google's Widevine CDM (utility helper,
+# "Chromium Helper.app" / Aperitif, see HelperUtility.entitlements) and
+# plugins (plugin helper). Renderer, GPU and the app keep library validation.
+com.apple.security.cs.disable-library-validation | App/Signing/HelperUtility.entitlements | Widevine CDM is signed by Google, loaded only with Settings > protected content on
+com.apple.security.cs.disable-library-validation | App/Signing/HelperPlugin.entitlements | Plugin helper loads plugin code signed by others (Chromium)
+com.apple.security.cs.disable-library-validation | *.app/Contents/Frameworks/*/Helpers/Chromium Helper.app | Utility helper that hosts Widevine (App/build.sh signs it with HelperUtility.entitlements)
+com.apple.security.cs.disable-library-validation | *.app/Contents/Frameworks/*/Helpers/* (Aperitif).app | Utility helper variant (App/build.sh signs it with HelperUtility.entitlements)
+com.apple.security.cs.disable-library-validation | *.app/Contents/Frameworks/*/Helpers/* (Plugin).app | Plugin helper (App/build.sh signs it with HelperPlugin.entitlements)

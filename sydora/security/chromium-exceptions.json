@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "about": "Every Chromium switch and disabled feature Sydora sets (App/Sources/OpenArch/main.swift, settings.extraSwitches), with its reason and what keeps the protection. check-security-standard.sh fails on an unregistered entry and on a registered one that is gone. scope: all (every launch) or selftest (only under --selftest).",
+  "exceptions": [
+    {"switch": "use-fake-device-for-media-stream", "scope": "selftest", "reason": "The call test uses Chromium's fake camera and microphone.", "compensating": "Self-test only, on its own data folder."},
+    {"switch": "use-fake-ui-for-media-stream", "scope": "selftest", "reason": "The call test grants media without a prompt.", "compensating": "Self-test only, on its own data folder."},
+    {"switch": "enable-logging=stderr", "scope": "selftest", "reason": "--chromium-vmodule debugging of the self-test.", "compensating": "Self-test only."},
+    {"switch": "vmodule=", "scope": "selftest", "reason": "--chromium-vmodule debugging of the self-test.", "compensating": "Self-test only."},
+    {"switch": "log-net-log=", "scope": "selftest", "reason": "The privacy regression gate (sydora/dev/privacy-gate.sh, PRIV-GATE-1) reads Chromium's net log to check every host the browser contacts.", "compensating": "Self-test only (--netlog inside the self-test block, checked by privacy_check.py), default capture mode (no cookies or credentials), the gate's own data folder; the raw log is deleted after the run."},
+    {"switch": "disable-backgrounding-occluded-windows", "scope": "selftest", "reason": "The self-test window sits behind others.", "compensating": "Self-test only."},
+    {"switch": "disable-renderer-backgrounding", "scope": "selftest", "reason": "The self-test window sits behind others.", "compensating": "Self-test only."},
+    {"switch": "disable-background-timer-throttling", "scope": "selftest", "reason": "The self-test window sits behind others.", "compensating": "Self-test only."},
+    {"switch": "autoplay-policy=no-user-gesture-required", "scope": "selftest", "reason": "Muted test audio starts without a click.", "compensating": "Self-test only."},
+    {"switch": "no-first-run", "scope": "all", "reason": "Sydora shows its own onboarding.", "compensating": "No security effect."},
+    {"switch": "no-default-browser-check", "scope": "all", "reason": "Sydora asks about the default browser itself.", "compensating": "No security effect."},
+    {"switch": "restore-last-session", "scope": "all", "reason": "Session cookies survive a restart, as in Arc (GetSessionStartupPref).", "compensating": "Cookies stay encrypted with the keychain key (SEC-CRED-1); windows are not restored by Chrome (--no-startup-window)."},
+    {"switch": "disable-features=KeychainKeyProviderUserDataDirProtection", "scope": "all", "reason": "Sydora always runs on a user-data folder of its own; with the feature on, Chromium refuses the keychain key and the data becomes unreadable.", "compensating": "SEC-CRED-2 and SEC-CRED-3: the everyday key is used only on the everyday folder, which takes no command-line switches and opens DevTools only for a sealed grant (SydoraSecurity.LaunchPolicy)."},
+    {"switch": "disable-features=HttpsFirstDialogUi", "scope": "all", "reason": "Chrome's tab-modal HTTP warning crashed in Sydora's windows (TabDialogManager CHECK).", "compensating": "HTTPS-First stays on: the same warning shows as a full-page interstitial."},
+    {"switch": "disable-features=AimEnabled", "scope": "all", "reason": "Privacy (PRIVACY-CONSTITUTION.md, PRIV-CHR-1): Chromium's omnibox AI Mode asked www.google.com/async/folae at every profile start with the profile's Google cookies; Sydora has no Chromium omnibox.", "compensating": "Turns a background request off; no protection depends on it. Measured with the privacy gate."},
+    {"switch": "enable-features=SkipListAccountsWithoutGaiaCookies,AvoidAutoTriggerListAccountsOnStale", "scope": "all", "reason": "Privacy (PRIV-CHR-1, PRIV-ID-1): Chromium asked accounts.google.com which accounts a profile holds at every profile start, even without Google cookies.", "compensating": "Only skips account-list requests; sign-in on Google's pages is unchanged. Measured with the privacy gate."}
+  ],
+  "forbidden": [
+    "no-sandbox", "disable-gpu-sandbox", "disable-site-isolation-trials", "disable-web-security",
+    "ignore-certificate-errors", "ignore-certificate-errors-spki-list", "allow-insecure-localhost",
+    "remote-allow-origins", "allow-running-insecure-content", "disable-features=IsolateOrigins",
+    "disable-features=SitePerProcess", "disable-features=HttpsUpgrades", "disable-features=HttpsFirstModeV2",
+    "unsafely-treat-insecure-origin-as-secure", "disable-client-side-phishing-detection", "safebrowsing-disable"
+  ]
+}

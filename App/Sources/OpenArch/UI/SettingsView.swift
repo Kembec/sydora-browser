@@ -777,6 +777,12 @@ private struct AIPage: View {
                     .onChange(of: port) { AIControl.configuredPort = port }
             }
         }
+        // Sydora: AI control is a sealed grant that ends by itself (AIControl).
+        if enabled, let until = AIControl.expiresAt {
+            Label(L("Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten.",
+                    until.formatted(date: .omitted, time: .shortened)), systemImage: "timer")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+        }
         if (enabled ? port : 0) != running {
             HStack {
                 Image(systemName: "arrow.clockwise.circle.fill").foregroundStyle(.orange)

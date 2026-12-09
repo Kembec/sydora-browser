@@ -1,8 +1,19 @@
 import Foundation
+import SydoraSecurity
 
 enum AppPaths {
     /// Set once at startup, before anything reads a path.
     nonisolated(unsafe) static var isSelfTest = false
+
+    /// Sydora: the everyday data folder (production), a folder of its own
+    /// (OPENARCH_DATA_DIR: development) or the self-test's. Decides the
+    /// keychain item, the command line Chromium sees and the DevTools port
+    /// (SydoraSecurity.LaunchPolicy). Read only after isSelfTest is set.
+    static let launchKind: LaunchKind = LaunchPolicy.kind(.init(
+        isSelfTest: isSelfTest,
+        customDataDirectory: ProcessInfo.processInfo.environment["OPENARCH_DATA_DIR"],
+        defaultDataDirectory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(Brand.name, isDirectory: true).path))
 
     /// Whether showing a tab activates OpenArch, as in everyday use. The
     /// self-test keeps it in the background, except the memory bench, which

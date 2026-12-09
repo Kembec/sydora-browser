@@ -8,16 +8,24 @@
 #   update.sh status
 #   update.sh verify <dir>          check a release folder (manifest.json, .sig, zip) without installing
 #
-# A release is installed only if all of these hold:
+# A release is installed only if all of these hold (lib/distribution.sh,
+# tests: sydora/tests/distribution-guard.test.sh, release-gate.test.sh):
 #   1. manifest.json is signed by the release key in ~/.config/sydora/allowed_signers
-#      (a local copy: the repo or the network cannot swap the key);
-#   2. the zip's SHA-256 and size match the signed manifest;
-#   3. the app is validly signed (codesign --strict), by TEAM_ID when one is
-#      set, with BUNDLE_ID (sydora/identity.env), and its build number is the
-#      manifest's;
-#   4. its build is newer than the installed one (unless --allow-downgrade);
-#   5. the manifest names this distribution, bundle id and repository, and
-#      the app it replaces has the same bundle id (lib/distribution.sh).
+#      (a local copy: the repo or the network cannot swap the key) and that
+#      key is not revoked in ~/.config/sydora/revoked_keys (KRL, optional);
+#      nothing in the manifest is read before this holds;
+#   2. the manifest names this distribution, bundle id and repository, the
+#      tag's version, the "stable" channel, and is fresh: not expired, not
+#      older than 90 days, not issued in the future (freeze/replay);
+#   3. its build is newer than the installed one. There is no override:
+#      going back is `update.sh rollback`, which reads nothing from the network;
+#   4. the zip's SHA-256 and size match the signed manifest;
+#   5. the app is validly signed (codesign --strict), by TEAM_ID when one is
+#      set, with BUNDLE_ID (sydora/identity.env), its build number is the
+#      manifest's, and it is a "stable" build like the manifest says;
+#   6. the app it replaces has the same bundle id and channel: a development
+#      build never replaces a release and vice versa, unless
+#      SYDORA_REPLACE_CHANNEL=1 (also for install-local).
 # Before replacing anything the current app and an APFS clone of the data
 # folder are kept in "~/Library/Application Support/Sydora Rollback/<build>".
 # After installing, Sydora is started; if it does not stay up, the previous
@@ -32,6 +40,7 @@ APP="${SYDORA_APP:-/Applications/$NAME.app}"
 DATA="$HOME/Library/Application Support/$NAME"
 ROLLBACK="$HOME/Library/Application Support/$NAME Rollback"
 SIGNERS="$ALLOWED_SIGNERS"
+SYDORA_REVOKED_KEYS="${SYDORA_REVOKED_KEYS:-$HOME/.config/sydora/revoked_keys}"   # KRL; absent: none revoked
 TEAM="$TEAM_ID"; KEEP=3
 
 say() { printf '%s\n' "$*" >&2; }
@@ -59,9 +68,9 @@ fetch_manifest() {  # <dir> [tag] -> verified manifest in <dir>
     [[ -n "$tag" && "$tag" != null ]] || die "no release in $REPO"
   fi
   gh release download "$tag" --repo "$REPO" --pattern manifest.json --pattern manifest.json.sig --dir "$dir" --clobber
-  ssh-keygen -q -Y verify -f "$SIGNERS" -I "$RELEASE_PRINCIPAL" -n sydora-release \
-    -s "$dir/manifest.json.sig" < "$dir/manifest.json" >/dev/null || die "manifest signature INVALID for $tag"
-  sydora_manifest_guard "$dir/manifest.json" "$REPOSITORY" >&2 || die "release $tag is not for this distribution"
+  # Signature first, then distribution, tag, channel and freshness.
+  sydora_trusted_manifest "$dir/manifest.json" "$dir/manifest.json.sig" "$REPOSITORY" "$tag" >&2 \
+    || die "release $tag refused"
   echo "$tag"
 }
 
@@ -114,26 +123,26 @@ case "$cmd" in
     echo "newest: $tag (build $(json "$T/manifest.json" build)), installed build $(installed_build), signature OK" ;;
   verify)
     d="${1:?usage: verify <dir with manifest.json, manifest.json.sig and the zip>}"
-    ssh-keygen -q -Y verify -f "$SIGNERS" -I "$RELEASE_PRINCIPAL" -n sydora-release \
-      -s "$d/manifest.json.sig" < "$d/manifest.json" >/dev/null || die "manifest signature INVALID"
-    sydora_manifest_guard "$d/manifest.json" "$REPOSITORY" || die "release is not for this distribution"
+    sydora_trusted_manifest "$d/manifest.json" "$d/manifest.json.sig" "$REPOSITORY" || die "release refused"
     zip="$(json "$d/manifest.json" archive)"; build="$(json "$d/manifest.json" build)"
-    echo "$(json "$d/manifest.json" sha256)  $d/$zip" | shasum -a 256 -c - >/dev/null || die "SHA-256 mismatch"
-    [[ "$(stat -f %z "$d/$zip")" == "$(json "$d/manifest.json" size)" ]] || die "size mismatch"
+    sydora_artifact_guard "$d/manifest.json" "$d/$zip" || die "archive refused"
     T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
     ditto -x -k "$d/$zip" "$T"; verify_app "$T/$NAME.app" "$build"
+    sydora_release_channel_guard "$d/manifest.json" "$T/$NAME.app" || die "release refused"
     echo "OK: signature, SHA-256, size, code signature (team ${TEAM:-unchecked}, $BUNDLE_ID, build $build)" ;;
   install)
-    allow_down=0; tag=""
-    for a in "$@"; do [[ "$a" == --allow-downgrade ]] && allow_down=1 || tag="$a"; done
+    # Downgrades are not an install option (a replayed old release would
+    # use it): `update.sh rollback` restores a local copy instead.
+    for a in "$@"; do [[ "$a" != --allow-downgrade ]] || die "no --allow-downgrade: use 'update.sh rollback' to go back"; done
+    tag="${1:-}"
     T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
     tag="$(fetch_manifest "$T" "$tag")"
     build="$(json "$T/manifest.json" build)"; zip="$(json "$T/manifest.json" archive)"
-    [[ $allow_down == 1 || "$build" -gt "$(installed_build)" ]] || die "build $build is not newer than installed $(installed_build)"
+    sydora_downgrade_guard "$build" "$(installed_build)" || die "not installing build $build"
     gh release download "$tag" --repo "$REPO" --pattern "$zip" --dir "$T" --clobber
-    echo "$(json "$T/manifest.json" sha256)  $T/$zip" | shasum -a 256 -c - >/dev/null || die "SHA-256 mismatch"
-    [[ "$(stat -f %z "$T/$zip")" == "$(json "$T/manifest.json" size)" ]] || die "size mismatch"
+    sydora_artifact_guard "$T/manifest.json" "$T/$zip" || die "archive refused"
     ditto -x -k "$T/$zip" "$T/x"; verify_app "$T/x/$NAME.app" "$build"
+    sydora_release_channel_guard "$T/manifest.json" "$T/x/$NAME.app" || die "release refused"
     running && die "$NAME is running: quit it (⌘Q) first, then run this again"
     sydora_install_guard "$T/x/$NAME.app" "$APP" || die "not replacing $APP"   # before taking a snapshot
     install_app "$T/x/$NAME.app" "$(snapshot)" ;;

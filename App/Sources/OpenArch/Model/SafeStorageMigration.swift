@@ -282,11 +282,24 @@ enum SafeStorageMigration {
 
     /// The process of another OpenArch whose Chromium holds |chromiumData|
     /// (its SingletonLock points to "host-pid"), or nil.
+    ///
+    /// Sydora: the lock is only a symlink anyone of this user can write. A
+    /// live pid is not enough (launchd, pid 1, answers EPERM): the process
+    /// must be this user's and run an executable of the same name as this
+    /// one. A forged lock otherwise made the launch skip the keychain.
     static func chromiumOwner(of chromiumData: URL) -> pid_t? {
         let lock = chromiumData.appendingPathComponent("SingletonLock").path
         guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: lock),
               let dash = target.lastIndex(of: "-"), let pid = pid_t(target[target.index(after: dash)...]),
-              pid != getpid(), kill(pid, 0) == 0 || errno == EPERM else { return nil }
+              pid > 1, pid != getpid(), kill(pid, 0) == 0,
+              let own = Bundle.main.executableURL?.lastPathComponent,
+              executableName(of: pid) == own else { return nil }
         return pid
+    }
+
+    private static func executableName(of pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        return URL(fileURLWithPath: String(cString: buffer)).lastPathComponent
     }
 }

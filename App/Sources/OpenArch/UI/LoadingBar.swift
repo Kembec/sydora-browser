@@ -27,8 +27,10 @@ struct LoadingProgressBar: View {
         guard let item, item.isLoading else {
             guard visible else { return }
             if animated {
-                withAnimation(.easeOut(duration: 0.15)) { fraction = 1 }
-                withAnimation(.easeOut(duration: 0.35).delay(0.15)) { visible = false }
+                // Sydora: motion tokens (Motion.swift); progress does not move
+                // anything, so it stays with Reduce Motion.
+                withAnimation(Motion.animation(.selection)) { fraction = 1 }
+                withAnimation(Motion.animation(.progress, delay: 0.15)) { visible = false }
             } else {
                 visible = false
             }
@@ -37,7 +39,7 @@ struct LoadingProgressBar: View {
         // Chrome starts at a tenth; a sliver shows even before that.
         let target = max(item.loadingProgress, 0.06)
         if animated, visible {
-            withAnimation(.easeOut(duration: 0.3)) { fraction = max(fraction, target) }
+            withAnimation(Motion.animation(.progress)) { fraction = max(fraction, target) }
         } else {
             fraction = target
             visible = true

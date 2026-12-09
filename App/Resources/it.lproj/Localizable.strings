@@ -773,6 +773,7 @@
 "Schließen (⌘W)" = "Chiudi (⌘W)";
 "Schläft" = "In sospensione";
 "Schläft: lädt neu, wenn du den Tab öffnest" = "In sospensione: si ricarica quando apri la scheda";
+"Wacht auf …" = "Si sta riattivando …";
 "Schlüssel von Arc" = "Chiave di Arc";
 "Schreib dem Agent …" = "Scrivi all’agente…";
 "Schreibt" = "Scrive";
@@ -1092,3 +1093,11 @@
 "Prüfen" = "Verifica";
 "Sydora fragt Google nicht, welches Konto hier angemeldet ist." = "Sydora non chiede a Google quale account è collegato qui.";
 "Vergessen" = "Dimentica";
+
+/* Sydora: security (SafeStorage, AI control) */
+"OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen." = "OpenArch non è riuscito a proteggere i tuoi dati con il portachiavi.";
+"Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet OpenArch sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal." = "Le tue password e i tuoi accessi devono essere cifrati con la chiave «%@» del portachiavi di login. Non ha funzionato (%@); i tuoi dati sono invariati. Senza questa protezione OpenArch non li apre. Controlla che ci sia abbastanza spazio libero e riprova.";
+"Dieser Entwicklungsordner enthält Daten eines anderen Profils." = "Questa cartella di sviluppo contiene dati di un altro profilo.";
+"Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "I dati in %@ sono cifrati con un’altra chiave, per esempio come copia del tuo profilo quotidiano. Le build di sviluppo non li aprono, così la tua chiave quotidiana non viene mai usata fuori dal tuo profilo quotidiano. Puoi mettere da parte la cartella (viene rinominata, non eliminata) e partire da vuoto.";
+"Beiseitelegen und leer starten" = "Metti da parte e parti da vuoto";
+"Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Si disattiva da sola alle %@. Altri programmi non possono attivarla.";

@@ -235,10 +235,17 @@ final class AgentSession {
     /// lets it carry on.
     func allow(_ message: AgentMessage) {
         guard let rule = message.tool, !isRunning, config != nil else { return }
+        grant(rule)
+        send("Ich habe dir \(rule) erlaubt. Bitte mach weiter.")
+    }
+
+    /// Adds |rule| to what the chat allows, without a run. Sydora: the
+    /// browser tools' server reads the same grants (BrowserTools), so this
+    /// is what lets a page chat act, whatever its claude was told.
+    func grant(_ rule: String) {
         if config?.allowedTools.contains(rule) == false {
             config?.allowedTools.append(rule)
         }
-        send("Ich habe dir \(rule) erlaubt. Bitte mach weiter.")
     }
 
     func isAllowed(_ rule: String) -> Bool {
@@ -297,7 +304,9 @@ final class AgentSession {
         if isPageChat {
             // Page chats get OpenArch's own tools: reading at once, the rest
             // once the chat allows them.
-            if let item, let tools = BrowserTools.shared.mcpConfig(for: item) {
+            // Sydora: a file only this user can read, not the secret address
+            // on the command line (visible to every process).
+            if let item, let tools = BrowserTools.shared.mcpConfigFile(for: item) {
                 arguments += ["--mcp-config", tools]
                 allowed += BrowserTools.readingTools.filter { !allowed.contains($0) }
                 browser = true

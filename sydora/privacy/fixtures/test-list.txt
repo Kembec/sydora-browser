@@ -1,0 +1,23 @@
+[Adblock Plus 2.0]
+! Title: sydora-privacy test list
+! Written for the crate's tests; not taken from any published list.
+! Hosts use the reserved .example TLD.
+||ads.example^
+||tracker.example^$third-party
+/banner-ad-$image
+@@||ads.example/allowed/$script
+||metrics.example/collect$xmlhttprequest,ping
+||cdn.example/beacon.js$script,domain=~cdn-owner.example
+||news.example/promo/$important
+news.example##.ad-slot
+news.example##.sponsored-box
+##.generic-ad-banner
+@@||docs.example^$generichide
+! Lines that look hostile. They are data: parsed (or refused), never run.
+news.example##+js(set-constant, evil, "alert(1)")
+news.example#%#window.alert(document.cookie)
+news.example##body:style(background:url(javascript:alert(1)))
+news.example##.ok-box:style(opacity: 0.5)
+news.example##.x{} body{background:red}
+||payload.example^$redirect=../../../etc/passwd
+||csp.example^$csp=script-src 'unsafe-eval' *

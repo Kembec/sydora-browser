@@ -309,11 +309,20 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
                 rect = mirrored(rect)
             }
         } else {
-            // Leave room for the window buttons above the content.
-            let top: CGFloat = window?.styleMask.contains(.fullScreen) == true ? inset : 30
-            rect = NSRect(x: inset, y: inset, width: bounds.width - 2 * inset, height: bounds.height - inset - top)
+            // Edge to edge: no frame around the page, only room for the
+            // window buttons above it (none in full screen).
+            let top: CGFloat = window?.styleMask.contains(.fullScreen) == true ? 0 : 30
+            rect = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - top)
         }
         return rect
+    }
+
+    /// The pages' corners: with the sidebar hidden they reach the window's
+    /// edges, so their bottom corners follow the window's (square in full
+    /// screen); beside the sidebar they are a card's.
+    var pageCornerRadius: CGFloat {
+        guard !state.sidebarVisible else { return 8 }
+        return window?.styleMask.contains(.fullScreen) == true ? 0 : Self.windowCornerRadius
     }
 
     /// The inner edge of a sidebar row (its right edge, or its left with the
@@ -371,8 +380,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         agentHost.isHidden = !showsAgent
 
         let frames = paneFrames(in: content)
+        let pageCorner = pageCornerRadius
         for (tab, frame) in zip(visibleTabs, frames) {
             guard let pane = tab.pane else { continue }
+            if pane.cornerRadius != pageCorner {
+                pane.cornerRadius = pageCorner
+            }
             if pane.isVisible {
                 pane.setFrame(frame)
             } else {
@@ -380,6 +393,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             }
         }
         layoutDividers(frames: frames, content: content)
+        // The page now reaches the window's edge: the strip that brings the
+        // sidebar back lies over it, or the page would take the pointer.
+        if !state.sidebarVisible, rootView.subviews.last !== sidebarEdge {
+            rootView.addSubview(sidebarEdge, positioned: .above, relativeTo: nil)
+        }
         background.setPageColor(framePageColor)
         layoutPageChat()
         layoutFocusRing(frames: frames)
@@ -653,6 +671,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
 
     /// Where the sidebar, its resize handle and the strip that brings it
     /// back are, in window coordinates, if shown (self-test).
+    /// The edge strip lies over everything else in the window (self-test).
+    var sidebarEdgeOnTop: Bool { rootView.subviews.last === sidebarEdge }
+
     var sidebarLayout: (sidebar: NSRect?, handle: NSRect?, edge: NSRect?) {
         (sidebarHost.isHidden ? nil : sidebarHost.frame, sidebarHandle.isHidden ? nil : sidebarHandle.frame,
          sidebarEdge.isHidden ? nil : sidebarEdge.frame)
@@ -966,6 +987,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         tab.session = nil
         configure(pane)
         tab.pane = pane
+        tab.isWaking = tab.isAsleep  // Sydora: until its page has loaded
         tab.isAsleep = false
         tab.loadedAt = Date()
         itemsByPane[ObjectIdentifier(pane)] = tab
@@ -1051,6 +1073,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         tab.mediaAccess = MediaAccess()
         tab.call = nil
         tab.isAsleep = false
+        tab.isWaking = false
         tab.session = nil
         visibleTabs.removeAll { $0 === tab }
     }
@@ -1828,12 +1851,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         floatingSidebar.hide()
         state.downloadStack.dismiss()
         layoutContent()
-        if window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if window?.isVisible == true, !Motion.reduceMotion {
             sidebarHost.alphaValue = 0
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.22
-                sidebarHost.animator().alphaValue = 1
-            }
+            Motion.run(.sidebar) { [sidebarHost] _ in sidebarHost.animator().alphaValue = 1 }  // Sydora: motion tokens
         }
     }
 
@@ -1909,6 +1929,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if item.liveURL.map({ URL(string: $0)?.host() != URL(string: url)?.host() }) ?? false {
             item.media = nil  // Another site; its player reports anew.
         }
+        // Sydora: another page under the tab's picture (TabSnapshots).
+        TabSnapshots.pageChanged(item, from: item.liveURL, to: url)
         item.liveURL = url
         pane.toolbarVisible = toolbarShown(for: item)
         if !isPrivate { history.recordVisit(url: url, title: nil) }
@@ -1925,6 +1947,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         guard let item = item(for: pane) else { return }
         // A new load starts from nothing, not from the last one's 100 %.
         if isLoading, !item.isLoading { item.loadingProgress = 0 }
+        if !isLoading, item.isLoading { item.isWaking = false }  // Sydora: awake now
         item.isLoading = isLoading
         item.canGoBack = canGoBack
         item.canGoForward = canGoForward

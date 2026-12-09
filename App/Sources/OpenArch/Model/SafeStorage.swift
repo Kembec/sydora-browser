@@ -1,6 +1,7 @@
 import AppKit
 import OpenArchLocalization
 import Security
+import SydoraSecurity
 
 /// The key Chromium encrypts saved passwords, cookies, card numbers and a few
 /// other values with ("v10" values). It is the password of the item
@@ -27,6 +28,14 @@ import Security
 ///     SafeStorageKey, Apache-2.0, see NOTICE).
 ///   - Data encrypted with the mock key is re-encrypted with the real one
 ///     before Chromium opens it (SafeStorageMigration).
+///
+/// Sydora (SydoraSecurity.LaunchPolicy): the everyday data folder always
+/// uses the login keychain, whatever the signature or arguments, and never
+/// continues on the mock key: without the real key it explains and offers to
+/// try again or quit. Development folders (OPENARCH_DATA_DIR) and the
+/// self-test use keychain items of their own and may use the mock key, so the
+/// everyday key is never used on a folder outside the everyday one, and a
+/// copy of everyday data in a development folder is refused.
 enum SafeStorage {
     /// The mock keychain's password (Chromium's MockAppleKeychain).
     static let mockPassword = Data("mock_password".utf8)
@@ -35,8 +44,14 @@ enum SafeStorage {
     static let markerName = "OpenArch Keychain.json"
     private static let copySuffix = ".new"
 
-    static var service: String { AppPaths.isSelfTest ? Brand.name + " SelfTest Safe Storage" : Brand.name + " Safe Storage" }
-    static var account: String { AppPaths.isSelfTest ? Brand.name + " SelfTest" : Brand.name }
+    static var service: String { LaunchPolicy.safeStorageService(brand: Brand.name, kind: AppPaths.launchKind) }
+    static var account: String {
+        switch AppPaths.launchKind {
+        case .production: Brand.name
+        case .development: Brand.name + " Dev"
+        case .selfTest: Brand.name + " SelfTest"
+        }
+    }
 
     /// This launch: does Chromium use the login keychain, and with which
     /// password. Set by prepare(), before Chromium starts.
@@ -60,25 +75,32 @@ enum SafeStorage {
         let marker = chromiumData.appendingPathComponent(markerName)
         let moved = FileManager.default.fileExists(atPath: marker.path)
         let teamSigned = signingTeam() != nil
-        var wanted = arguments.contains("--login-keychain") || (teamSigned && !arguments.contains("--mock-keychain"))
-        if moved && !wanted {
-            log("Safe Storage: this data folder uses the login keychain, so this launch does too")
-            wanted = true
-        }
-        guard wanted else {
+        // Sydora: the launch kind decides (production: login keychain, always).
+        let choice = LaunchPolicy.keychain(kind: AppPaths.launchKind, teamSigned: teamSigned, dataUsesLoginKey: moved,
+                                           arguments: arguments)
+        let required = choice == .loginRequired
+        guard choice != .mock else {
             itemOutcome = "mock keychain"
             return
+        }
+        if moved, AppPaths.launchKind == .development, !markerMatches(marker) {
+            // A development launch on data encrypted with another item's key
+            // (a copy of the everyday profile, say): never with the everyday
+            // key, and the mock key would throw the data away.
+            refuseForeignData(chromiumData)
         }
         if let pid = SafeStorageMigration.chromiumOwner(of: chromiumData) {
             // Another OpenArch has the folder; Chromium hands this launch over
             // to it. Touch nothing.
+            // The secret stays unloaded (mock): an AI-control grant can't be
+            // opened with it (AIControlSeal refuses weak secrets).
             log("Safe Storage: the data folder is in use by \(pid), not touching it")
             usesLoginKeychain = moved
             return
         }
 
-        guard let secret = loadOrCreate(dataMoved: moved, teamSigned: teamSigned) else {
-            if moved {
+        guard let secret = loadOrCreate(dataMoved: moved, teamSigned: teamSigned, required: required) else {
+            if moved || required {
                 // The mock key would make Chromium throw the data away.
                 let alert = NSAlert()
                 alert.messageText = L("OpenArch kann seinen Schlüssel nicht anlegen.")
@@ -87,7 +109,8 @@ enum SafeStorage {
                 alert.runModal()
                 exit(1)
             }
-            // Without the key: the data stays on the mock key for now.
+            // Without the key: the data stays on the mock key for now (test
+            // data only; see LaunchPolicy.onKeyFailure).
             log("Safe Storage: no key (\(itemOutcome)), mock keychain for this launch")
             return
         }
@@ -96,8 +119,15 @@ enum SafeStorage {
             migration = .alreadyDone
             SafeStorageMigration.removeBackup(in: chromiumData)
         } else {
-            migration = SafeStorageMigration.run(chromiumData: chromiumData, from: mockKey,
-                                                 to: ArcProfileImport.derivedKey(password: secret))
+            while true {
+                migration = SafeStorageMigration.run(chromiumData: chromiumData, from: mockKey,
+                                                     to: ArcProfileImport.derivedKey(password: secret))
+                guard case .failed(let reason) = migration, required else { break }
+                // Sydora: everyday data never opens on the mock key again.
+                // Everything was put back; try again or quit.
+                log("Safe Storage: moving the data to the new key failed (\(reason)); asking")
+                if !askToRetryMove(reason) { exit(0) }
+            }
             switch migration {
             case .failed(let reason):
                 // Everything was put back; Chromium opens the data with the
@@ -112,6 +142,13 @@ enum SafeStorage {
                     // on data already moved: put the old data back.
                     SafeStorageMigration.restoreBackup(in: chromiumData)
                     migration = .failed("could not write \(markerName)")
+                    if required {
+                        // Sydora: the data is back on the mock key; never open
+                        // everyday data with it. The next launch tries again.
+                        log("Safe Storage: could not write the marker; asking")
+                        if askToRetryMove(markerName) { relaunchAndExit() }
+                        exit(0)
+                    }
                     log("Safe Storage: could not write the marker, mock keychain for this launch")
                     return
                 }
@@ -124,7 +161,7 @@ enum SafeStorage {
 
     /// The item's secret: read silently, made when missing, or asked for once.
     @MainActor
-    private static func loadOrCreate(dataMoved: Bool, teamSigned: Bool) -> Data? {
+    private static func loadOrCreate(dataMoved: Bool, teamSigned: Bool, required: Bool) -> Data? {
         recoverInterruptedCopy()
         while true {
             let (status, secret) = silently { read(account) }
@@ -157,8 +194,9 @@ enum SafeStorage {
             }
             itemOutcome = "declined (\(asked))"
             // Data still on the mock key can wait for the next launch; data
-            // already on this key can't be opened without it.
-            guard dataMoved else { return nil }
+            // already on this key can't be opened without it. Sydora:
+            // everyday data never waits on the mock key.
+            guard dataMoved || required else { return nil }
             if !askToRetry() { exit(0) }
         }
     }
@@ -209,6 +247,70 @@ enum SafeStorage {
         alert.addButton(withTitle: L("Beenden"))
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// Sydora: moving everyday data to the keychain's key failed. The data
+    /// is untouched (on the old key); it opens only once the move worked.
+    @MainActor
+    private static func askToRetryMove(_ reason: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = L("OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen.")
+        alert.informativeText = L("""
+            Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt \
+            werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet OpenArch sie \
+            nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal.
+            """, service, reason)
+        alert.addButton(withTitle: L("Erneut versuchen"))
+        alert.addButton(withTitle: L("Beenden"))
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// Sydora: a development folder holds data encrypted with another
+    /// keychain item's key. Quit, or put the folder aside (not deleted) and
+    /// start this development folder empty.
+    @MainActor
+    private static func refuseForeignData(_ chromiumData: URL) -> Never {
+        log("Safe Storage: development data folder encrypted with another keychain item; refusing")
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = L("Dieser Entwicklungsordner enthält Daten eines anderen Profils.")
+        alert.informativeText = L("""
+            Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. \
+            Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils \
+            benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten.
+            """, chromiumData.deletingLastPathComponent().path)
+        alert.addButton(withTitle: L("Beenden"))
+        let aside = alert.addButton(withTitle: L("Beiseitelegen und leer starten"))
+        aside.hasDestructiveAction = true
+        NSApp.activate()
+        guard alert.runModal() == .alertSecondButtonReturn else { exit(0) }
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let target = chromiumData.deletingLastPathComponent().appendingPathComponent("Chromium.set-aside-\(stamp)")
+        do {
+            try FileManager.default.moveItem(at: chromiumData, to: target)
+            log("Safe Storage: moved the foreign data to \(target.lastPathComponent)")
+            relaunchAndExit()
+        } catch {
+            log("Safe Storage: could not set the data aside: \(error)")
+            exit(1)
+        }
+    }
+
+    /// The folder's marker names the item its data was moved to.
+    private static func markerMatches(_ marker: URL) -> Bool {
+        let info = (try? Data(contentsOf: marker)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return LaunchPolicy.markerMatches(markerService: info?["keychainItem"] as? String, service: service)
+    }
+
+    /// Starts this app again with the same arguments and environment, and
+    /// ends this process (before Chromium started).
+    private static func relaunchAndExit() -> Never {
+        let process = Process()
+        process.executableURL = Bundle.main.executableURL
+        process.arguments = Array(CommandLine.arguments.dropFirst())
+        try? process.run()
+        exit(0)
     }
 
     // MARK: Taking the item over (Developer ID builds)

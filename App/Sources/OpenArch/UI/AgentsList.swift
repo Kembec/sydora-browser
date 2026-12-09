@@ -91,7 +91,7 @@ struct AgentsList: View {
         let limit = expanded.contains(group.title) || !query.isEmpty ? group.entries.count : 8
         VStack(alignment: .leading, spacing: 1) {
             Button {
-                withAnimation(.easeOut(duration: 0.15)) {
+                Motion.perform(.sidebar) {  // Sydora: motion tokens
                     if collapsed.contains(group.title) { collapsed.remove(group.title) } else { collapsed.insert(group.title) }
                 }
             } label: {

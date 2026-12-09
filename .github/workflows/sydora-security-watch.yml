@@ -1,0 +1,148 @@
+# Every 6 hours: is the pinned engine (sydora/engine.lock) behind Chrome on
+# security beyond the targets in sydora/docs/ENGINE-SECURITY.md?
+# sydora/scripts/check-chromium-security.sh reads only official sources
+# (Google's VersionHistory API, the Chrome Releases blog) and exits
+# 0 within the targets, 1 a target breached, 2 cannot determine.
+#
+# - exit 1: opens or updates ONE issue "Engine security skew";
+# - exit 2 (a source down or changed, the tool crashed, its own tests
+#   failed, the step died): opens or updates ONE issue "Engine security
+#   watch cannot determine status", and the run fails, so the watch can
+#   never go quiet by breaking;
+# - exit 0 closes the skew issue; exit 0 or 1 closes the "cannot
+#   determine" one.
+# Issues carry public facts only (versions, CVE ids, severities, deadlines,
+# links to the official posts), never vulnerability details. Moving the pin
+# stays a reviewed step: the Chromium update protocol, sydora/docs/ENGINE.md.
+name: Sydora security watch
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: sydora-security-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No token here: the check only reads public sources.
+      - name: Check the engine's security skew
+        id: check
+        run: |
+          set +e
+          code=0
+          if ! sydora/tests/chromium-security.test.sh > selftest.txt 2>&1; then
+            cat selftest.txt
+            echo "The watch's own tests failed (sydora/tests/chromium-security.test.sh): its parser or its fixtures are broken." > failure.txt
+            code=2
+          fi
+          if [[ $code == 0 ]]; then
+            sydora/scripts/check-chromium-security.sh --out report.json > summary.txt 2>&1
+            code=$?
+            cat summary.txt
+          fi
+          case "$code" in 0|1|2) ;; *) code=2 ;; esac
+          if [[ $code != 2 && ! -s report.json ]]; then
+            echo "The check exited $code without a report." > failure.txt
+            code=2
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Open, update or close the issues
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CODE: ${{ steps.check.outputs.code }}
+          SKEW_TITLE: Engine security skew
+          UNKNOWN_TITLE: Engine security watch cannot determine status
+        run: |
+          set -euo pipefail
+          code="${CODE:-2}"   # the check step died or was cancelled: cannot determine
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          tool=sydora/tools/chromium_security.py
+
+          open_issue() {  # <title>: number of the open issue with exactly this title, or nothing
+            gh issue list --state open --limit 500 --json number,title |
+              python3 -I -c 'import json,sys; print(next((str(i["number"]) for i in json.load(sys.stdin) if i["title"] == sys.argv[1]), ""))' "$1"
+          }
+          fingerprint() {  # what a comment is worth: status, stable, overdue CVEs, errors
+            python3 -I -c '
+          import hashlib, json, sys
+          try:
+              r = json.load(open("report.json"))
+          except Exception:
+              r = {}
+          key = [r.get("status"), r.get("latest_stable"), r.get("breached_classes"),
+                 sorted(f["cve"] for f in r.get("missing_fixes", []) if f.get("overdue")), r.get("errors")]
+          print(hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16])'
+          }
+          upsert() {  # <title> <body file>
+            local num old new
+            new="$(fingerprint)"
+            printf '\n\n[Run %s](%s)\n<!-- sydora-security-watch fingerprint: %s -->\n' "$GITHUB_RUN_ID" "$run_url" "$new" >> "$2"
+            num="$(open_issue "$1")"
+            if [[ -z "$num" ]]; then
+              gh issue create --title "$1" --body-file "$2"
+              return
+            fi
+            old="$(gh issue view "$num" --json body --jq .body | sed -n 's/.*sydora-security-watch fingerprint: \([0-9a-f]*\).*/\1/p' | head -1)"
+            gh issue edit "$num" --body-file "$2"
+            if [[ "$old" != "$new" ]]; then
+              gh issue comment "$num" --body "The facts changed in [run $GITHUB_RUN_ID]($run_url); the description is up to date."
+            fi
+          }
+          close_issue() {  # <title> <comment>
+            local num; num="$(open_issue "$1")"
+            if [[ -n "$num" ]]; then gh issue close "$num" --comment "$2"; fi
+          }
+
+          if [[ -s report.json ]] && python3 -I "$tool" render --markdown report.json > body.md; then
+            cat body.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "The watch produced no readable report (exit $code)."; echo
+              if [[ -s failure.txt ]]; then cat failure.txt; fi
+              if [[ -s summary.txt ]]; then printf '\n```\n'; tail -n 40 summary.txt; printf '```\n'; fi
+              if [[ ! -s failure.txt && ! -s summary.txt ]]; then echo "The check step did not finish (failed, timed out or was cancelled): see the run."; fi
+            } > body.md
+          fi
+
+          case "$code" in
+            0)
+              close_issue "$SKEW_TITLE" "Within the targets again ([run $GITHUB_RUN_ID]($run_url))."
+              close_issue "$UNKNOWN_TITLE" "The watch determines the status again ([run $GITHUB_RUN_ID]($run_url))."
+              ;;
+            1)
+              { echo "The pinned engine misses security fixes past their targets (\`sydora/docs/ENGINE-SECURITY.md\`). Move the pin through the Chromium update protocol (\`sydora/docs/ENGINE.md\`)."; echo; cat body.md; } > skew.md
+              upsert "$SKEW_TITLE" skew.md
+              close_issue "$UNKNOWN_TITLE" "The watch determines the status again ([run $GITHUB_RUN_ID]($run_url))."
+              echo "::warning::Engine security targets breached; see the issue \"$SKEW_TITLE\"."
+              ;;
+            *)
+              { echo "The security watch cannot tell whether the pinned engine is behind on security. Until this is fixed, treat the engine as possibly out of date."; echo; cat body.md; } > unknown.md
+              upsert "$UNKNOWN_TITLE" unknown.md
+              ;;
+          esac
+
+      - name: Fail when the status cannot be determined
+        if: always()
+        env:
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          if [[ "${CODE:-2}" != 0 && "${CODE:-2}" != 1 ]]; then
+            echo "::error::The security watch cannot determine the engine's status (see the issue)."
+            exit 1
+          fi

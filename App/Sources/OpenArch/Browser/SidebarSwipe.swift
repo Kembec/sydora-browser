@@ -40,16 +40,20 @@ final class SidebarSwipe {
         // With natural scrolling the deltas follow the fingers; normalize so
         // positive always means "fingers moved right".
         let delta = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
+        // Sydora: a cancelled gesture (fingers lifted into a system gesture,
+        // the window losing the pointer) is undone, never finished: it used
+        // to count as an end and could switch spaces on its own.
         return update(began: event.phase.contains(.began),
                       changed: event.phase.contains(.changed),
-                      ended: event.phase.contains(.ended) || event.phase.contains(.cancelled),
+                      ended: event.phase.contains(.ended),
+                      cancelled: event.phase.contains(.cancelled),
                       fingerDelta: delta, verticalDelta: abs(event.scrollingDeltaY), inSidebar: inSidebar)
     }
 
     /// The gesture logic, separate from NSEvent so the self-test can drive it.
     @discardableResult
-    func update(began: Bool, changed: Bool, ended: Bool, fingerDelta: CGFloat, verticalDelta: CGFloat,
-                inSidebar: Bool) -> Bool {
+    func update(began: Bool, changed: Bool, ended: Bool, cancelled: Bool = false, fingerDelta: CGFloat,
+                verticalDelta: CGFloat, inSidebar: Bool) -> Bool {
         if began {
             active = inSidebar
             horizontal = nil
@@ -68,14 +72,31 @@ final class SidebarSwipe {
             browser.state.swipeOffset = rubberBand(distance)
             return true
         }
-        if ended {
+        if ended || cancelled {
             active = false
             guard horizontal == true else { return false }
             swallowMomentum = true
-            finish()
+            if cancelled {
+                settle(from: 0)
+            } else {
+                finish()
+            }
             return true
         }
         return false
+    }
+
+    /// The sidebar comes to rest: from |start| (where the new content
+    /// enters from) to its place. A new swipe takes over at once, from
+    /// wherever the fingers put it.
+    private func settle(from start: CGFloat) {
+        let state = browser.state
+        if start != 0, !Motion.reduceMotion {
+            state.swipeOffset = start
+        }
+        Motion.perform(.workspace) {
+            state.swipeOffset = 0
+        }
     }
 
     private func rubberBand(_ x: CGFloat) -> CGFloat {
@@ -109,12 +130,7 @@ final class SidebarSwipe {
                 moved = true
             }
         }
-        if moved {
-            // The new content slides in from the side the fingers came from.
-            state.swipeOffset = CGFloat(direction) * 70
-        }
-        withAnimation(.spring(duration: 0.3, bounce: 0.15)) {
-            state.swipeOffset = 0
-        }
+        // The new content slides in from the side the fingers came from.
+        settle(from: moved ? CGFloat(direction) * 70 : 0)
     }
 }
