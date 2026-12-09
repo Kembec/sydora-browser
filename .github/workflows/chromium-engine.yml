@@ -5,7 +5,8 @@ run-name: Chromium engine ${{ inputs.chromium_version || 'as pinned' }} (${{ git
 # from the stable tag in engine/chromium/VERSION with Sydora's layer
 # (engine/chromium), an official macOS arm64 build with H.264/AAC, and
 # publishes Chromium.app zipped, with its SHA-256, as the pre-release
-# engine-<version>-<key>. The key is a hash of the layer, its hooks, the
+# engine-<version>-<key>, with the dSYMs of its binaries
+# (scripts/chromium-engine-symbols.sh) next to it. The key is a hash of the layer, its hooks, the
 # bridge's headers and the build scripts (scripts/fetch-chromium-engine.sh
 # --key), so every change to them gets its own build, and
 # App/build.sh downloads the one that fits.
@@ -145,6 +146,30 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # dSYMs for the shipped binaries, from the unstripped copies the
+      # official build keeps (scripts/chromium-engine-symbols.sh). They do
+      # not change the engine; without them a crash in it cannot be read,
+      # but a day-long build is never thrown away over them: a failure here
+      # only warns, and the release goes out without symbols.
+      - &symbols
+        name: Make the engine's dSYMs
+        id: symbols
+        if: steps.build.outputs.status == 'finished'
+        continue-on-error: true
+        run: scripts/chromium-engine-symbols.sh pack
+
+      - &upload-symbols
+        name: Upload the dSYMs
+        if: steps.build.outputs.status == 'finished' && steps.symbols.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-symbols
+          path: ${{ runner.temp }}/engine-symbols/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
       - &save
         name: Pack the build tree for the next job
         if: steps.build.outputs.status == 'running'
@@ -207,6 +232,8 @@ jobs:
       - *build
       - *distrib
       - *upload-distrib
+      - *symbols
+      - *upload-symbols
       - *save
       - *upload-state
       - *drop-previous
@@ -418,6 +445,28 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
         run: scripts/chromium-engine-ci.sh publish
+
+      - name: Download the dSYMs
+        id: get-symbols
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: engine-symbols
+          path: ${{ runner.temp }}/engine-symbols
+
+      # sydora-engine-<version>-macos-arm64-dSYMs.zip next to the engine, for
+      # reading its crash reports (sydora/docs/ENGINE.md, "Symbols and crash
+      # reports"). An engine without them still ships, with a warning.
+      - name: Add the dSYMs to the release
+        env:
+          GH_REPO: ${{ github.repository }}
+          SYMBOLS: ${{ steps.get-symbols.outcome }}
+        run: |
+          if [[ "$SYMBOLS" != success ]]; then
+            echo "::warning::This engine has no dSYMs: see 'Make the engine's dSYMs' in the build job that finished. Its crash reports cannot be symbolicated."
+            exit 0
+          fi
+          scripts/chromium-engine-symbols.sh publish
 
       # build.yml fails at "Fetch the engine" while this engine is being
       # built, and nothing started it again: main stayed red and got no

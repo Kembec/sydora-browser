@@ -90,3 +90,7 @@ jobs:
         run: TIMEOUT=240 sydora/dev/privacy-gate.sh
       - name: Distribution guard tests (macOS, with PlistBuddy)
         run: sydora/tests/distribution-guard.test.sh
+      - name: Engine symbols tools (macOS, with clang, dsymutil and atos)
+        # scripts/chromium-engine-symbols.sh and scripts/symbolicate-ips.py on
+        # a tiny stripped stand-in for the engine (sydora/docs/ENGINE.md).
+        run: sydora/tests/engine-symbols.test.sh
