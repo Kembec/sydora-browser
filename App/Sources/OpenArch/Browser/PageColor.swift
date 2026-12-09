@@ -2,12 +2,14 @@ import AppKit
 import OpenArchCore
 
 /// The color a page shows at its edges: its body's background, else its
-/// root's, else its theme-color (for the system's light or dark mode). With
+/// root's, else its theme-color (for the system's light or dark mode), else
+/// the canvas Chromium paints under it: white, or near-black when the page
+/// asks for a dark color scheme. With
 /// the sidebar hidden the frame around a lone page takes it, so the page
 /// reaches the window's edges instead of floating in a ring of glass that
 /// shows whatever lies behind the window.
 enum PageColor {
-    /// Runs in the page; returns "#rrggbb" or "" (nothing opaque). A canvas
+    /// Runs in the page; returns "#rrggbb". A canvas
     /// turns any CSS color into "#rrggbb" when it is opaque and into
     /// "rgba(…)" when it is not, which the parser then refuses.
     static let script = """
@@ -24,6 +26,15 @@ enum PageColor {
               color = opaque(norm(m.content));
               if (color) break;
             }
+          }
+          if (!color) {
+            // Nothing opaque: the page shows the canvas, which is dark only
+            // when its color scheme allows dark and the system is dark.
+            const meta = document.querySelector('meta[name="color-scheme"]');
+            const scheme = `${getComputedStyle(document.documentElement).colorScheme} ${meta ? meta.content : ''}`;
+            const dark = scheme.includes('dark')
+              && (!scheme.includes('light') || matchMedia('(prefers-color-scheme: dark)').matches);
+            color = dark ? '#121212' : '#ffffff';
           }
           return color;
         })()

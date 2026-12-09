@@ -415,6 +415,23 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         return item.pageColor
     }
 
+    /// Pages that change without a new document (a web app moving to its
+    /// next view) repaint a moment after their address changes: read their
+    /// color then, and once more for late style sheets. Only while the frame
+    /// shows it; a newer change replaces an older one.
+    private var pageColorRead = 0
+    func samplePageColorSoon(_ item: Item) {
+        pageColorRead += 1
+        let read = pageColorRead
+        for delay in [0.3, 1.2] {
+            after(delay) { [weak self, weak item] in
+                guard let self, let item, read == self.pageColorRead, !self.state.sidebarVisible,
+                      self.visibleTabs.contains(where: { $0 === item }) else { return }
+                self.samplePageColor(item)
+            }
+        }
+    }
+
     /// Reads |item|'s page color again and shows it if the frame takes it.
     func samplePageColor(_ item: Item) {
         guard item.kind == .tab, let pane = item.pane else { return }
@@ -1933,6 +1950,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         TabSnapshots.pageChanged(item, from: item.liveURL, to: url)
         item.liveURL = url
         pane.toolbarVisible = toolbarShown(for: item)
+        if !state.sidebarVisible, visibleTabs.contains(where: { $0 === item }) {
+            samplePageColorSoon(item)
+        }
         if !isPrivate { history.recordVisit(url: url, title: nil) }
         library.setNeedsSave()
     }
