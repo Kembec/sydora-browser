@@ -30,9 +30,8 @@ early-stable rollout to a few percent does not start it). A milestone's
 post usually lists security fixes too, and those count with their own,
 shorter targets.
 
-The protocol in ENGINE.md (another branch at the time of writing) states
-"Critical/High within 72 h"; the targets here are stricter for exploited
-(24 h) and Critical (48 h) fixes. The two must be reconciled by the owner.
+These are the same targets as the Chromium update protocol in
+[ENGINE.md](ENGINE.md); that file owns them, and this one measures them.
 
 ## How skew is computed
 

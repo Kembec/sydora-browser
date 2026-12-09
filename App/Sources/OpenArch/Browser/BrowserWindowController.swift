@@ -380,12 +380,33 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             }
         }
         layoutDividers(frames: frames, content: content)
+        background.setPageColor(framePageColor)
         layoutPageChat()
         layoutFocusRing(frames: frames)
         layoutLoadingLine(frames: frames)
         floatingSidebar.layout()
         peek.layout()
         manageSpaces.layout()
+    }
+
+    /// With the sidebar hidden, a lone page lends its color to the frame
+    /// around it (PageColor); nil keeps the space's theme or glass.
+    var framePageColor: NSColor? {
+        guard !state.sidebarVisible, visibleTabs.count == 1, let item = visibleTabs.first,
+              item === state.activeItem, item.kind == .tab else { return nil }
+        return item.pageColor
+    }
+
+    /// Reads |item|'s page color again and shows it if the frame takes it.
+    func samplePageColor(_ item: Item) {
+        guard item.kind == .tab, let pane = item.pane else { return }
+        PageColor.sample(pane) { [weak self, weak item] color in
+            guard let self, let item else { return }
+            item.pageColor = color
+            if self.visibleTabs.contains(where: { $0 === item }) {
+                self.background.setPageColor(self.framePageColor)
+            }
+        }
     }
 
     func paneFrames(in rect: NSRect) -> [NSRect] {
@@ -612,7 +633,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     private func hidePanesForTransition() {
         commandBar.hide()
         floatingSidebar.hide()
-        peek.close()
+        // A card in a corner stays, like a video, across spaces too.
+        if !peek.isMini { peek.close() }
         for tab in visibleTabs {
             tab.pane?.hide()
         }
@@ -804,6 +826,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     func windowDidBecomeMain(_ notification: Notification) {
         (NSApp.delegate as? AppDelegate)?.browserBecameActive(self)
         applyTheme()
+        if !state.sidebarVisible, let item = state.activeItem {
+            samplePageColor(item)
+        }
     }
 
     func windowDidResignMain(_ notification: Notification) {
@@ -829,7 +854,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         case .tab, .agent:
             break
         }
-        if peek.isOpen {
+        if peek.isOpen, !peek.isMini {
             peek.close()
         }
         // From the Agents list, a chat opens where you are, whichever space keeps it.
@@ -860,6 +885,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             agentSession(for: item).isUnread = false
         }
         layoutContent()
+        // A page may have changed its colors while in the background.
+        if !state.sidebarVisible {
+            samplePageColor(item)
+        }
         if focus {
             if item.kind == .agent {
                 focusAgentChat(item)
@@ -937,6 +966,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         tab.session = nil
         configure(pane)
         tab.pane = pane
+        tab.isWaking = tab.isAsleep  // Sydora: until its page has loaded
         tab.isAsleep = false
         tab.loadedAt = Date()
         itemsByPane[ObjectIdentifier(pane)] = tab
@@ -1022,6 +1052,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         tab.mediaAccess = MediaAccess()
         tab.call = nil
         tab.isAsleep = false
+        tab.isWaking = false
         tab.session = nil
         visibleTabs.removeAll { $0 === tab }
     }
@@ -1032,6 +1063,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         state.space = space
         library.selectedSpaceID = space.id
         library.setNeedsSave()
+        // Sydora: a space shown again refreshes its out-of-date live folders.
+        LiveFolders.shared.visibilityChanged()
         guard restoring else { return }
         if let id = space.activeItemID, let item = library.item(id: id),
            library.space(containing: item) === space || item.role == .favorites {
@@ -1213,7 +1246,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// With Peek open it closes Peek: the card is what is in front, and its
     /// window belongs to this one, so the key never reaches Peek itself.
     func closeActiveTab() {
-        if peek.isOpen {
+        if peek.isOpen, !peek.isMini || peek.isKey {
             peek.close()
         } else if let active = state.activeItem {
             close(active)
@@ -1725,10 +1758,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// The page in front: Peek's card while it is open, else the tab. With
     /// rows selected in the sidebar, all their addresses.
     func copyURL() {
-        if selectedItems.count > 1, !peek.isOpen {
+        let peekInFront = peek.isOpen && (!peek.isMini || peek.isKey)
+        if selectedItems.count > 1, !peekInFront {
             return copySelectedURLs()
         }
-        guard let url = peek.isOpen ? peek.model.url : state.activeItem?.currentURL, !url.isEmpty else { return }
+        guard let url = peekInFront ? peek.model.url : state.activeItem?.currentURL, !url.isEmpty else { return }
         OpenArch.copy(url)
         showToast("Link kopiert")
     }
@@ -1783,6 +1817,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         state.sidebarVisible.toggle()
         state.downloadStack.dismiss()
         layoutContent()
+        if !state.sidebarVisible, let item = state.activeItem {
+            samplePageColor(item)
+        }
     }
 
     /// The sidebar moved to the other side (Settings › Allgemein › Sidebar):
@@ -1793,12 +1830,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         floatingSidebar.hide()
         state.downloadStack.dismiss()
         layoutContent()
-        if window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if window?.isVisible == true, !Motion.reduceMotion {
             sidebarHost.alphaValue = 0
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.22
-                sidebarHost.animator().alphaValue = 1
-            }
+            Motion.run(.sidebar) { [sidebarHost] _ in sidebarHost.animator().alphaValue = 1 }  // Sydora: motion tokens
         }
     }
 
@@ -1874,6 +1908,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if item.liveURL.map({ URL(string: $0)?.host() != URL(string: url)?.host() }) ?? false {
             item.media = nil  // Another site; its player reports anew.
         }
+        // Sydora: another page under the tab's picture (TabSnapshots).
+        TabSnapshots.pageChanged(item, from: item.liveURL, to: url)
         item.liveURL = url
         pane.toolbarVisible = toolbarShown(for: item)
         if !isPrivate { history.recordVisit(url: url, title: nil) }
@@ -1890,6 +1926,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         guard let item = item(for: pane) else { return }
         // A new load starts from nothing, not from the last one's 100 %.
         if isLoading, !item.isLoading { item.loadingProgress = 0 }
+        if !isLoading, item.isLoading { item.isWaking = false }  // Sydora: awake now
         item.isLoading = isLoading
         item.canGoBack = canGoBack
         item.canGoForward = canGoForward
@@ -2047,6 +2084,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if started, let item = item(for: pane) {
             item.screenShare = nil
             item.call = nil
+        }
+        // A loaded document brings its own colors; read only when the frame
+        // shows them (hiding the sidebar or showing a tab reads them too).
+        if !started, !state.sidebarVisible, let item = item(for: pane), visibleTabs.contains(where: { $0 === item }) {
+            samplePageColor(item)
         }
         // Boosts go in as early as the page allows and again once it is
         // complete (the style sheet is replaced, the script runs once).

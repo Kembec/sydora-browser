@@ -132,6 +132,16 @@ struct TabPreviewCard: View {
                 if let snapshot = item.snapshot {
                     Image(nsImage: snapshot).resizable().scaledToFill()
                         .frame(width: Self.width, height: height, alignment: .top)
+                        // Sydora: an old picture is not the live page.
+                        .overlay(alignment: .bottomLeading) {
+                            if item.pane == nil {
+                                Text(L(item.isAsleep ? "Schläft" : "Nicht geladen"))
+                                    .font(.system(size: 11, weight: .medium))
+                                    .padding(.horizontal, 7).padding(.vertical, 3)
+                                    .background(Capsule().fill(.regularMaterial))
+                                    .padding(8)
+                            }
+                        }
                 } else {
                     ZStack {
                         theme.tile

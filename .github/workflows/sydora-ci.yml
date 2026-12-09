@@ -9,6 +9,10 @@
 #   standard runners cost nothing). Ad-hoc signed; the Arc-import self-test
 #   gates it: migration, per-profile isolation (separate user-data folders,
 #   re-encrypted cookies), Library.json persistence across a restart.
+#   The performance gate's deterministic part runs here too (integration
+#   core unit tests, the Live Folders self-test, the budget manifest);
+#   quantitative benchmarks run on a reference Mac, never on shared runners
+#   (sydora/docs/PERFORMANCE-CONSTITUTION.md).
 # - The full self-test has focus-dependent checks that fail on shared
 #   runners; it runs on demand in sydora-selftest-full.yml and is not part
 #   of this gate (never hidden behind continue-on-error).
@@ -36,6 +40,9 @@ jobs:
         run: sydora/tests/distribution-guard.test.sh
       - name: Python tools
         run: python3 -m py_compile sydora/tools/*.py
+      - name: Performance budgets and gate tools
+        # The integration contract (sydora/docs/PERFORMANCE-CONSTITUTION.md).
+        run: sydora/tests/perf-budgets.test.sh
       - name: Engine pin
         run: |
           source sydora/engine.lock
@@ -53,6 +60,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: xcodebuild -version
+      - name: Integration core unit tests (sydora/integrations)
+        # Deterministic: lifecycle, concurrency limits, cancellation,
+        # deduplication, cache bounds, identity isolation, backoff.
+        run: swift test --package-path sydora/integrations
       - name: Build Sydora.app (ad hoc)
         env:
           SIGN_IDENTITY: "-"
@@ -60,5 +71,7 @@ jobs:
         run: CONFIG=release App/build.sh
       - name: Import self-test
         run: TIMEOUT=300 sydora/dev/selftest.sh --import-test
+      - name: Live Folders self-test (lifecycle, sharing, limits; fake GitHub)
+        run: TIMEOUT=180 sydora/dev/selftest.sh --livefolders-test
       - name: Distribution guard tests (macOS, with PlistBuddy)
         run: sydora/tests/distribution-guard.test.sh
