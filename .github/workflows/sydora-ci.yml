@@ -1,6 +1,6 @@
 # Sydora CI. Upstream's workflows (build.yml and the rest) are disabled in
-# this repository with `gh workflow disable`: they need OpenArch's signing,
-# notarization and relay secrets and publish OpenArch releases.
+# this repository with `gh workflow disable`: they need Sydora's signing,
+# notarization and relay secrets and publish Sydora releases.
 #
 # - lint: every push and PR (Linux): shell scripts, Python tools, engine
 #   pin, leak check, and the distribution-guard tests (a personal build can
@@ -13,6 +13,9 @@
 #   core unit tests, the Live Folders self-test, the budget manifest);
 #   quantitative benchmarks run on a reference Mac, never on shared runners
 #   (sydora/docs/PERFORMANCE-CONSTITUTION.md).
+#   The privacy regression gate runs here too: its deterministic tools in
+#   lint, the real-traffic run (net log, local server) after the build
+#   (sydora/docs/PRIVACY-CONSTITUTION.md).
 # - The full self-test has focus-dependent checks that fail on shared
 #   runners; it runs on demand in sydora-selftest-full.yml and is not part
 #   of this gate (never hidden behind continue-on-error).
@@ -43,6 +46,11 @@ jobs:
       - name: Performance budgets and gate tools
         # The integration contract (sydora/docs/PERFORMANCE-CONSTITUTION.md).
         run: sydora/tests/perf-budgets.test.sh
+      - name: Privacy gate tools and static privacy check
+        # The privacy invariants (sydora/docs/PRIVACY-CONSTITUTION.md):
+        # egress registry, net log analyzer with leaking fixtures, static
+        # check of the source tree and its mutation self-test.
+        run: sydora/tests/privacy-gate.test.sh
       - name: Engine pin
         run: |
           source sydora/engine.lock
@@ -64,6 +72,8 @@ jobs:
         # Deterministic: lifecycle, concurrency limits, cancellation,
         # deduplication, cache bounds, identity isolation, backoff.
         run: swift test --package-path sydora/integrations
+      - name: Resource runtime unit tests (sydora/runtime)
+        run: swift test --package-path sydora/runtime
       - name: Build Sydora.app (ad hoc)
         env:
           SIGN_IDENTITY: "-"
@@ -73,5 +83,10 @@ jobs:
         run: TIMEOUT=300 sydora/dev/selftest.sh --import-test
       - name: Live Folders self-test (lifecycle, sharing, limits; fake GitHub)
         run: TIMEOUT=180 sydora/dev/selftest.sh --livefolders-test
+      - name: Privacy regression gate (real traffic, local server, net log)
+        # Clean install and restart: every host Chromium contacted must be in
+        # sydora/security/egress.json, and text typed in the command bar but
+        # never confirmed must go nowhere. Only the sanitized reports are kept.
+        run: TIMEOUT=240 sydora/dev/privacy-gate.sh
       - name: Distribution guard tests (macOS, with PlistBuddy)
         run: sydora/tests/distribution-guard.test.sh

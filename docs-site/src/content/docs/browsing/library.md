@@ -17,7 +17,7 @@ The **×** at the top right closes it.
 On the left are the four sections: **Medien**, **Downloads**, **Spaces** and **Archiv**. The field at the top searches the section you are in: every word you type has to appear in the name, or in an archived tab's title or address.
 
 :::note
-The first time the library lists your files, macOS may ask whether OpenArch may see your Downloads and Desktop folders.
+The first time the library lists your files, macOS may ask whether Sydora may see your Downloads and Desktop folders.
 :::
 
 ## Media
@@ -38,7 +38,7 @@ The first time the library lists your files, macOS may ask whether OpenArch may 
 
 ## Archive
 
-**Archiv** holds the tabs under the line that were closed or archived: by <kbd>⌘W</kbd>, by **Aufräumen**, by the tabs of a [window of its own](/browsing/windows/#a-tab-in-a-window-of-its-own) that closed, and by OpenArch after the time set under **Settings › Allgemein › Tabs › Tabs unter dem Strich archivieren** (12 hours unless you change it). The newest are at the top, with their address and when they went.
+**Archiv** holds the tabs under the line that were closed or archived: by <kbd>⌘W</kbd>, by **Aufräumen**, by the tabs of a [window of its own](/browsing/windows/#a-tab-in-a-window-of-its-own) that closed, and by Sydora after the time set under **Settings › Allgemein › Tabs › Tabs unter dem Strich archivieren** (12 hours unless you change it). The newest are at the top, with their address and when they went.
 
 - A click brings a tab back into its space, where it was under the line.
 - Right-click for **Wiederherstellen**, **URL kopieren** and **Aus dem Archiv entfernen**.
@@ -53,13 +53,13 @@ In the media, the downloads and the downloads stack, a right click on a file off
 | Item | What it does |
 | --- | --- |
 | **Öffnen** | opens it with its app |
-| **In neuem Tab öffnen** | opens it in OpenArch |
+| **In neuem Tab öffnen** | opens it in Sydora |
 | **Im Finder zeigen** | shows it in Finder |
 | **In den Papierkorb** | moves it to the Trash |
 
 ## While a file downloads
 
-Chrome saves every download to your Downloads folder. OpenArch shows it the way Arc did:
+Chrome saves every download to your Downloads folder. Sydora shows it the way Arc did:
 
 1. The file's icon flies from the pointer into the library button.
 2. A ring around the button fills up as the download goes on. If the file's size is not known, a short arc turns around the button instead. With several downloads, the ring shows them together.

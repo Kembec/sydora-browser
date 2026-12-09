@@ -127,7 +127,7 @@ def switches_in(source):
 
 
 def check_exceptions(check, registry):
-    source = check.read("App", "Sources", "OpenArch", "main.swift")
+    source = check.read("App", "Sources", "Sydora", "main.swift")
     used = switches_in(source)
     registered = {entry["switch"]: entry for entry in registry.get("exceptions", [])}
     for entry in registered.values():

@@ -1,8 +1,8 @@
 name: Chromium engine
 run-name: Chromium engine ${{ inputs.chromium_version || 'as pinned' }} (${{ github.ref_name }})
 
-# Builds OpenArch's engine (docs/chromium-engine.md): Chrome's own framework
-# from the stable tag in engine/chromium/VERSION with OpenArch's layer
+# Builds Sydora's engine (docs/chromium-engine.md): Chrome's own framework
+# from the stable tag in engine/chromium/VERSION with Sydora's layer
 # (engine/chromium), an official macOS arm64 build with H.264/AAC, and
 # publishes Chromium.app zipped, with its SHA-256, as the pre-release
 # engine-<version>-<key>. The key is a hash of the layer, its hooks, the
@@ -29,7 +29,7 @@ on:
     branches: [main]
     paths: &engine-paths
       - engine/chromium/**
-      - App/Sources/OpenArchCore/include/**
+      - App/Sources/SydoraCore/include/**
       - scripts/build-chromium.sh
       - scripts/chromium-engine-ci.sh
   pull_request:
@@ -128,7 +128,7 @@ jobs:
         name: Prepare the runner (Xcode, Metal Toolchain, disk space)
         run: scripts/chromium-engine-ci.sh prepare
 
-      - name: Fetch Chrome, apply OpenArch's layer, configure
+      - name: Fetch Chrome, apply Sydora's layer, configure
         if: inputs.resume_run == ''
         run: scripts/chromium-engine-ci.sh fetch
 

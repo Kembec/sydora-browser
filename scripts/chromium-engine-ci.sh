@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds OpenArch's engine (docs/chromium-engine.md) on a GitHub-hosted Mac:
+# Builds Sydora's engine (docs/chromium-engine.md) on a GitHub-hosted Mac:
 # Chrome's framework from the stable tag in engine/chromium/VERSION with
-# OpenArch's layer, an official build (ThinLTO, PGO, H.264/AAC). Used by
+# Sydora's layer, an official build (ThinLTO, PGO, H.264/AAC). Used by
 # .github/workflows/chromium-engine.yml, where one build takes a chain of
 # jobs. Each command is one stage:
 #
@@ -32,7 +32,7 @@ export CHROMIUM_VERSION CHROMIUM_TAG="$CHROMIUM_VERSION"
 # The same path in every job: the build files refer to it.
 export CHROMIUM_DIR="$HOME/chromium"
 SRC="$CHROMIUM_DIR/src"
-OUT="$SRC/out/OpenArch"
+OUT="$SRC/out/Sydora"
 NINJA="$SRC/third_party/ninja/ninja"
 XCODE_APP=/Applications/Xcode-engine.app
 STATE_DIR="${RUNNER_TEMP:-/tmp}/engine-state"
@@ -228,9 +228,9 @@ build() {
 distrib() {
   local app="$OUT/Chromium.app"
   [[ -d "$app/Contents/Frameworks/Chromium Framework.framework" ]] || fail "No $app with its framework."
-  # The layer's entry point must be exported, or OpenArch.app cannot start.
+  # The layer's entry point must be exported, or Sydora.app cannot start.
   nm -gU "$app/Contents/Frameworks/Chromium Framework.framework/Chromium Framework" |
-    grep -q ' _OpenArchEngineMain$' || fail "The framework does not export OpenArchEngineMain."
+    grep -q ' _SydoraEngineMain$' || fail "The framework does not export SydoraEngineMain."
   rm -rf "$DIST_DIR"
   mkdir -p "$DIST_DIR"
   ditto -c -k --keepParent "$app" "$DIST_DIR/$DIST_NAME"
@@ -254,12 +254,19 @@ save() {
 
 # Unpacks what save packed. Each part is deleted once it has been read.
 restore() {
-  local part
+  local part old
   (cd "$STATE_DIR" && shasum -a 256 -c SHA256SUMS)
   for part in "$STATE_DIR"/engine.tar.zst.part-*; do
     cat "$part"
     rm "$part"
   done | zstd -d -q --long=27 | gtar -C "$(dirname "$CHROMIUM_DIR")" -xf -
+  # A tree built when the output folder had another name: give it this one
+  # (gn's paths are relative, so the objects stay valid).
+  if [[ ! -d "$OUT" ]]; then
+    old=("$SRC"/out/*/build.ninja)
+    [[ ${#old[@]} == 1 && -f "${old[0]}" ]] || fail "The tree has no single out folder to take as $OUT."
+    mv "$(dirname "${old[0]}")" "$OUT"
+  fi
   [[ -f "$OUT/build.ninja" ]] || fail "The unpacked tree has no $OUT."
   echo "Disk: $(disk)"
 }
@@ -270,11 +277,29 @@ restore() {
 # the same Chrome version; this commit's layer replaces the one it was
 # built with, and ninja sees which files changed.
 resume() {
-  local have
+  local have keep file
   restore
   have="$(awk -F= 'NF == 2 { printf "%s%s", sep, $2; sep = "." }' "$SRC/chrome/VERSION")"
   [[ "$have" == "$CHROMIUM_VERSION" ]] || fail "The tree is Chrome $have, not $CHROMIUM_VERSION."
+  # Chrome's hooked files as Chrome ships them, then this commit's hooks: a
+  # hook changed since the tree was built would otherwise go in next to the
+  # old one. Only modified files (the pruned folders show as deleted and
+  # stay out). A file that comes out as it was keeps its time, so ninja
+  # leaves it alone.
+  keep="$CHROMIUM_DIR/resume-keep"
+  rm -rf "$keep" "$keep.list" && mkdir -p "$keep"
+  git -C "$SRC" diff --name-only --diff-filter=M -z > "$keep.list"
+  if [[ -s "$keep.list" ]]; then
+    (cd "$SRC" && xargs -0 -I{} rsync -aR {} "$keep/" < "$keep.list")
+    (cd "$SRC" && xargs -0 git checkout -q -- < "$keep.list")
+  fi
   "$ROOT/scripts/build-chromium.sh" apply
+  (cd "$keep" && find . -type f -print0) | while IFS= read -r -d '' file; do
+    if cmp -s "$keep/$file" "$SRC/$file"; then touch -r "$keep/$file" "$SRC/$file"; fi
+  done
+  rm -rf "$keep" "$keep.list"
+  OFFICIAL=1 GN_ARGS_EXTRA="$(gn_args)" "$ROOT/scripts/build-chromium.sh" gen
+  grep -q 'is_official_build = true' "$OUT/args.gn" || fail "args.gn is not an official build."
   echo "Resumed Chrome $have with this commit's layer, release $RELEASE_TAG"
 }
 
@@ -283,14 +308,14 @@ resume() {
 publish() {
   local file="$DIST_DIR/$DIST_NAME" notes
   (cd "$DIST_DIR" && shasum -a 256 -c "$DIST_NAME.sha256")
-  notes="Sydora's engine: Chrome $CHROMIUM_VERSION's framework with Sydora's layer (engine/chromium, docs/chromium-engine.md), macOS arm64, official build with H.264/AAC. Taken by scripts/fetch-chromium-engine.sh.
+  notes="Sydora's engine: Chrome $CHROMIUM_VERSION's framework with Sydora's layer (docs/chromium-engine.md), macOS arm64, official build with H.264/AAC. Taken by scripts/fetch-chromium-engine.sh.
 
 Built from $GITHUB_SHA by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
   if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
     gh release upload "$RELEASE_TAG" "$file" "$file.sha256" --clobber
   else
-    # Not "latest" (releases/latest/download/OpenArch.zip) and a
-    # pre-release: no one should take it for an OpenArch release.
+    # Not "latest" (releases/latest/download/Sydora.zip) and a
+    # pre-release: no one should take it for a Sydora release.
     gh release create "$RELEASE_TAG" "$file" "$file.sha256" --target "$GITHUB_SHA" \
       --latest=false --prerelease --title "Engine: Chrome $CHROMIUM_VERSION ($RELEASE_TAG)" --notes "$notes"
   fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --no-project --with numpy --with pillow python
 """Cuts the App Store previews from takes of the iOS app's -demo run
-(iOS/OpenArch/Demo.swift): captions, a score made here, and the format App
+(iOS/Sydora/Demo.swift): captions, a score made here, and the format App
 Store Connect takes: 886x1920, H.264, 30 fps, stereo AAC, at most 30 seconds.
 
     scripts/app-preview.py record <udid> <display or -> <take.mov> <take.log>
@@ -23,7 +23,7 @@ BPM = 128
 BAR = 240 / BPM
 W, H = 886, 1920
 ROOT = Path(__file__).resolve().parent.parent
-ICON = ROOT / "iOS/OpenArch/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+ICON = ROOT / "iOS/Sydora/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 
 
 def font(size, weight="Bold"):
@@ -52,7 +52,7 @@ FPS = 30
 
 
 def record(udid, display, out, log, seconds=80):
-    subprocess.run(["xcrun", "simctl", "terminate", udid, "at.pfaffenbauer.openarch"], capture_output=True)
+    subprocess.run(["xcrun", "simctl", "terminate", udid, "dev.sydora.kembec.ios"], capture_output=True)
     command = ["xcrun", "simctl", "io", udid, "recordVideo", "--codec=h264", "--force"]
     if display != "-":
         command.append(f"--display={display}")
@@ -61,7 +61,7 @@ def record(udid, display, out, log, seconds=80):
     with open(log, "w") as file:
         file.write(f"[rec] start {time.time()}\n")
         file.flush()
-        app = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", udid, "at.pfaffenbauer.openarch", "-demo"],
+        app = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", udid, "dev.sydora.kembec.ios", "-demo"],
                                stdout=file, stderr=subprocess.STDOUT)
         end = time.time() + seconds
         while time.time() < end and "[demo] done" not in open(log, errors="ignore").read():
@@ -87,11 +87,11 @@ SHOTS = [
 def shots(udid, display, directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["xcrun", "simctl", "terminate", udid, "at.pfaffenbauer.openarch"], capture_output=True)
+    subprocess.run(["xcrun", "simctl", "terminate", udid, "dev.sydora.kembec.ios"], capture_output=True)
     with tempfile.TemporaryDirectory() as temp:
         log = Path(temp) / "run.log"
         with open(log, "w") as file:
-            app = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", udid, "at.pfaffenbauer.openarch", "-demo"],
+            app = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", udid, "dev.sydora.kembec.ios", "-demo"],
                                    stdout=file, stderr=subprocess.STDOUT)
             waiting = list(SHOTS)
             end = time.time() + 120
@@ -172,7 +172,7 @@ def end_card(y, path, side=220):
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, side - 1, side - 1), side * 0.23, fill=255)
     image.paste(icon, ((W - side) // 2, y), mask)
     scale = side / 220
-    draw.text((W / 2, y + side + 40 * scale), "OpenArch", font=font(int(104 * scale)), fill="white", anchor="ma")
+    draw.text((W / 2, y + side + 40 * scale), "Sydora", font=font(int(104 * scale)), fill="white", anchor="ma")
     draw.text((W / 2, y + side + 172 * scale), "Open Source. Ohne Konto.", font=font(int(50 * scale), "Semibold"),
               fill="white", anchor="ma")
     image.save(path)

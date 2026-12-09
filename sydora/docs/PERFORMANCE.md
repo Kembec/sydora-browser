@@ -1,6 +1,6 @@
 # Performance
 
-What Sydora changes over OpenArch to stay fast in long sessions, with how
+What Sydora changed from the code it started from to stay fast in long sessions, with how
 each change was measured. Add to this file with every `perf:` commit.
 
 ## Measured on 2026-12-08
@@ -29,7 +29,7 @@ building it took 15.7 s and the file grew from 30 MB to 162 MB.
 |---|---|
 | **Library.json saved in the background**: the throttled save (now at most every 2 s, was 1 s) encodes and writes on a serial queue; saves at quit, import and backup stay synchronous and wait for it. No more pretty-printing. | A page whose title counts up (unread mail, timers) caused a ~215 KB JSON encode and atomic write on the main thread every second. |
 | **Favicons**: PNG encoding and writing moved off the main thread, identical files not rewritten, disk misses remembered, and only a host's *first* icon invalidates views. | Every favicon change (badges, counters) used to re-render the whole sidebar and command bar and convert TIFF→PNG on the main thread. |
-| **Memory pressure**: on macOS's warning, background tabs idle for 15 min go to sleep (if tab sleeping is on); on critical, every background tab idle for 1 min. | OpenArch only slept tabs on a 60 s timer after Settings' delay (default 120 min). |
+| **Memory pressure**: on macOS's warning, background tabs idle for 15 min go to sleep (if tab sleeping is on); on critical, every background tab idle for 1 min. With the resource governor on (the default) these two rules are kept as its age rule, and pressure also lowers its memory budget (30 % → 20 % → 10 % of RAM) and narrows background loads; see [RESOURCE-GOVERNOR.md](RESOURCE-GOVERNOR.md). With it off, exactly the rules above. | Before, tabs only slept on a 60 s timer after Settings' delay (default 120 min). |
 | Download spinner limited to 30 fps. | `TimelineView(.animation)` ran at the display's full rate. |
 
 ## Library.json read once at launch (2026-12-08)
@@ -212,6 +212,62 @@ measured per-refresh cost, not a measured idle average.
 Not measured: energy, wakeups (one coalesced timer per 5/15 min by
 construction), a 24-h session.
 
+## Privacy defaults and the privacy gate (2026-12-08)
+
+[PRIVACY-CONSTITUTION.md](PRIVACY-CONSTITUTION.md). Debug build, Apple
+silicon Mac under load from other builds (indicative, not a reference-Mac
+benchmark), `--privacy-test` via `sydora/dev/privacy-gate.sh`, two runs
+(clean install, restart):
+
+| Measure | Value |
+|---|---|
+| Footprint of the first public fetch (creates the anonymous off-the-record context on engines without `fetchPublicURL`) | +0.3 MB / +1.9 MB (two runs) |
+| First public fetch, local server | 12 ms / 5 ms |
+| `QueryEgress` per keystroke, 202 local names (only with suggestions turned on) | ~97 µs |
+| Timers added | 0 (one 30 s deadline per fetch, gone with the fetch) |
+| Requests per keystroke with suggestions off (default) | 0 (was 1 to Google) |
+| Requests at start removed | ListAccounts per profile without Google cookies, AI Mode eligibility |
+| Extra renderers | 0 |
+
+Integrations that are off cost nothing new: the anonymous context is made
+on the first public fetch only, and the account check exists only as a
+button.
+
+## Resource governor (2026-12-08)
+
+Memory follows the work: [RESOURCE-GOVERNOR.md](RESOURCE-GOVERNOR.md).
+Measured with `sydora/dev/resource-bench.sh`, before = `11be560`, after = the
+same commit with the governor; 18 GB Mac, single runs, details and caveats
+in [BENCHMARKS.md](BENCHMARKS.md#2026-12-08-resource-governor-before-and-after).
+
+| Scenario (tabs / spaces) | Before, end of run | After | Why |
+|---|---:|---:|---|
+| developer (50 / 3) | 1,867 MB | 1,811 MB | under budget: nothing to do (noise) |
+| power (150 / 6) | 4,596 MB | 3,517 MB (−23 %) | real macOS pressure warning during the run |
+| ai (300 / 12) | 6,770 MB | 6,189 MB (−9 %) | over the 5.5 GB budget, no pressure |
+| ai on a simulated 8 GB Mac | 6,770 MB | 4,020 MB (−41 %) | artificial budget |
+
+Space switches stay ≤ 54 ms p95 for the interface in every everyday run;
+tail latencies vary 2–3× between runs of the same code on a busy Mac, so
+no latency change could be shown in the everyday runs. A switch to a space
+whose page was hibernated reloads it (205–271 ms p95 in artificial runs).
+Tab-switcher pictures are bounded (128 MB), before unbounded. Not met: the
+30 % reduction without pressure on a large Mac (by design the governor does
+not reclaim under budget); not run: 24 h.
+
+Regression gate, short of the constitution's (3 samples each instead of
+5, under load; governor off vs on, `perf-compare.py`):
+memory at the end −18 % (power) and −17 % (ai), idle CPU −28 % (power);
+interface switch latency within noise in all three scenarios; one
+regression: page-interactive after a switch in *ai*, 101 → 128 ms p95
+(pages that were hibernated reload), accepted by the owner as the cost of
+hibernation and recorded as `exceeded` in `sydora/perf/budgets.json`;
+the follow-up is waking the next space's top page on switch intent. A
+first round found the governor's
+measurement on the main thread slowing switches; fixed (off the main
+thread, the round's main-thread part 1.4 ms p50) and verified by a second
+round. Details: [BENCHMARKS.md](BENCHMARKS.md#regression-gate-same-day-later).
+
 ## Open items, by expected impact
 
 1. The Swift layer ships unoptimised because of the Swift 6.2 crash
@@ -225,17 +281,19 @@ construction), a 24-h session.
    since 2026-12-08 (above).
 4. Built-in content scripts run in every frame (`media.js` in an isolated
    world, `protected-content.js` in all frames).
-5. `scripts/memory-bench.sh` measures with background throttling off; add
-   an everyday mode (in progress on the resource governor's branch, not
-   on main yet). Integrations are measured with their own scripts, listed
-   in `sydora/perf/budgets.json`.
+5. ~~`scripts/memory-bench.sh` measures with background throttling off; add
+   an everyday mode.~~ Done: `sydora/dev/resource-bench.sh`
+   ([BENCHMARKS.md](BENCHMARKS.md)). Integrations are measured with their
+   own scripts, listed in `sydora/perf/budgets.json`.
 
 ## How to measure
 
 - Command bar: copy the index (`sqlite3 "file:…/History.sqlite?mode=ro"
   ".backup /tmp/h.sqlite"`) and time the queries in `Model/History.swift`
   with `.timer on`. Never measure on the live file.
-- Memory: `scripts/memory-bench.sh` (see its header).
+- Memory, CPU and latencies in everyday conditions, 50–500 tabs:
+  `sydora/dev/resource-bench.sh` ([BENCHMARKS.md](BENCHMARKS.md)).
+- Memory over real sites: `scripts/memory-bench.sh` (see its header).
 - Perceived speed (sidebar, switches, swipe, idle): `sydora/dev/ux-bench.sh`,
   before and after, same build configuration; compare with
   `sydora/dev/ux-bench.sh --compare before.json after.json`.

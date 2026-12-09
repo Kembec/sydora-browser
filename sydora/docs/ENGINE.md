@@ -15,11 +15,15 @@ pin automatically.
 
 ### 1. Detect
 
-`sydora/scripts/check-chromium.sh` compares Chrome stable for Mac
-(chromiumdash) with `CHROMIUM_VERSION` in `engine.lock` and reads the
-security fixes in between (`scripts/chrome-cves.py`, Chrome Releases blog).
-`sydora-chromium-watch.yml` runs it daily and keeps one open issue
-"Chromium update" with the facts.
+`sydora/scripts/check-chromium-security.sh` compares `CHROMIUM_VERSION` in
+`engine.lock` with Chrome stable for Mac (Google's VersionHistory API) and
+lists every security fix the pin lacks, with its severity, in-the-wild
+flag and deadline (Chrome Releases blog); how it computes this is in
+[ENGINE-SECURITY.md](ENGINE-SECURITY.md). `sydora-security-watch.yml` runs
+it every 6 hours and keeps one open issue "Engine security skew" while a
+target is breached (and one "Engine security watch cannot determine
+status" if the check itself fails). For a quick look at the CVEs between
+two versions: `scripts/chrome-cves.py <from> <to>`.
 
 ### 2. Classify
 
@@ -38,15 +42,16 @@ urgent case that applies wins):
 | any other security fix (High, Medium, Low, or no severity given) | 72 hours |
 | a newer stable milestone, with no security fix | 7 days |
 
-`check-chromium.sh` reports the highest severity; whether a fix is
-exploited in the wild is stated in the Chrome Releases post ("Google is
-aware that an exploit for CVE-… exists in the wild"): read it for every
-update. Any security fix is worth an update, even a patch-only version.
+`check-chromium-security.sh` reports each missing fix's class and
+deadline, including whether Google says it is exploited in the wild ("an
+exploit for CVE-… exists in the wild"); still read the Chrome Releases
+post for every update. Any security fix is worth an update, even a patch-only version.
 
 These are targets, not guarantees: a CI build takes a day or more, so 24
 and 48 hours are realistic for patch versions (the layer applies
 unchanged) or a local build. A major version that needs hook work can miss
-them; then say so in the "Chromium update" issue with the expected date.
+them; then say so in the "Engine security skew" issue with the expected
+date.
 
 ### 3. Branch
 
@@ -73,7 +78,7 @@ Either way the result is `Chromium.app` built from that tag with the layer.
 
       export CHROMIUM_DIR=/Volumes/<ssd>/chromium   # default ~/chromium
       nice -n 15 scripts/build-chromium.sh all      # sync, apply layer, gn gen, build
-      OPENARCH_ENGINE_APP="$CHROMIUM_DIR/src/out/OpenArch/Chromium.app" App/build.sh
+      SYDORA_ENGINE_APP="$CHROMIUM_DIR/src/out/Sydora/Chromium.app" App/build.sh
 
   `OFFICIAL=1` gives the same official build as CI (several hours longer).
 
@@ -81,7 +86,7 @@ Either way the result is `Chromium.app` built from that tag with the layer.
 
 This is the real maintenance work of a major version. Fix the hooks in
 `engine/chromium/apply.sh` / `engine/chromium/hooks` and the layer in
-`engine/chromium/openarch` on the same branch, until it applies and builds.
+`engine/chromium/sydora` on the same branch, until it applies and builds.
 A change there changes the key (`scripts/fetch-chromium-engine.sh --key`),
 so the engine is built again for it. Write what Chrome changed under
 "Learned" in `docs/chromium-engine.md`.
@@ -90,15 +95,12 @@ so the engine is built again for it. Write what Chrome changed under
 
 CI publishes by itself. A local build is published by hand:
 
-    cd "$CHROMIUM_DIR/src/out/OpenArch"
-    ditto -c -k --sequesterRsrc --keepParent Chromium.app openarch-engine-<version>-macos-arm64.zip
-    shasum -a 256 openarch-engine-<version>-macos-arm64.zip > openarch-engine-<version>-macos-arm64.zip.sha256
+    cd "$CHROMIUM_DIR/src/out/Sydora"
+    ditto -c -k --sequesterRsrc --keepParent Chromium.app sydora-engine-<version>-macos-arm64.zip
+    shasum -a 256 sydora-engine-<version>-macos-arm64.zip > sydora-engine-<version>-macos-arm64.zip.sha256
     TAG="engine-<version>-$(scripts/fetch-chromium-engine.sh --key)"
     gh release create "$TAG" --repo Kembec/sydora-browser --prerelease \
-      --title "Engine <version> (built locally from <commit>)" openarch-engine-<version>-macos-arm64.zip*
-
-(The archive keeps its historical `openarch-engine-` prefix until the
-build scripts are renamed.)
+      --title "Engine <version> (built locally from <commit>)" sydora-engine-<version>-macos-arm64.zip*
 
 ### 7. Pin
 
@@ -110,7 +112,7 @@ Update `sydora/engine.lock` from the release:
 | `ENGINE_TAG` | `engine-<version>-<key>` |
 | `ENGINE_ARCHIVE` | the zip's name |
 | `ENGINE_SHA256` | from the release's `.sha256`, checked against the downloaded zip |
-| `ENGINE_BUILT_BY` | `sydora-ci` (with the run's URL in the commit message) or `local:<machine>` |
+| `ENGINE_BUILT_BY` | `sydora-ci` (with the run's URL in the commit message), `local:<machine>`, or `inherited-ci` for the 158 transition copies |
 
 `sydora/scripts/fetch-engine.sh` downloads only from `ENGINE_REPO` and
 refuses any byte that does not match `ENGINE_SHA256`.
@@ -125,8 +127,7 @@ refuses any byte that does not match `ENGINE_SHA256`.
 ### 9. Land and release
 
 Pull request (`fix(engine): Chromium <version>`, with the CVE summary in
-the description and a link that closes the "Chromium update" issue), CI
-green, merge, then `sydora/scripts/release.sh`. Private forks pick it up
+the description), CI green, merge, then `sydora/scripts/release.sh`. Private forks pick it up
 with `git fetch public && git merge public/main`.
 
 ## Requirements and options for the build
@@ -146,5 +147,5 @@ can run `chromium-engine.yml` with `runner: self-hosted` in one job of
 The 158 engines pinned before this protocol (`engine-158.0.8127.88-…`,
 `engine-158.0.8127.91-…`) were built by the CI of the project Sydora
 started from and are kept as copies in this repository's releases, with
-the same SHA-256 (`ENGINE_BUILT_BY=openarch-ci`). The first engine Sydora
+the same SHA-256 (`ENGINE_BUILT_BY=inherited-ci`). The first engine Sydora
 builds itself replaces them.

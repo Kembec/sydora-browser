@@ -1,5 +1,5 @@
 {
-  "name": "openarch-share-relay",
+  "name": "sydora-share-relay",
   "private": true,
   "type": "module",
   "scripts": {

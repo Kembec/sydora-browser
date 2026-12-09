@@ -5,7 +5,7 @@ description: "Once a day, Claude Code reads your calendar, mail, chats and tasks
 
 The Morning Brief is a page about your day: today's appointments, new mail,
 messages to you and tasks that are due. Claude Code writes it once a day with
-the connectors (MCP servers) you have given it, and OpenArch puts it at the top
+the connectors (MCP servers) you have given it, and Sydora puts it at the top
 of your tabs. Claude may only read while it does.
 
 ## Turn it on
@@ -21,8 +21,8 @@ Open **Settings › KI** and find the section **Morning Brief**:
 
 ## When it runs
 
-Once a day, at the time you set, while OpenArch is running. If OpenArch is not
-running then, the brief is made a few seconds after the next launch. OpenArch
+Once a day, at the time you set, while Sydora is running. If Sydora is not
+running then, the brief is made a few seconds after the next launch. Sydora
 checks every minute, so if you turn it on after today's time, today's brief
 follows within a minute.
 
@@ -49,7 +49,7 @@ It is an ordinary tab under the line, so it goes to the archive like the others
 
 ## What Claude looks at
 
-OpenArch's prompt asks for four sections, in German and to the point:
+Sydora's prompt asks for four sections, in German and to the point:
 
 - **Kalender**: today's appointments with time, place or link and who takes
   part; overlaps, and appointments that need preparing.
@@ -67,12 +67,12 @@ something up.
 
 Claude uses the connectors Claude Code has: servers you added for your user
 and the connectors of your claude.ai account. It runs in a folder of
-OpenArch's, so servers added only for one project folder do not come along.
-OpenArch adds no connectors of its own.
+Sydora's, so servers added only for one project folder do not come along.
+Sydora adds no connectors of its own.
 
 ## Reading only
 
-Before the brief, OpenArch starts Claude Code just long enough for it to say
+Before the brief, Sydora starts Claude Code just long enough for it to say
 which tools it has, without asking the model anything. It does this up to three
 times, because claude.ai's connectors bring their tools a moment later.
 
@@ -93,16 +93,16 @@ that changes something anyway would get through.
 ## Your own prompt
 
 The prompt is a Markdown file. The first time you click **Bearbeiten …**,
-OpenArch copies its prompt to
-`~/Library/Application Support/OpenArch/MorningBrief/Prompt.md` and opens it in
+Sydora copies its prompt to
+`~/Library/Application Support/Sydora/MorningBrief/Prompt.md` and opens it in
 your editor for Markdown files. From then on it uses your copy.
 
 - `{{DATUM}}` becomes today's date in German ("Montag, 9. November 2026"),
   `{{UHRZEIT}}` the time ("07:30").
-- Claude's answer must contain a complete HTML page. OpenArch takes it from
+- Claude's answer must contain a complete HTML page. Sydora takes it from
   `<!DOCTYPE html>` (or `<html>`) to `</html>`; an answer without one shows as
   plain text. Keep that part of the prompt.
-- Delete `Prompt.md` to go back to OpenArch's prompt, including the changes
+- Delete `Prompt.md` to go back to Sydora's prompt, including the changes
   newer versions make to it.
 
 ## Without Claude Code or its login
@@ -120,7 +120,7 @@ The tab then shows a page that says what is wrong instead of the brief:
 
 ## Where briefs are kept
 
-In `~/Library/Application Support/OpenArch/MorningBrief/`, one HTML file per
+In `~/Library/Application Support/Sydora/MorningBrief/`, one HTML file per
 day, named by its date (`2026-11-09.html`). A brief made again on the same day
 replaces that day's file. Claude Code runs in this folder, next to your
 `Prompt.md` and a file `last-run` that holds the day of the last brief.
@@ -131,4 +131,4 @@ Claude gets the prompt with today's date and time, and nothing from your tabs.
 What it knows about your day comes from your connectors. It may use only their
 reading tools, as described above.
 
-How the runs work in detail: [How OpenArch talks to Claude](/ai/how-it-works/).
+How the runs work in detail: [How Sydora talks to Claude](/ai/how-it-works/).

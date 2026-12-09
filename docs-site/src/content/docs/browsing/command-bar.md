@@ -1,9 +1,9 @@
 ---
 title: "The command bar"
-description: "One field for addresses, searches, open tabs, history, archived tabs and OpenArch's commands, opened with ⌘T or ⌘L."
+description: "One field for addresses, searches, open tabs, history, archived tabs and Sydora's commands, opened with ⌘T or ⌘L."
 ---
 
-The command bar is where you open pages, search, go back to a tab and run OpenArch's commands, all from one field. It works like Arc's: <kbd>⌘T</kbd> brings it up for a new tab, <kbd>⌘L</kbd> for the address of the tab in front.
+The command bar is where you open pages, search, go back to a tab and run Sydora's commands, all from one field. It works like Arc's: <kbd>⌘T</kbd> brings it up for a new tab, <kbd>⌘L</kbd> for the address of the tab in front.
 
 ## Opening it
 
@@ -23,13 +23,13 @@ Moving through the results with the arrow keys puts each row's address or search
 
 Text without spaces that looks like an address opens as one. `example.com` becomes `https://example.com`. `localhost`, names ending in `.local` or `.test` and IP addresses get `http://`. Addresses with a scheme (`https://`, `file://`, `chrome://`, `view-source:` …) open as typed. Anything else is a search.
 
-While you type, OpenArch completes the address from your history, like Chrome does. Up to the first `/` it fills in the site you visit most whose name starts with what you typed; after a `/` it fills in the page you visit most. The completed part is selected:
+While you type, Sydora completes the address from your history, like Chrome does. Up to the first `/` it fills in the site you visit most whose name starts with what you typed; after a `/` it fills in the page you visit most. The completed part is selected:
 
 - Type on, and your typing replaces it.
 - <kbd>→</kbd> or <kbd>⌘→</kbd> keeps it, so you can type on after it.
 - <kbd>⌫</kbd> removes it and leaves what you typed.
 
-Chrome's own pages can be typed as `openarch://`: `openarch://settings` opens `chrome://settings`. See [Chrome's pages](/browsing/chrome/#chromes-own-pages).
+Chrome's own pages can be typed as `sydora://`: `sydora://settings` opens `chrome://settings`. See [Chrome's pages](/browsing/chrome/#chromes-own-pages).
 
 ## Searching
 
@@ -61,7 +61,7 @@ Type the beginning of any word in a command, or any part of it from three letter
 | "Zu Space „…“ wechseln" | | one for every other space |
 | "Neues Profil" | | a new profile for the current space |
 | "Neuer Ordner" | | a new pinned folder |
-| "Little OpenArch" | <kbd>⌥⌘N</kbd> | a [Little OpenArch](/browsing/windows/#little-openarch) window |
+| "Little Sydora" | <kbd>⌥⌘N</kbd> | a [Little Sydora](/browsing/windows/#little-sydora) window |
 | "Split View" | <kbd>⌃⇧=</kbd> | splits the tab in front with a new one |
 | "Sidebar ein-/ausblenden" | <kbd>⌘S</kbd> | |
 | "Chrome-Toolbar ein-/ausblenden" | <kbd>⇧⌘D</kbd> | Chrome's toolbar above the page |
@@ -72,7 +72,7 @@ Type the beginning of any word in a command, or any part of it from three letter
 | "Verlauf" | <kbd>⌘Y</kbd> | Chrome's history page |
 | "Downloads" | <kbd>⌥⌘L</kbd> | Chrome's downloads page |
 | "Passwörter", "Browser-Einstellungen" | | Chrome's password manager and settings |
-| "OpenArch-Einstellungen" | <kbd>⌘,</kbd> | |
+| "Sydora-Einstellungen" | <kbd>⌘,</kbd> | |
 | "Aus Arc importieren" | | see [Import from Arc](/start/import-from-arc/) |
 | "Aus anderem Browser importieren" | | see [Move over from another browser](/start/import/) |
 | "Neuer Agent-Chat", "Agents" | <kbd>⌃0</kbd> for Agents | only with agent chats turned on |

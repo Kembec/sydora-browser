@@ -2,7 +2,7 @@
 
 Sydora is its own browser for developers, with its own name, data
 folders, signing, update channel and Chromium engine. It started from
-OpenArch's code (MIT; see `LICENSE` and `NOTICE`) and does not track it.
+MIT-licensed code (see `LICENSE` and `NOTICE`) and does not track it.
 This folder holds Sydora's tooling and docs; the root
 [README](../README.md) is the user-facing one.
 
@@ -18,10 +18,11 @@ This folder holds Sydora's tooling and docs; the root
 
 Notes on the code:
 
-- Source folders and symbols still carry the original names
-  (`App/Sources/OpenArch`, `OAC*`, `OPENARCH_*` variables); renaming them is
-  pending and changes no behaviour.
-- `App/Sources/OpenArch/Brand.swift` reads the product's identity from
+- Source folders, symbols and variables carry Sydora's names
+  (`App/Sources/Sydora`, `SYDORA_*`). The bridge's Objective-C classes keep
+  the `OAC*` prefix the pinned engine exports; renaming them needs a new
+  engine build.
+- `App/Sources/Sydora/Brand.swift` reads the product's identity from
   Info.plist (data folder, keychain item, notifications, drag types, menus,
   About, crash reports, URLs).
 - `App/build.sh` takes the identity as variables (`sydora/brand.env`, which
@@ -52,8 +53,7 @@ Turned off in Sydora (Info.plist keys from `brand.env`): the inherited remote
 feature switches (`SydoraFeatureSwitchesURL=off`) and in-app updater
 (`SydoraUpdates=external`). No telemetry. Still used, by choice: Chromium's
 component updater (Safe Browsing lists, CRLSets, Widevine), and the
-link-sharing relay `share.openarch.app` (a third-party service, run by the
-project Sydora started from) only when you share a link from the app
+link-sharing relay `shtrl.ink` (Kembec's link shortener) only when you share a link from the app
 ([KNOWN-ISSUES](docs/KNOWN-ISSUES.md)).
 
 ## Build
@@ -95,21 +95,23 @@ Bump `sydora/VERSION` for every release; the build number is the commit count.
 
 ## Chromium
 
-    sydora/scripts/check-chromium.sh      # Chrome stable for Mac vs. the pinned engine, and its CVEs
+    sydora/scripts/check-chromium-security.sh   # security fixes the pinned engine lacks, and their deadlines
 
 Sydora owns its engine: the layer in `engine/chromium/`, the Chrome version
 in `engine/chromium/VERSION`, and the `engine-*` releases of this repository.
 Every Chrome update follows the [Chromium update protocol](docs/ENGINE.md):
 detect, classify (patch or major, CVE severity), branch, build the engine,
 fix the layer if needed, publish, pin, verify, release. The workflow
-`sydora-chromium-watch.yml` runs the check daily and keeps one issue
-"Chromium update" open while Sydora is behind.
+`sydora-security-watch.yml` runs the check every 6 hours and keeps one
+issue "Engine security skew" open while a target is breached
+([ENGINE-SECURITY.md](docs/ENGINE-SECURITY.md)).
 
 ## CI
 
 - `sydora-ci.yml`: lint and leak check on every push; macOS ad-hoc build +
   self-tests on PRs and by hand (`gh workflow run sydora-ci.yml`).
-- `sydora-chromium-watch.yml`: daily Chrome stable / CVE check.
+- `sydora-security-watch.yml`: every 6 hours, the engine's security skew
+  against Chrome stable and the update targets.
 - `chromium-engine.yml`: builds the engine on GitHub's Macs (free on this
   public repository) and publishes it as `engine-<version>-<key>`; started
   by hand or by a pull request that changes the layer.

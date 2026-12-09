@@ -1,8 +1,8 @@
 # Sydora — instructions for coding agents
 
 This is the **public** Sydora repository: a developer-focused macOS browser
-on its own Chromium engine (MIT; it started from OpenArch's code, which it
-does not track). Anyone can read and build it. Read `README.md`,
+on its own Chromium engine (MIT; it started from MIT-licensed code, which
+it does not track). Anyone can read and build it. Read `README.md`,
 `sydora/README.md` and `sydora/docs/PUBLIC-PRIVATE.md` before larger work.
 
 ## Hard rules (public repository)
@@ -17,9 +17,9 @@ does not track). Anyone can read and build it. Read `README.md`,
    in `sydora/identity.local.env`, which is git-ignored here.
 3. **Run `sydora/dev/check-public.sh` before every commit and push**; it must
    print `clean`. Never bypass the pre-push hook.
-4. **No upstream.** Sydora takes nothing from OpenArch's repository or
-   releases; OpenArch is named only for the license (`LICENSE`, `NOTICE`,
-   one line in `README.md`). Engine binaries come only from this
+4. **No upstream.** Sydora takes nothing from the repository or releases
+   of the code it started from; its authors are named only where the MIT
+   license requires it (`LICENSE`). Engine binaries come only from this
    repository's `engine-*` releases.
 5. **Never touch everyday data**: run development builds with
    `sydora/dev/run.sh` (isolated data folder) and tests with
@@ -48,8 +48,9 @@ does not track). Anyone can read and build it. Read `README.md`,
 - Layout: `App/` (Swift/AppKit/SwiftUI on Chrome's framework),
   `engine/chromium/` (Sydora's Chromium layer and Chrome version),
   `sydora/` (identity, engine pin, release, dev tools, docs). Source
-  folders and symbols still carry the original `OpenArch`/`OAC` names;
-  don't rename them piecemeal.
+  folders and symbols carry Sydora's names; the bridge's Objective-C
+  classes keep the `OAC` prefix the pinned engine exports (renaming them
+  needs a new engine build).
 - Build: `App/build.sh` (debug) or `CONFIG=release App/build.sh`. With
   Swift 6.2.x the release build falls back to the debug configuration
   (`sydora/docs/KNOWN-ISSUES.md`).
@@ -64,6 +65,14 @@ does not track). Anyone can read and build it. Read `README.md`,
   `sydora/docs/PERFORMANCE.md`. The main thread must not run SQLite scans,
   JSON encoding of the library, image encoding or disk writes on hot paths
   (typing, tab switches, page events).
+- **Privacy comes first.** Every change that sends data off the Mac, reads
+  an identity, or adds a request the browser makes by itself follows
+  `sydora/docs/PRIVACY-CONSTITUTION.md` (priorities, invariants, the egress
+  registry `sydora/security/egress.json`, the privacy gate
+  `sydora/dev/privacy-gate.sh`). Requests go through `ChromiumFetch` with
+  an explicit identity; a new host is registered with its purpose in the
+  same change. Never use real accounts or the everyday profile as test
+  data.
 - Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`),
   author `Kembec <121464889+Kembec@users.noreply.github.com>` (set in this
   clone's git config; never a personal email).

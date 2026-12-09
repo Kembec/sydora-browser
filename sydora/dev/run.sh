@@ -34,4 +34,4 @@ if [[ $fresh == 1 ]]; then rm -rf "$DATA"; fi
 mkdir -p "$DATA"
 echo "Running $APP"
 echo "Data:   $DATA"
-OPENARCH_DATA_DIR="$DATA" exec "$APP/Contents/MacOS/$NAME" ${args[@]+"${args[@]}"}
+SYDORA_DATA_DIR="$DATA" exec "$APP/Contents/MacOS/$NAME" ${args[@]+"${args[@]}"}

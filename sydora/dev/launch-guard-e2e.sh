@@ -58,7 +58,7 @@ check "production: the plain aiControlEnabled preference is removed" "! defaults
 stop
 
 # 2. Development: a data folder of its own keeps the debugging port.
-run "$WORK/dev.log" 12 OPENARCH_DATA_DIR="$WORK/dev-data" -- --remote-debugging-port="$P2"
+run "$WORK/dev.log" 12 SYDORA_DATA_DIR="$WORK/dev-data" -- --remote-debugging-port="$P2"
 check "development: --remote-debugging-port works on a data folder of its own" "port_open $P2"
 check "development: never the production keychain item" "! grep -q 'Safe Storage: login keychain' '$WORK/dev.log' || grep -q '$NAME Dev' '$WORK/dev.log'"
 stop

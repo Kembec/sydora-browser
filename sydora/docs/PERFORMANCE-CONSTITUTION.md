@@ -180,3 +180,7 @@ Long runs (24 h, 72 h) are reported only for the duration actually observed.
 Every change in `App/` and `sydora/` that adds or changes background work,
 a cache, a timer, an observer, a process or a network call. Reviewers ask
 the contract's questions; a missing answer is a missing feature.
+
+A network call also follows [PRIVACY-CONSTITUTION.md](PRIVACY-CONSTITUTION.md):
+it names its identity (`ChromiumFetch`), its host is in the egress registry
+with a purpose, and privacy wins when the two conflict.
