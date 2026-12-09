@@ -22,7 +22,7 @@ com.apple.security.cs.allow-jit | App/Signing/HelperUtility.entitlements | V8 in
 com.apple.security.cs.allow-jit | App/Signing/HelperPlugin.entitlements | V8/plugin code generation in the plugin helper (Chromium)
 com.apple.security.cs.allow-jit | *.app/Contents/Frameworks/*/Helpers/*.app | Same helpers, as signed in a built app
 
-# Writable+executable memory without MAP_JIT. Inherited from OpenArch, which
+# Writable+executable memory without MAP_JIT. Inherited from Sydora, which
 # mirrors Chrome's helper entitlements for V8/WebAssembly and SwiftShader.
 # Candidate for removal: verify against the pinned engine (see above).
 com.apple.security.cs.allow-unsigned-executable-memory | App/Signing/Helper.entitlements | V8/WebAssembly and SwiftShader code buffers (Chrome helper entitlements); re-check each engine bump

@@ -1,6 +1,6 @@
 # Sydora CI. Upstream's workflows (build.yml and the rest) are disabled in
-# this repository with `gh workflow disable`: they need OpenArch's signing,
-# notarization and relay secrets and publish OpenArch releases.
+# this repository with `gh workflow disable`: they need Sydora's signing,
+# notarization and relay secrets and publish Sydora releases.
 #
 # - lint: every push and PR (Linux): shell scripts, Python tools, engine
 #   pin, leak check, and the distribution-guard tests (a personal build can

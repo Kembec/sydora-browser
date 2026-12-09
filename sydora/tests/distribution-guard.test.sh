@@ -179,7 +179,7 @@ chapp() {  # <dir> <bundle id> [channel]
   mkdir -p "$1/Contents"
   python3 -I -c 'import plistlib,sys
 d = {"CFBundleIdentifier": sys.argv[2]}
-if len(sys.argv) > 3: d["OpenArchChannel"] = sys.argv[3]
+if len(sys.argv) > 3: d["SydoraChannel"] = sys.argv[3]
 plistlib.dump(d, open(sys.argv[1] + "/Contents/Info.plist", "wb"))' "$@"
 }
 chapp "$T/stable.app" dev.sydora.browser stable; chapp "$T/stable2.app" dev.sydora.browser stable

@@ -79,48 +79,48 @@
   ],
   "code": {
     "fetch_callers": {
-      "App/Sources/OpenArch/Model/ChromiumFetch.swift": "The one door to Chromium's fetch: names the identity of every request.",
-      "App/Sources/OpenArch/Browser/WebKitPage.swift": "The icon of a page open in a WebKit tab, fetched with that page's own profile, as a browser fetches a page's favicon."
+      "App/Sources/Sydora/Model/ChromiumFetch.swift": "The one door to Chromium's fetch: names the identity of every request.",
+      "App/Sources/Sydora/Browser/WebKitPage.swift": "The icon of a page open in a WebKit tab, fetched with that page's own profile, as a browser fetches a page's favicon."
     },
     "public_fetch_callers": {
-      "App/Sources/OpenArch/Model/FaviconStore.swift": "Icons of sites in the user's library whose page has not loaded yet (the site itself, /favicon.ico).",
-      "App/Sources/OpenArch/Model/ArtworkStore.swift": "The cover a playing page announces for the sidebar player.",
-      "App/Sources/OpenArch/Browser/SpotifyPlayer.swift": "Spotify's public oEmbed cover of the track playing.",
-      "App/Sources/OpenArch/UI/CommandBar.swift": "Opt-in search suggestions (off by default).",
-      "App/Sources/OpenArch/SelfTestPrivacy.swift": "The privacy gate's own check against its local server."
+      "App/Sources/Sydora/Model/FaviconStore.swift": "Icons of sites in the user's library whose page has not loaded yet (the site itself, /favicon.ico).",
+      "App/Sources/Sydora/Model/ArtworkStore.swift": "The cover a playing page announces for the sidebar player.",
+      "App/Sources/Sydora/Browser/SpotifyPlayer.swift": "Spotify's public oEmbed cover of the track playing.",
+      "App/Sources/Sydora/UI/CommandBar.swift": "Opt-in search suggestions (off by default).",
+      "App/Sources/Sydora/SelfTestPrivacy.swift": "The privacy gate's own check against its local server."
     },
     "authenticated_callers": {
-      "App/Sources/OpenArch/Model/LiveFolders.swift": "Live Folders the user created in a space, with that space's profile.",
-      "App/Sources/OpenArch/Model/GoogleAccounts.swift": "The explicit 'Google-Konto pruefen' check, with that profile's cookies.",
-      "App/Sources/OpenArch/SelfTestLiveFolders.swift": "Live Folders self-test (fake GitHub).",
-      "App/Sources/OpenArch/SelfTestPrivacy.swift": "The privacy gate's cross-profile cookie check (local server)."
+      "App/Sources/Sydora/Model/LiveFolders.swift": "Live Folders the user created in a space, with that space's profile.",
+      "App/Sources/Sydora/Model/GoogleAccounts.swift": "The explicit 'Google-Konto pruefen' check, with that profile's cookies.",
+      "App/Sources/Sydora/SelfTestLiveFolders.swift": "Live Folders self-test (fake GitHub).",
+      "App/Sources/Sydora/SelfTestPrivacy.swift": "The privacy gate's cross-profile cookie check (local server)."
     },
     "account_detection": {
-      "App/Sources/OpenArch/Model/GoogleAccounts.swift": "The single implementation of the explicit account check."
+      "App/Sources/Sydora/Model/GoogleAccounts.swift": "The single implementation of the explicit account check."
     },
     "account_detection_triggers": {
-      "App/Sources/OpenArch/UI/ProfileCard.swift": "The 'Google-Konto pruefen' button on the profile card.",
-      "App/Sources/OpenArch/Onboarding/OnboardingController.swift": "The 'Pruefen' button of the onboarding's accounts step.",
-      "App/Sources/OpenArch/SelfTestSidebar.swift": "Self-test (fake answer, no network).",
-      "App/Sources/OpenArch/Onboarding/OnboardingViews.swift": "The 'Pruefen' button of the onboarding's accounts step (calls the controller).",
-      "App/Sources/OpenArch/SelfTestOnboarding.swift": "Self-test (fake answer, no network)."
+      "App/Sources/Sydora/UI/ProfileCard.swift": "The 'Google-Konto pruefen' button on the profile card.",
+      "App/Sources/Sydora/Onboarding/OnboardingController.swift": "The 'Pruefen' button of the onboarding's accounts step.",
+      "App/Sources/Sydora/SelfTestSidebar.swift": "Self-test (fake answer, no network).",
+      "App/Sources/Sydora/Onboarding/OnboardingViews.swift": "The 'Pruefen' button of the onboarding's accounts step (calls the controller).",
+      "App/Sources/Sydora/SelfTestOnboarding.swift": "Self-test (fake answer, no network)."
     },
     "google_hosts": {
-      "App/Sources/OpenArch/Model/Library.swift": [
+      "App/Sources/Sydora/Model/Library.swift": [
         "www.google.com"
       ],
-      "App/Sources/OpenArch/UI/CommandBar.swift": [
+      "App/Sources/Sydora/UI/CommandBar.swift": [
         "suggestqueries.google.com",
         "chromewebstore.google.com"
       ],
-      "App/Sources/OpenArch/Model/GoogleAccounts.swift": [
+      "App/Sources/Sydora/Model/GoogleAccounts.swift": [
         "accounts.google.com"
       ],
-      "App/Sources/OpenArch/Onboarding/OnboardingGoogleAccounts.swift": [
+      "App/Sources/Sydora/Onboarding/OnboardingGoogleAccounts.swift": [
         "accounts.google.com",
         "myaccount.google.com"
       ],
-      "App/Sources/OpenArch/SelfTest.swift": [
+      "App/Sources/Sydora/SelfTest.swift": [
         "suggestqueries.google.com",
         "www.google.com"
       ]

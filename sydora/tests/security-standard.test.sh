@@ -16,7 +16,7 @@ fresh() {
   mkdir -p "$dir"
   (cd "$ROOT" && tar cf - sydora/security/STANDARD.md sydora/security/THREAT-MODEL.md sydora/security/controls.json \
     sydora/security/chromium-exceptions.json sydora/security/extension-permissions.json sydora/brand.env \
-    App/Sources App/Resources/BuiltinExtensions/openarch/manifest.json) | tar xf - -C "$dir"
+    App/Sources App/Resources/BuiltinExtensions/sydora/manifest.json) | tar xf - -C "$dir"
   # And every file a control names as its verifier.
   python3 -I - "$ROOT" "$dir" <<'PY'
 import json, os, shutil, sys
@@ -44,34 +44,34 @@ expect() {  # expect <name> <exit code> <grep pattern|-> ; runs on $R
 
 R="$(fresh)"; expect "the tree as it is passes" 0 "0 failure(s)"
 
-R="$(fresh)"; sed -i.bak 's/settings.extraSwitches += \["restore-last-session"\]/settings.extraSwitches += ["restore-last-session", "enable-unsafe-swiftshader"]/' "$R/App/Sources/OpenArch/main.swift"
+R="$(fresh)"; sed -i.bak 's/settings.extraSwitches += \["restore-last-session"\]/settings.extraSwitches += ["restore-last-session", "enable-unsafe-swiftshader"]/' "$R/App/Sources/Sydora/main.swift"
 expect "an unregistered Chromium switch fails" 1 "enable-unsafe-swiftshader"
 
-R="$(fresh)"; sed -i.bak 's/settings.extraSwitches += \["no-first-run", "no-default-browser-check"\]/settings.extraSwitches += ["no-first-run"]/' "$R/App/Sources/OpenArch/main.swift"
+R="$(fresh)"; sed -i.bak 's/settings.extraSwitches += \["no-first-run", "no-default-browser-check"\]/settings.extraSwitches += ["no-first-run"]/' "$R/App/Sources/Sydora/main.swift"
 expect "a registered switch that is gone fails" 1 "no longer sets it"
 
-R="$(fresh)"; echo 'let s = ["no-sandbox"]' >> "$R/App/Sources/OpenArch/main.swift"
+R="$(fresh)"; echo 'let s = ["no-sandbox"]' >> "$R/App/Sources/Sydora/main.swift"
 expect "a sandbox-disabling switch fails" 1 "'no-sandbox'"
 
-R="$(fresh)"; echo 'let flag = "--ignore-certificate-errors"' > "$R/App/Sources/OpenArch/Evil.swift"
+R="$(fresh)"; echo 'let flag = "--ignore-certificate-errors"' > "$R/App/Sources/Sydora/Evil.swift"
 expect "a certificate bypass anywhere in the sources fails" 1 "ignore-certificate-errors"
 
-R="$(fresh)"; echo '// we never pass --no-sandbox' >> "$R/App/Sources/OpenArch/main.swift"
+R="$(fresh)"; echo '// we never pass --no-sandbox' >> "$R/App/Sources/Sydora/main.swift"
 expect "a comment naming a forbidden switch passes" 0 "0 failure(s)"
 
-R="$(fresh)"; python3 -I - "$R/App/Resources/BuiltinExtensions/openarch/manifest.json" <<'PY'
+R="$(fresh)"; python3 -I - "$R/App/Resources/BuiltinExtensions/sydora/manifest.json" <<'PY'
 import json, sys
 p = sys.argv[1]; m = json.load(open(p)); m["permissions"].append("cookies"); json.dump(m, open(p, "w"))
 PY
 expect "an unjustified extension permission fails" 1 "'cookies'"
 
-R="$(fresh)"; python3 -I - "$R/App/Resources/BuiltinExtensions/openarch/manifest.json" <<'PY'
+R="$(fresh)"; python3 -I - "$R/App/Resources/BuiltinExtensions/sydora/manifest.json" <<'PY'
 import json, sys
 p = sys.argv[1]; m = json.load(open(p)); m["content_scripts"].append({"matches": ["<all_urls>"], "js": ["new.js"], "world": "MAIN"}); json.dump(m, open(p, "w"))
 PY
 expect "an unjustified content script fails" 1 "new.js"
 
-R="$(fresh)"; echo 'let mcp = "npx -y some-tool@latest"' >> "$R/App/Sources/OpenArch/main.swift" # pin-check: allow (negative-test fixture)
+R="$(fresh)"; echo 'let mcp = "npx -y some-tool@latest"' >> "$R/App/Sources/Sydora/main.swift" # pin-check: allow (negative-test fixture)
 expect "an @latest dependency fails" 1 "@latest"
 
 R="$(fresh)"; sed -i.bak 's/SEC-AI-6/SEC-AI-X/g' "$R/sydora/security/STANDARD.md"

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 # The build only reads the repository. Releases are written by the publish
-# job below, for main and version tags only: every OpenArch updates itself
+# job below, for main and version tags only: every Sydora updates itself
 # from them, so a token that can change them stays away from pull requests'
 # code, brew and the self-test's live web pages.
 permissions:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # OpenArch's Apple developer team, whose Developer ID signs the builds.
+  # Sydora's Apple developer team, whose Developer ID signs the builds.
   TEAM_ID: 5QAM4Z73EV
 
 jobs:
@@ -40,7 +40,7 @@ jobs:
           xcodebuild -version
           swift --version
 
-      # OpenArch's engine (Chrome's framework with OpenArch's layer, ~550 MB)
+      # Sydora's engine (Chrome's framework with Sydora's layer, ~550 MB)
       # changes only with the Chrome version or the layer: the release
       # engine-<version>-<key> that chromium-engine.yml built for them.
       # The SHA-256 is part of the cache key: a release's archive can be
@@ -73,7 +73,7 @@ jobs:
       # with it (hardened runtime) and notarized below. Without the secrets,
       # or if they do not work, it is signed ad hoc as before, with a warning.
       # Pull requests are always signed ad hoc: their code must not get at the
-      # Developer ID, which would sign anything as OpenArch.
+      # Developer ID, which would sign anything as Sydora.
       - name: Signing identity
         if: github.event_name != 'pull_request'
         env:
@@ -107,15 +107,15 @@ jobs:
           echo "SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
           echo "Signing as $identity"
 
-      - name: Build OpenArch.app
+      - name: Build Sydora.app
         env:
-          OPENARCH_BUILD: ${{ github.run_number }}
+          SYDORA_BUILD: ${{ github.run_number }}
         run: |
           # A version tag is a Stable build: it starts on the Stable update
           # channel. Build numbers count up across tags and main alike, which
           # is what keeps the updater from installing an older build.
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            export OPENARCH_VERSION="${GITHUB_REF_NAME#v}" OPENARCH_CHANNEL=stable
+            export SYDORA_VERSION="${GITHUB_REF_NAME#v}" SYDORA_CHANNEL=stable
           fi
           CONFIG=release App/build.sh
 
@@ -125,7 +125,7 @@ jobs:
       - name: Self-test
         continue-on-error: true
         run: |
-          App/build/OpenArch.app/Contents/MacOS/OpenArch --selftest > selftest.log 2>&1 &
+          App/build/Sydora.app/Contents/MacOS/Sydora --selftest > selftest.log 2>&1 &
           pid=$!
           for i in $(seq 1 120); do kill -0 $pid 2>/dev/null || break; sleep 1; done
           kill $pid 2>/dev/null || true
@@ -137,7 +137,7 @@ jobs:
       - name: Self-test (AI)
         continue-on-error: true
         run: |
-          App/build/OpenArch.app/Contents/MacOS/OpenArch --selftest --ai-test > selftest-ai.log 2>&1 &
+          App/build/Sydora.app/Contents/MacOS/Sydora --selftest --ai-test > selftest-ai.log 2>&1 &
           pid=$!
           for i in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
           kill $pid 2>/dev/null || true
@@ -153,14 +153,14 @@ jobs:
           NOTARY_KEY_ID: ${{ github.event_name != 'pull_request' && secrets.NOTARY_KEY_ID || '' }}
           NOTARY_ISSUER_ID: ${{ github.event_name != 'pull_request' && secrets.NOTARY_ISSUER_ID || '' }}
         run: |
-          codesign --verify --deep --strict --verbose=2 App/build/OpenArch.app
+          codesign --verify --deep --strict --verbose=2 App/build/Sydora.app
           echo "chrome=$(cat engine/chromium/VERSION)" >> "$GITHUB_OUTPUT"
           if [[ -n "${SIGN_IDENTITY:-}" ]]; then
-            # The requirement OpenArch's updater checks downloads against
+            # The requirement Sydora's updater checks downloads against
             # (Updater.codeRequirement): keep the two the same.
-            codesign --verify --deep --strict --verbose=2 -R "=anchor apple generic and identifier \"dev.openarch.browser\" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$TEAM_ID\"" App/build/OpenArch.app
+            codesign --verify --deep --strict --verbose=2 -R "=anchor apple generic and identifier \"dev.sydora.kembec\" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$TEAM_ID\"" App/build/Sydora.app
           fi
-          ditto -c -k --keepParent App/build/OpenArch.app OpenArch.zip
+          ditto -c -k --keepParent App/build/Sydora.app Sydora.zip
           if [[ -z "${SIGN_IDENTITY:-}" || -z "$NOTARY_KEY" || -z "$NOTARY_KEY_ID" ]]; then
             echo "Not notarized (no Developer ID or no notary key)"
             exit 0
@@ -169,13 +169,13 @@ jobs:
           printf '%s' "$NOTARY_KEY" | base64 --decode > "$key"
           auth=(--key "$key" --key-id "$NOTARY_KEY_ID")
           if [[ -n "$NOTARY_ISSUER_ID" ]]; then auth+=(--issuer "$NOTARY_ISSUER_ID"); fi
-          result="$(xcrun notarytool submit OpenArch.zip "${auth[@]}" --wait --timeout 30m --output-format json || true)"
+          result="$(xcrun notarytool submit Sydora.zip "${auth[@]}" --wait --timeout 30m --output-format json || true)"
           echo "$result"
           status="$(jq -r '.status // empty' <<< "$result")"
           if [[ "$status" == "Accepted" ]]; then
-            xcrun stapler staple App/build/OpenArch.app
-            rm OpenArch.zip
-            ditto -c -k --keepParent App/build/OpenArch.app OpenArch.zip
+            xcrun stapler staple App/build/Sydora.app
+            rm Sydora.zip
+            ditto -c -k --keepParent App/build/Sydora.app Sydora.zip
             echo "notarized=1" >> "$GITHUB_OUTPUT"
           else
             id="$(jq -r '.id // empty' <<< "$result")"
@@ -186,11 +186,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenArch
-          path: OpenArch.zip
+          name: Sydora
+          path: Sydora.zip
           retention-days: 14
 
-  # Writes the releases, with the build job's zip. Every OpenArch updates
+  # Writes the releases, with the build job's zip. Every Sydora updates
   # itself from them, so this is the only job whose token may change them.
   publish:
     needs: build
@@ -211,15 +211,15 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: OpenArch
+          name: Sydora
 
-      # The updater only installs builds signed with OpenArch's Developer ID,
+      # The updater only installs builds signed with Sydora's Developer ID,
       # and people download these releases directly too: a build that is not
       # signed and notarized (missing secrets, an expired certificate, Apple's
       # notary service down) fails here instead of being published. Forks
       # publish their builds as before.
       - name: Only signed and notarized builds
-        if: github.repository == 'dpfaffenbauer/OpenArch'
+        if: github.repository == 'Kembec/sydora-browser'
         run: |
           if [[ "$NOTARIZED" != 1 ]]; then
             echo "::error::This build is not signed with the Developer ID and notarized, so it is not published. See the build job's Signing identity and Package steps."
@@ -234,19 +234,19 @@ jobs:
             notes="Build of $(git rev-parse --short HEAD) on Chrome $CHROME. Signed with a Developer ID and notarized."
           else
             notes="Build of $(git rev-parse --short HEAD) on Chrome $CHROME. Not notarized: after downloading, run
-          xattr -dr com.apple.quarantine OpenArch.app"
+          xattr -dr com.apple.quarantine Sydora.app"
           fi
-          # What OpenArch's updater reads; uploaded after the zip it points to.
+          # What Sydora's updater reads; uploaded after the zip it points to.
           cat > latest.json <<JSON
           {"build": ${{ github.run_number }}, "commit": "$(git rev-parse --short HEAD)", "chromium": "$CHROME",
-           "sha256": "$(sha256sum OpenArch.zip | cut -d' ' -f1)", "size": $(stat -c%s OpenArch.zip),
-           "url": "https://github.com/${{ github.repository }}/releases/download/nightly/OpenArch.zip"}
+           "sha256": "$(sha256sum Sydora.zip | cut -d' ' -f1)", "size": $(stat -c%s Sydora.zip),
+           "url": "https://github.com/${{ github.repository }}/releases/download/nightly/Sydora.zip"}
           JSON
           if gh release view nightly >/dev/null 2>&1; then
-            gh release upload nightly OpenArch.zip --clobber
+            gh release upload nightly Sydora.zip --clobber
             gh release edit nightly --notes "$notes"
           else
-            gh release create nightly OpenArch.zip --prerelease --title "OpenArch Nightly" --notes "$notes"
+            gh release create nightly Sydora.zip --prerelease --title "Sydora Nightly" --notes "$notes"
           fi
           gh release upload nightly latest.json --clobber
 
@@ -260,22 +260,22 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           cat > latest.json <<JSON
           {"build": ${{ github.run_number }}, "version": "$version", "commit": "$(git rev-parse --short HEAD)", "chromium": "$CHROME",
-           "sha256": "$(sha256sum OpenArch.zip | cut -d' ' -f1)", "size": $(stat -c%s OpenArch.zip),
-           "url": "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME/OpenArch.zip"}
+           "sha256": "$(sha256sum Sydora.zip | cut -d' ' -f1)", "size": $(stat -c%s Sydora.zip),
+           "url": "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME/Sydora.zip"}
           JSON
           notes=(--generate-notes)
           if [ -f ".github/release-notes/$GITHUB_REF_NAME.md" ]; then
             notes=(--notes-file ".github/release-notes/$GITHUB_REF_NAME.md")
           fi
-          # Same file name in every release: releases/latest/download/OpenArch.zip
+          # Same file name in every release: releases/latest/download/Sydora.zip
           # always points to the newest one. --latest: an engine release
           # (engine-…) published since must not take that place.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             # Made by hand before the build was done: keep its notes.
-            gh release upload "$GITHUB_REF_NAME" OpenArch.zip --clobber
+            gh release upload "$GITHUB_REF_NAME" Sydora.zip --clobber
             gh release edit "$GITHUB_REF_NAME" --latest --prerelease=false
           else
-            gh release create "$GITHUB_REF_NAME" OpenArch.zip --title "OpenArch $version" "${notes[@]}" --verify-tag --latest
+            gh release create "$GITHUB_REF_NAME" Sydora.zip --title "Sydora $version" "${notes[@]}" --verify-tag --latest
           fi
           # Last, after the zip it points to: what the updater reads.
           gh release upload "$GITHUB_REF_NAME" latest.json --clobber

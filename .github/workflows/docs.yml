@@ -2,7 +2,7 @@ name: Docs
 
 # The documentation (docs-site/): built on every change, so a broken page
 # shows in the pull request. Cloudflare's GitHub connection (Workers Builds)
-# publishes main to docs.openarch.app, as it does the relay and the website.
+# publishes main to docs.sydora.kembec.com, as it does the relay and the website.
 
 on:
   push:

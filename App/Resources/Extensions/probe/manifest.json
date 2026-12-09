@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "OpenArch Probe",
+  "name": "Sydora Probe",
   "version": "1.0",
   "description": "Spike: checks which extension APIs reach embedded Chromium browsers.",
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "OpenArch Probe",
+    "default_title": "Sydora Probe",
     "default_popup": "popup.html"
   },
   "permissions": [

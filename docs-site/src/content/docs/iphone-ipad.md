@@ -1,9 +1,9 @@
 ---
-title: "OpenArch for iPhone and iPad"
+title: "Sydora for iPhone and iPad"
 description: "The same sidebar on the iPhone and iPad: spaces, favorites, pinned folders and today tabs, and your Mac's spaces brought over with a QR code."
 ---
 
-OpenArch for iPhone and iPad has the Mac's sidebar: spaces in their colors,
+Sydora for iPhone and iPad has the Mac's sidebar: spaces in their colors,
 favorites, pinned folders and today tabs that go to the archive on their own.
 Your Mac's spaces come over by sharing them and scanning a QR code, and then
 follow the Mac. Pages run on WebKit, since iOS allows no other engine.
@@ -88,15 +88,15 @@ Each space comes over on its own:
 1. On the Mac, click the **…** beside the space's name and choose **Space
    teilen …**. Leave **Aktuell halten** on and click **Link erstellen**.
 2. Scan the QR code:
-   - in OpenArch on the iPhone: **+** at the bottom of the sidebar › **Code
+   - in Sydora on the iPhone: **+** at the bottom of the sidebar › **Code
      scannen**, or
-   - with the iPhone's camera. That opens the link's page on `openarch.app`;
-     tap **Open in OpenArch** there.
-3. OpenArch shows what the space holds. Keep **Space** under **Hinzufügen
+   - with the iPhone's camera. That opens the link's page on `sydora.kembec.com`;
+     tap **Open in Sydora** there.
+3. Sydora shows what the space holds. Keep **Space** under **Hinzufügen
    als** and tap **Hinzufügen und folgen**.
 
 The space then follows the Mac: it checks for changes every five minutes
-while OpenArch is open, when it comes to the front, and when you open the
+while Sydora is open, when it comes to the front, and when you open the
 sidebar or pull it down. Only the Mac can change the space; what you change on
 the iPhone is overwritten by the next update. To keep your own copy instead,
 tap **Als Kopie hinzufügen**. Folders come over the same way.
@@ -118,7 +118,7 @@ in the space's **⋯** menu. You get a QR code, **Link kopieren** and **Link
 senden …**. A live share can be changed only from the iPhone that made it.
 
 To add a link someone sent you, copy it and choose **Geteilten Link
-einfügen**, or tap it in a page in OpenArch.
+einfügen**, or tap it in a page in Sydora.
 
 ## Settings
 
@@ -132,7 +132,7 @@ menu.
 | **Archivieren** | When today tabs you have not looked at go to the archive: after 12 hours, 24 hours, 7 days, or never. | Nach 12 Stunden |
 | **Archiv** | The archived tabs. Tap one to open it again, swipe to remove it, or **Leeren** (empty). | |
 | **Teilen** | Your shares and the ones you follow; swipe for **Beenden** (end) or **Nicht mehr folgen**. With **Code scannen** and a button to paste a link. | |
-| **Teilen-Server** | The relay for new live shares. Leave it empty for `share.openarch.app`. | Empty |
+| **Teilen-Server** | The relay for new live shares. Leave it empty for `shtrl.ink`. | Empty |
 
 ## iPhone Duo
 

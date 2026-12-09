@@ -4,13 +4,13 @@ import PackageDescription
 // The language layer is its own package so its tests run without Chrome's
 // framework (App's executable target links it).
 let package = Package(
-    name: "OpenArchLocalization",
+    name: "SydoraLocalization",
     platforms: [.macOS(.v15)],
     products: [
-        .library(name: "OpenArchLocalization", targets: ["OpenArchLocalization"]),
+        .library(name: "SydoraLocalization", targets: ["SydoraLocalization"]),
     ],
     targets: [
-        .target(name: "OpenArchLocalization"),
-        .testTarget(name: "OpenArchLocalizationTests", dependencies: ["OpenArchLocalization"]),
+        .target(name: "SydoraLocalization"),
+        .testTarget(name: "SydoraLocalizationTests", dependencies: ["SydoraLocalization"]),
     ]
 )

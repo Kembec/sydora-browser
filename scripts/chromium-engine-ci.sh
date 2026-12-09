@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds OpenArch's engine (docs/chromium-engine.md) on a GitHub-hosted Mac:
+# Builds Sydora's engine (docs/chromium-engine.md) on a GitHub-hosted Mac:
 # Chrome's framework from the stable tag in engine/chromium/VERSION with
-# OpenArch's layer, an official build (ThinLTO, PGO, H.264/AAC). Used by
+# Sydora's layer, an official build (ThinLTO, PGO, H.264/AAC). Used by
 # .github/workflows/chromium-engine.yml, where one build takes a chain of
 # jobs. Each command is one stage:
 #
@@ -30,7 +30,7 @@ export CHROMIUM_VERSION CHROMIUM_TAG="$CHROMIUM_VERSION"
 # The same path in every job: the build files refer to it.
 export CHROMIUM_DIR="$HOME/chromium"
 SRC="$CHROMIUM_DIR/src"
-OUT="$SRC/out/OpenArch"
+OUT="$SRC/out/Sydora"
 NINJA="$SRC/third_party/ninja/ninja"
 XCODE_APP=/Applications/Xcode-engine.app
 STATE_DIR="${RUNNER_TEMP:-/tmp}/engine-state"
@@ -226,9 +226,9 @@ build() {
 distrib() {
   local app="$OUT/Chromium.app"
   [[ -d "$app/Contents/Frameworks/Chromium Framework.framework" ]] || fail "No $app with its framework."
-  # The layer's entry point must be exported, or OpenArch.app cannot start.
+  # The layer's entry point must be exported, or Sydora.app cannot start.
   nm -gU "$app/Contents/Frameworks/Chromium Framework.framework/Chromium Framework" |
-    grep -q ' _OpenArchEngineMain$' || fail "The framework does not export OpenArchEngineMain."
+    grep -q ' _SydoraEngineMain$' || fail "The framework does not export SydoraEngineMain."
   rm -rf "$DIST_DIR"
   mkdir -p "$DIST_DIR"
   ditto -c -k --keepParent "$app" "$DIST_DIR/$DIST_NAME"
@@ -267,14 +267,14 @@ restore() {
 publish() {
   local file="$DIST_DIR/$DIST_NAME" notes
   (cd "$DIST_DIR" && shasum -a 256 -c "$DIST_NAME.sha256")
-  notes="OpenArch's engine: Chrome $CHROMIUM_VERSION's framework with OpenArch's layer (docs/chromium-engine.md), macOS arm64, official build with H.264/AAC. Taken by scripts/fetch-chromium-engine.sh.
+  notes="Sydora's engine: Chrome $CHROMIUM_VERSION's framework with Sydora's layer (docs/chromium-engine.md), macOS arm64, official build with H.264/AAC. Taken by scripts/fetch-chromium-engine.sh.
 
 Built from $GITHUB_SHA by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
   if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
     gh release upload "$RELEASE_TAG" "$file" "$file.sha256" --clobber
   else
-    # Not "latest" (releases/latest/download/OpenArch.zip) and a
-    # pre-release: no one should take it for an OpenArch release.
+    # Not "latest" (releases/latest/download/Sydora.zip) and a
+    # pre-release: no one should take it for a Sydora release.
     gh release create "$RELEASE_TAG" "$file" "$file.sha256" --target "$GITHUB_SHA" \
       --latest=false --prerelease --title "Engine: Chrome $CHROMIUM_VERSION ($RELEASE_TAG)" --notes "$notes"
   fi

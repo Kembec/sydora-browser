@@ -33,7 +33,7 @@ final class AgentPolicyTests: XCTestCase {
         }
         for refused in ["javascript:alert(1)", "JavaScript:fetch('//evil')", "file:///etc/passwd", "file:///Users/someone/.ssh/id_ed25519",
                         "data:text/html,<script>x</script>", "blob:https://example.com/uuid", "chrome://settings/passwords",
-                        "openarch://settings", "chrome-extension://abc/popup.html", "devtools://devtools/bundled/inspector.html",
+                        "sydora://settings", "chrome-extension://abc/popup.html", "devtools://devtools/bundled/inspector.html",
                         "view-source:https://example.com", "filesystem:https://example.com/temporary/x", "about:settings",
                         "java\tscript:alert(1)", "https://user:pass@example.com", "https://", "example.com", "", " ",
                         "https://exa mple.com"] {

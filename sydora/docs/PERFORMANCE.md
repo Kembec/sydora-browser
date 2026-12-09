@@ -1,6 +1,6 @@
 # Performance
 
-What Sydora changes over OpenArch to stay fast in long sessions, with how
+What Sydora changed from the code it started from to stay fast in long sessions, with how
 each change was measured. Add to this file with every `perf:` commit.
 
 ## Measured on 2026-12-08
@@ -29,7 +29,7 @@ building it took 15.7 s and the file grew from 30 MB to 162 MB.
 |---|---|
 | **Library.json saved in the background**: the throttled save (now at most every 2 s, was 1 s) encodes and writes on a serial queue; saves at quit, import and backup stay synchronous and wait for it. No more pretty-printing. | A page whose title counts up (unread mail, timers) caused a ~215 KB JSON encode and atomic write on the main thread every second. |
 | **Favicons**: PNG encoding and writing moved off the main thread, identical files not rewritten, disk misses remembered, and only a host's *first* icon invalidates views. | Every favicon change (badges, counters) used to re-render the whole sidebar and command bar and convert TIFF→PNG on the main thread. |
-| **Memory pressure**: on macOS's warning, background tabs idle for 15 min go to sleep (if tab sleeping is on); on critical, every background tab idle for 1 min. With the resource governor on (the default) these two rules are kept as its age rule, and pressure also lowers its memory budget (30 % → 20 % → 10 % of RAM) and narrows background loads; see [RESOURCE-GOVERNOR.md](RESOURCE-GOVERNOR.md). With it off, exactly the rules above. | OpenArch only slept tabs on a 60 s timer after Settings' delay (default 120 min). |
+| **Memory pressure**: on macOS's warning, background tabs idle for 15 min go to sleep (if tab sleeping is on); on critical, every background tab idle for 1 min. With the resource governor on (the default) these two rules are kept as its age rule, and pressure also lowers its memory budget (30 % → 20 % → 10 % of RAM) and narrows background loads; see [RESOURCE-GOVERNOR.md](RESOURCE-GOVERNOR.md). With it off, exactly the rules above. | Before, tabs only slept on a 60 s timer after Settings' delay (default 120 min). |
 | Download spinner limited to 30 fps. | `TimelineView(.animation)` ran at the display's full rate. |
 
 ## Library.json read once at launch (2026-12-08)

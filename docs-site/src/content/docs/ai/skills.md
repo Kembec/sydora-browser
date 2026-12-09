@@ -30,9 +30,9 @@ after tabs and commands.
 The rows only appear while a tab is in front: not over an agent chat, not with
 nothing open, and not in private windows.
 
-## What OpenArch reads
+## What Sydora reads
 
-OpenArch looks in two folders of Claude Code's:
+Sydora looks in two folders of Claude Code's:
 
 | Folder | What counts | Name | Description |
 | --- | --- | --- | --- |
@@ -42,17 +42,17 @@ OpenArch looks in two folders of Claude Code's:
 A command with the same name as a skill is left out. Descriptions are
 shortened to 140 characters.
 
-OpenArch reads only names and descriptions, never runs anything itself, and
+Sydora reads only names and descriptions, never runs anything itself, and
 reads the folders again at most every ten seconds, so a new skill shows up
-without restarting OpenArch. Skills in a project's own `.claude` folder and
+without restarting Sydora. Skills in a project's own `.claude` folder and
 skills from plugins are not listed.
 
-If OpenArch's environment has `CLAUDE_CONFIG_DIR`, it reads that folder
+If Sydora's environment has `CLAUDE_CONFIG_DIR`, it reads that folder
 instead of `~/.claude`.
 
 :::note
 `CLAUDE_CONFIG_DIR` set only in your shell's configuration (`.zshrc` and the
-like) does not reach OpenArch when you start it from the Dock or Finder. It
+like) does not reach Sydora when you start it from the Dock or Finder. It
 then reads `~/.claude`.
 :::
 
@@ -88,10 +88,10 @@ along as its input.
 Claude gets the same as for a question in the page chat: the page, the
 selection, the tabs you named, and your words. Claude Code reads the skill's
 own file itself. The skill runs in the page chat's folder,
-`~/Library/Application Support/OpenArch/PageChats`, not in a project of yours.
+`~/Library/Application Support/Sydora/PageChats`, not in a project of yours.
 
 It runs with Claude Code's default permissions. A tool the skill would need
 your approval for is refused and shows in the chat with **Erlauben und weiter**
 (Allow and continue), which allows it for this chat.
 
-How the runs work in detail: [How OpenArch talks to Claude](/ai/how-it-works/).
+How the runs work in detail: [How Sydora talks to Claude](/ai/how-it-works/).

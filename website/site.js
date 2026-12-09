@@ -1,4 +1,4 @@
-// openarch.app behaves like an OpenArch window: the part of the page you are
+// sydora.kembec.com behaves like a Sydora window: the part of the page you are
 // in is a space with its own theme and tabs, ⌘K opens a command bar over the
 // page, the sidebar hides and floats back, and the theme editor and the icon
 // picker work on the page itself. Without this script the page still reads
@@ -469,13 +469,13 @@
       title: `Go to ${spaceNames[link.dataset.spaceLink]}`, sub: 'Space', hint: `⌃${index + 1}`, icon: $('use', link).getAttribute('href').slice(1),
       words: 'switch space theme', run: () => go(link.hash),
     })),
-    { title: 'Hide or show the sidebar', sub: 'Hidden, it floats back from the window’s edge', hint: '⌘S in OpenArch', icon: 'i-sidebar', words: 'toggle collapse hover', wide: true, run: () => toggleSidebar() },
+    { title: 'Hide or show the sidebar', sub: 'Hidden, it floats back from the window’s edge', hint: '⌘S in Sydora', icon: 'i-sidebar', words: 'toggle collapse hover', wide: true, run: () => toggleSidebar() },
     { title: 'Move the sidebar to the other side', sub: 'Left or right', icon: 'i-columns', words: 'right left position', wide: true, run: () => setSide(root.dataset.side === 'right' ? 'left' : 'right') },
-    { title: 'Fly through the arches', sub: 'As a click on the logo does in About OpenArch', icon: 'i-arch', words: 'warp tunnel about', run: () => { go('#top'); setTimeout(warp, 350); } },
-    { title: 'Copy the Claude Code command', sub: 'claude mcp add openarch …', icon: 'i-terminal', words: 'mcp devtools ai control', run: () => copyCommand() },
-    { title: 'Read the documentation', sub: 'docs.openarch.app', icon: 'i-book', words: 'docs help manual', run: () => (location.href = 'https://docs.openarch.app/') },
-    { title: 'Source on GitHub', sub: 'github.com/dpfaffenbauer/OpenArch', icon: 'i-code', words: 'code repository open source mit', run: () => (location.href = 'https://github.com/dpfaffenbauer/OpenArch') },
-    { title: 'OpenArch for iPhone and iPad', sub: 'On the App Store', icon: 'i-phone', words: 'ios mobile', run: () => (location.href = $('#iphone .button').href) },
+    { title: 'Fly through the arches', sub: 'As a click on the logo does in About Sydora', icon: 'i-arch', words: 'warp tunnel about', run: () => { go('#top'); setTimeout(warp, 350); } },
+    { title: 'Copy the Claude Code command', sub: 'claude mcp add sydora …', icon: 'i-terminal', words: 'mcp devtools ai control', run: () => copyCommand() },
+    { title: 'Read the documentation', sub: 'docs.sydora.kembec.com', icon: 'i-book', words: 'docs help manual', run: () => (location.href = 'https://docs.sydora.kembec.com/') },
+    { title: 'Source on GitHub', sub: 'github.com/Kembec/sydora-browser', icon: 'i-code', words: 'code repository open source mit', run: () => (location.href = 'https://github.com/Kembec/sydora-browser') },
+    { title: 'Sydora for iPhone and iPad', sub: 'On the App Store', icon: 'i-phone', words: 'ios mobile', run: () => (location.href = $('#iphone .button').href) },
   ];
 
   // Everything else on the page: its sections, each little thing, what the

@@ -25,7 +25,7 @@ async function setup() {
 test("the root says what it is", async () => {
   const response = await relayFetch(new FakeKV())(`${RELAY}/`);
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /OpenArch share relay/);
+  assert.match(await response.text(), /Sydora share relay/);
 });
 
 test("a share is created, read and updated", async () => {
@@ -172,7 +172,7 @@ test("If-None-Match with the current version is 304", async () => {
 test("CORS preflight is answered for GET, PUT and DELETE", async () => {
   const response = await relayFetch(new FakeKV())(`${RELAY}/v1/shares/AAAAAAAAAAAAAAAAAAAAAA`, {
     method: "OPTIONS",
-    headers: { Origin: "https://openarch.app", "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "content-type" },
+    headers: { Origin: "https://sydora.kembec.com", "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "content-type" },
   });
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");

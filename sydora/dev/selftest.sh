@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the app's built-in self-test (App/Sources/OpenArch/SelfTest*.swift)
+# Runs the app's built-in self-test (App/Sources/Sydora/SelfTest*.swift)
 # against the last build and prints the failures. The self-test uses its own
 # data folder and keychain item ("<NAME> SelfTest"), never your profile.
 #

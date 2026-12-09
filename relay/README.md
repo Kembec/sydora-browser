@@ -1,6 +1,6 @@
-# OpenArch share relay
+# Sydora share relay
 
-The small server behind OpenArch's live shares ("Aktuell halten"): it keeps
+The small server behind Sydora's live shares ("Aktuell halten"): it keeps
 one signed, encrypted envelope per share and hands it to whoever asks for
 it. The format and the API are in [docs/sharing.md](../docs/sharing.md).
 
@@ -24,7 +24,7 @@ can take over an ID. Apps check the signature and the version themselves as
 well, so a relay that lied would be noticed.
 
 No accounts, no cookies, no logs of what is uploaded. Shares not updated for
-400 days expire (OpenArch re-uploads its shares once a month).
+400 days expire (Sydora re-uploads its shares once a month).
 
 ## Trying it on this computer
 
@@ -34,8 +34,8 @@ in links; other addresses must be `https`. Their self-tests share, follow, chang
 and end a live share against it:
 
 ```sh
-App/build/OpenArch.app/Contents/MacOS/OpenArch --selftest --relay http://localhost:8787
-xcrun simctl launch --console-pty booted at.pfaffenbauer.openarch -selftest -relay http://localhost:8787
+App/build/Sydora.app/Contents/MacOS/Sydora --selftest --relay http://localhost:8787
+xcrun simctl launch --console-pty booted dev.sydora.kembec.ios -selftest -relay http://localhost:8787
 ```
 
 `node relay/test/serve.mjs 8787` does the same with nothing to install, its data
@@ -55,12 +55,12 @@ npx wrangler@3 kv namespace create SHARES   # put the id it prints into wrangler
 npx wrangler@3 deploy
 ```
 
-`wrangler.toml` is set up for `share.openarch.app`, OpenArch's default. For a
+`wrangler.toml` is set up for `shtrl.ink`, Sydora's default. For a
 relay of your own, change its `routes` to your domain (its DNS must be on
 Cloudflare), or remove them: the relay is then at
-`https://openarch-share-relay.<account>.workers.dev`.
+`https://sydora-share-relay.<account>.workers.dev`.
 
-`share.openarch.app` itself deploys from `main` through Cloudflare's GitHub
+`shtrl.ink` itself deploys from `main` through Cloudflare's GitHub
 connection (Workers Builds, root directory `relay`).
 `.github/workflows/relay.yml` can deploy instead when the repository has the
 secrets `CLOUDFLARE_API_TOKEN` (a token with *Workers Scripts: Edit* and
@@ -80,7 +80,7 @@ follower). For more, use the paid plan.
 ## Your own relay
 
 Companies and anyone else can run their own: deploy it as above under
-another name or domain, and choose it in OpenArch's settings (on the Mac
+another name or domain, and choose it in Sydora's settings (on the Mac
 Einstellungen › Teilen › Teilen-Server, on the iPhone Einstellungen ›
 Teilen-Server). Links made there name that relay, so the people they are sent to
 need nothing set up. The relay only has to answer the API in

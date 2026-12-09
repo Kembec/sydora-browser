@@ -1,4 +1,4 @@
-/* openarch.app is laid out like an OpenArch window. The ground is the theme
+/* sydora.kembec.com is laid out like a Sydora window. The ground is the theme
    of the space you are in (one to three colors along the diagonal, with
    grain, as the app draws it), the sidebar sits directly on it, and the
    pages lie on top as rounded cards. Scrolling into another part of the
@@ -890,7 +890,7 @@ h3 {
   gap: 10px;
 }
 
-/* The first page: the headline, and OpenArch's arches standing on its floor. */
+/* The first page: the headline, and Sydora's arches standing on its floor. */
 
 .hero {
   display: grid;
@@ -2122,7 +2122,7 @@ html:not(.js) .tunnel-hint {
   }
 }
 
-/* Small screens: the layout of OpenArch for iPhone. The page fills the
+/* Small screens: the layout of Sydora for iPhone. The page fills the
    screen with a bar below it, and the sidebar opens over the page. In em, so
    larger text gets this layout sooner. */
 

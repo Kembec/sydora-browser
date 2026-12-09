@@ -3,12 +3,12 @@
 <!-- Merged with the INFOPLIST_KEY_ settings of the project. -->
 <plist version="1.0">
 <dict>
-  <!-- openarch://share#… opens a shared folder or space (docs/sharing.md). -->
+  <!-- sydora://share#… opens a shared folder or space (docs/sharing.md). -->
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
-      <key>CFBundleURLName</key><string>dev.openarch.share</string>
-      <key>CFBundleURLSchemes</key><array><string>openarch</string></array>
+      <key>CFBundleURLName</key><string>dev.sydora.kembec.share</string>
+      <key>CFBundleURLSchemes</key><array><string>sydora</string></array>
     </dict>
   </array>
   <!-- Only the encryption of Apple's own frameworks (CryptoKit, CommonCrypto). -->

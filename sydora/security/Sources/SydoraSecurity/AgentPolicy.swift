@@ -60,7 +60,7 @@ public enum AgentPolicy {
     // MARK: Addresses
 
     /// Schemes an agent may open. Everything else (javascript:, file:,
-    /// data:, blob:, chrome:, openarch:, chrome-extension:, devtools:,
+    /// data:, blob:, chrome:, sydora:, chrome-extension:, devtools:,
     /// view-source:, filesystem: …) is refused: they run script in the
     /// current page, read local files, or open the browser's own settings,
     /// passwords and extensions.

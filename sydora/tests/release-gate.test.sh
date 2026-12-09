@@ -260,7 +260,7 @@ else
     local a="$1"; mkdir -p "$a/Contents/MacOS"; cp /usr/bin/true "$a/Contents/MacOS/$NAME"
     python3 -I -c 'import plistlib,sys
 plistlib.dump({"CFBundleIdentifier": sys.argv[2], "CFBundleExecutable": sys.argv[3], "CFBundleVersion": sys.argv[4],
-  "CFBundleShortVersionString": "1.2.3", "OpenArchChannel": sys.argv[5]}, open(sys.argv[1] + "/Contents/Info.plist", "wb"))' \
+  "CFBundleShortVersionString": "1.2.3", "SydoraChannel": sys.argv[5]}, open(sys.argv[1] + "/Contents/Info.plist", "wb"))' \
       "$a" "$BUNDLE_ID" "$NAME" "$2" "$3"
     codesign --force -s - "$a" 2>/dev/null
   }

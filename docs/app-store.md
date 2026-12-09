@@ -1,17 +1,17 @@
-# Submitting OpenArch for iPhone and iPad
+# Submitting Sydora for iPhone and iPad
 
-Bundle ID `at.pfaffenbauer.openarch`, team `5QAM4Z73EV`, version `1.0`, German only.
+Bundle ID `dev.sydora.kembec.ios`, team `5QAM4Z73EV`, version `1.0`, German only.
 
 ## In the repo
 
 - Texts: `fastlane/metadata/` (name, subtitle, description, keywords, URLs, categories, notes for App Review)
-- Privacy manifest: `iOS/OpenArch/PrivacyInfo.xcprivacy`
+- Privacy manifest: `iOS/Sydora/PrivacyInfo.xcprivacy`
 - Privacy policy: `website/datenschutz/`, published with the site once merged
 
 To send the texts (needs an App Store Connect login or API key; submits nothing):
 
 ```bash
-fastlane deliver --app_identifier at.pfaffenbauer.openarch --skip_binary_upload true --skip_screenshots true --submit_for_review false
+fastlane deliver --app_identifier dev.sydora.kembec.ios --skip_binary_upload true --skip_screenshots true --submit_for_review false
 ```
 
 ## Made locally, not in the repo
@@ -25,8 +25,8 @@ fastlane deliver --app_identifier at.pfaffenbauer.openarch --skip_binary_upload 
 | iPad, 13" | `build/app-store/screenshots/ipad/` (2064x2752) | yes |
 | iPhone Duo, outer | `build/app-store/screenshots/duo-aussen/` (1398x2034) | from April 2027 |
 | iPhone Duo, inner | `build/app-store/screenshots/duo-innen/` (2853x2007) | from April 2027 |
-| Preview, iPhone | `build/app-preview/OpenArch-Preview-iPhone-886x1920.mp4` | no |
-| Preview, iPhone Duo | `build/app-preview/OpenArch-Preview-iPhoneDuo-886x1920.mp4` | no; format unconfirmed |
+| Preview, iPhone | `build/app-preview/Sydora-Preview-iPhone-886x1920.mp4` | no |
+| Preview, iPhone Duo | `build/app-preview/Sydora-Preview-iPhoneDuo-886x1920.mp4` | no; format unconfirmed |
 
 Poster frame for the previews: the logo at the end, about 23 s.
 
@@ -44,7 +44,7 @@ ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id> scripts/upload-screenshots.sh
 
 ## Before submitting
 
-1. `website/datenschutz/`: have the text checked, merge, and open https://openarch.app/datenschutz/.
+1. `website/datenschutz/`: have the text checked, merge, and open https://sydora.kembec.com/datenschutz/.
 2. Create the app record in App Store Connect, with primary language German.
 3. Archive with Xcode 27.1 or later, and upload: the iOS workflow does this for a tag `ios-v<version>` (see below).
 
@@ -67,10 +67,10 @@ All jobs run on the `xcode-27` runner image with Xcode 27, as in Hackler. Older 
 
 Repo secrets:
 
-- `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, `ASC_API_KEY_P8` (contents of the `.p8`): the team key "OpenArch GitHub Actions" (`9ZLCU383CU`, role Admin, so Xcode may create the distribution certificate and profiles itself).
+- `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, `ASC_API_KEY_P8` (contents of the `.p8`): the team key "Sydora GitHub Actions" (`9ZLCU383CU`, role Admin, so Xcode may create the distribution certificate and profiles itself).
 - `IOS_CERTIFICATE_P12` (`base64 -i ios-ci.p12`), `IOS_CERTIFICATE_PASSWORD`: the "Apple Development" certificate `28Y6W75MBZ` the archive signs with, valid until 2027-11-09. Without it every fresh runner would make a new development certificate until the team's limit is reached.
 
-Key, CSR and certificate are in `OpenArch-Signing/` (`ios-ci.*`), next to this repo. To renew, make a certificate from the CSR with the API key (`POST /v1/certificates`, `certificateType` `DEVELOPMENT`) or on developer.apple.com, then:
+Key, CSR and certificate are in `Sydora-Signing/` (`ios-ci.*`), next to this repo. To renew, make a certificate from the CSR with the API key (`POST /v1/certificates`, `certificateType` `DEVELOPMENT`) or on developer.apple.com, then:
 
 ```bash
 openssl x509 -inform DER -in ios-ci.cer -out ios-ci.pem

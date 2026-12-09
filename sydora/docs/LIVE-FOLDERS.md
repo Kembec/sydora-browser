@@ -10,7 +10,7 @@ a GitHub search, like Arc's. The first integration built under the
 | Piece | Where | Does |
 |---|---|---|
 | Lifecycle, gate, coordinator, cache, service | `sydora/integrations` (`SydoraIntegrations`, Foundation only) | When to work, how many requests at once, sharing, backoff, bounds. Unit-tested. |
-| `LiveFolders` | `App/Sources/OpenArch/Model/LiveFolders.swift` | Feeds the lifecycle with the app's signals, owns the timer and the per-folder tasks, applies answers to the folders. |
+| `LiveFolders` | `App/Sources/Sydora/Model/LiveFolders.swift` | Feeds the lifecycle with the app's signals, owns the timer and the per-folder tasks, applies answers to the folders. |
 | `WebSessionProvider` | same file | One request per call to github.com with the space's profile. |
 | Hooks | `AppDelegate` (shown spaces, memory pressure), `BrowserWindowController.switchSpace` | `// Sydora:` lines. |
 
@@ -79,7 +79,7 @@ APIs is prepared, not done.
 Not available with the web provider: conditional requests (`ETag`,
 `If-None-Match`) and `Retry-After`/`X-RateLimit-*` headers — the engine's
 `fetchURL` returns only the body and the status. Reading response headers
-needs a change in `engine/chromium/openarch/profile.mm` and an engine
+needs a change in `engine/chromium/sydora/profile.mm` and an engine
 rebuild (Chromium update protocol, ENGINE.md); with the official API the
 GraphQL rate-limit fields would carry the same information in the body.
 

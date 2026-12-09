@@ -1,6 +1,6 @@
 // Test vectors for the Swift side, made by the JavaScript side with fixed
 // keys and nonces: `node relay/test/make-vectors.mjs` writes
-// Shared/Tests/OpenArchSharedTests/Vectors.swift. vectors.test.mjs checks
+// Shared/Tests/SydoraSharedTests/Vectors.swift. vectors.test.mjs checks
 // that the file in the repository still opens here.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ import {
   sanitize, sealPayload, sign, wrapPassword,
 } from "../../website/s/share-core.js";
 
-export const SWIFT_FILE = fileURLToPath(new URL("../../Shared/Tests/OpenArchSharedTests/Vectors.swift", import.meta.url));
+export const SWIFT_FILE = fileURLToPath(new URL("../../Shared/Tests/SydoraSharedTests/Vectors.swift", import.meta.url));
 
 /// count bytes counting up from |start|.
 export const bytes = (start, count) => Uint8Array.from({ length: count }, (_, i) => start + i);
@@ -86,7 +86,7 @@ const DOCS = {
   liveRelay: "Another relay.",
   liveFragmentWithRelay: "Its link with that relay.",
   deleteVersion: "The version of the deletion below.",
-  deleteSignature: "The signature of \"openarch-share-v1 delete <shareID> <deleteVersion>\".",
+  deleteSignature: "The signature of \"sydora-share-v1 delete <shareID> <deleteVersion>\".",
 };
 
 export function swiftSource(vectors) {

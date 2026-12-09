@@ -3,6 +3,6 @@
     "id": 1,
     "priority": 1,
     "action": { "type": "block" },
-    "condition": { "urlFilter": "openarch-probe-blocked", "resourceTypes": ["xmlhttprequest"] }
+    "condition": { "urlFilter": "sydora-probe-blocked", "resourceTypes": ["xmlhttprequest"] }
   }
 ]

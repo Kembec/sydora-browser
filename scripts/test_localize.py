@@ -6,7 +6,7 @@ import localize
 
 class LocalizationExtractionTests(unittest.TestCase):
     def test_explicit_ui_strings_bypass_code_and_identifier_filters(self):
-        path = pathlib.Path("App/Sources/OpenArch/UI/SettingsView.swift")
+        path = pathlib.Path("App/Sources/Sydora/UI/SettingsView.swift")
         for value in ["nie", "jetzt", "gestern", "einmal", "Gelöscht; der Link zeigt noch den letzten Stand.",
                       "Erstelle meinen Morning Brief für heute, {{DATUM}}, als eigenständige HTML-Seite."]:
             with self.subTest(value=value):
@@ -16,7 +16,7 @@ class LocalizationExtractionTests(unittest.TestCase):
         text = '''Text(L(live
             ? "Die Lesezeichen liegen verschlüsselt auf dem Teilen-Server; der Schlüssel steht nur im Link."
             : "Die Lesezeichen reisen verschlüsselt im Link selbst; kein Server ist beteiligt."))'''
-        path = pathlib.Path("App/Sources/OpenArch/UI/ShareWindow.swift")
+        path = pathlib.Path("App/Sources/Sydora/UI/ShareWindow.swift")
         values = list(localize.swift_strings(text))
         self.assertEqual(len(values), 2)
         for start, _, value, _, interpolated in values:
@@ -24,7 +24,7 @@ class LocalizationExtractionTests(unittest.TestCase):
                 self.assertTrue(localize.interesting(path, value, interpolated, localize.is_ui_call(text, start)))
 
     def test_non_ui_code_and_identifiers_stay_excluded(self):
-        path = pathlib.Path("App/Sources/OpenArch/Browser/PageChat.swift")
+        path = pathlib.Path("App/Sources/Sydora/Browser/PageChat.swift")
         for value in ["sidebar.left", "document.body.innerText;", "const text = 'für';", "#ABCDEF", " · "]:
             with self.subTest(value=value):
                 self.assertFalse(localize.interesting(path, value, False, False))

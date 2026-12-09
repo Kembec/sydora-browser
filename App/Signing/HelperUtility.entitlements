@@ -3,7 +3,7 @@
 <!-- The plain helper ("Chromium Helper.app"): Chromium's utility processes,
      among them the one that loads Google's Widevine module
      (media.mojom.CdmServiceBroker). The module is signed by Google, not by
-     OpenArch's team, so under the hardened runtime this helper may load
+     Sydora's team, so under the hardened runtime this helper may load
      code signed by others. Renderer, GPU and the app keep library
      validation. Pages get Widevine only with Settings › „Geschützte
      Inhalte (Widevine)“ on. -->

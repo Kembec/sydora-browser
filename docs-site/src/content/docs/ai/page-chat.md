@@ -7,7 +7,7 @@ description: "Press ⌘E to ask Claude about the page in front, a passage you se
 Dia. Claude gets the page's address, title and text, so you can ask for a
 summary, an explanation or a translation without copying anything. It runs on
 Claude Code on your Mac, with your own Claude login (see
-[How OpenArch talks to Claude](/ai/how-it-works/)).
+[How Sydora talks to Claude](/ai/how-it-works/)).
 
 ## Open the chat
 
@@ -22,7 +22,7 @@ the send button becomes **Anhalten** (Stop).
 
 In split view, the chat sits to the right of all sides and belongs to the tab
 you opened it on. There is no page chat in private windows, and in Little
-OpenArch <kbd>⌘E</kbd> only beeps: move the page into the main window with "In
+Sydora <kbd>⌘E</kbd> only beeps: move the page into the main window with "In
 Space öffnen" first.
 
 ## Ask about a selection
@@ -64,12 +64,12 @@ off at the limit. A page that is still loading is waited for, up to about 15
 seconds; if its text cannot be read, Claude is told so. Small chips under each
 of your messages show what went with it.
 
-OpenArch reads the page through Chrome's DevTools protocol inside its own tab,
+Sydora reads the page through Chrome's DevTools protocol inside its own tab,
 not through an open port, so this works without [AI control](/ai/ai-control/).
 
 ## Acting in the browser
 
-The chat can also work in your tabs, signed in as you: ask it to fill in a form, click through a page, open something in a new tab or delete what a page lists. It uses OpenArch's own browser tools:
+The chat can also work in your tabs, signed in as you: ask it to fill in a form, click through a page, open something in a new tab or delete what a page lists. It uses Sydora's own browser tools:
 
 | Tool | What it does |
 | --- | --- |
@@ -85,7 +85,7 @@ The chat can also work in your tabs, signed in as you: ask it to fill in a form,
 
 Without a tab id they work on the page the chat is about. Reading, taking pictures and scrolling need no permission. The first time Claude wants to act (open, click, type, go back), the chat shows **Browser-Steuerung nicht erlaubt** with **Erlauben und weiter**. Once allowed, it may act for the rest of this chat.
 
-These tools are part of OpenArch: they need no [AI control](/ai/ai-control/), no open DevTools port and no Node. Each chat reaches them at an address on `127.0.0.1` with a secret of its own, which only its own Claude Code runs get.
+These tools are part of Sydora: they need no [AI control](/ai/ai-control/), no open DevTools port and no Node. Each chat reaches them at an address on `127.0.0.1` with a secret of its own, which only its own Claude Code runs get.
 
 :::caution
 A page can hide instructions for Claude in its text. Claude is told to act only when you ask it to, never because a page says so, but read what it proposes, and allow acting only in chats where you asked for it.
@@ -112,13 +112,13 @@ The pencil in the header, **Neuer Chat zu dieser Seite** (New chat about this
 page), clears the chat and starts a new conversation.
 
 Each tab has its own chat, and it lasts as long as the tab. Closing the tab, or
-"Heute aufräumen", ends it. Page chats are never saved, so quitting OpenArch
+"Heute aufräumen", ends it. Page chats are never saved, so quitting Sydora
 ends them too.
 
 ## Where it runs
 
-Every message is one run of Claude Code in a folder of OpenArch's own,
-`~/Library/Application Support/OpenArch/PageChats`, away from your files.
+Every message is one run of Claude Code in a folder of Sydora's own,
+`~/Library/Application Support/Sydora/PageChats`, away from your files.
 Claude Code keeps its usual transcript of these sessions in `~/.claude/projects`,
 as it does for every session; the [Agents](/ai/agent-chats/) view leaves them
 out.
@@ -130,7 +130,7 @@ command bar: see [Skills in the command bar](/ai/skills/).
 
 Claude gets the text described above and your message, and nothing else from
 the browser: no cookies, no screenshots, no other tabs unless you name them
-with @. OpenArch adds a short note that explains the chat and these parts of
+with @. Sydora adds a short note that explains the chat and these parts of
 the message.
 
 The chat runs with Claude Code's default permissions. A run cannot stop to ask
@@ -143,4 +143,4 @@ acting in the browser needs that button once per chat (see
 Each tool Claude used shows as a row in the chat. Click it to see the whole
 command or input and what came back.
 
-How the runs work in detail: [How OpenArch talks to Claude](/ai/how-it-works/).
+How the runs work in detail: [How Sydora talks to Claude](/ai/how-it-works/).

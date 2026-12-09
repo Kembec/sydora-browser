@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "about": "Every Chromium switch and disabled feature Sydora sets (App/Sources/OpenArch/main.swift, settings.extraSwitches), with its reason and what keeps the protection. check-security-standard.sh fails on an unregistered entry and on a registered one that is gone. scope: all (every launch) or selftest (only under --selftest).",
+  "about": "Every Chromium switch and disabled feature Sydora sets (App/Sources/Sydora/main.swift, settings.extraSwitches), with its reason and what keeps the protection. check-security-standard.sh fails on an unregistered entry and on a registered one that is gone. scope: all (every launch) or selftest (only under --selftest).",
   "exceptions": [
     {"switch": "use-fake-device-for-media-stream", "scope": "selftest", "reason": "The call test uses Chromium's fake camera and microphone.", "compensating": "Self-test only, on its own data folder."},
     {"switch": "use-fake-ui-for-media-stream", "scope": "selftest", "reason": "The call test grants media without a prompt.", "compensating": "Self-test only, on its own data folder."},

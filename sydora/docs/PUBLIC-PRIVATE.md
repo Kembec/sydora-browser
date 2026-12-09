@@ -85,7 +85,7 @@ What belongs to which distribution:
 | Code and app releases | `REPOSITORY` (must be `origin`) | `Kembec/sydora-browser` |
 | Engine binaries (Chromium) | `ENGINE_REPO` in `engine.lock` (or `SYDORA_ENGINE_MIRROR`); pinned by SHA-256 | this repo's `engine-*` releases |
 | Release trust | `ALLOWED_SIGNERS` + `RELEASE_PRINCIPAL` (give each distribution its own key) | `sydora-release` |
-| App identity | `BUNDLE_ID`, `TYPE_PREFIX`, `URL_SCHEME`, `DOCKTILE_CLASS` | `dev.sydora.browser`, `sydora` |
+| App identity | `BUNDLE_ID`, `TYPE_PREFIX`, `LEGACY_BUNDLE_IDS`, `URL_SCHEME`, `DOCKTILE_CLASS` | `dev.sydora.kembec.community`, `sydora` |
 | Code signing | `SIGN_IDENTITY`, `TEAM_ID` | ad hoc, none |
 | Data folder, keychain item, rollback copies | `NAME` (`~/Library/Application Support/<NAME>`, `<NAME> Safe Storage`, `<NAME> Rollback`) | `Sydora` |
 
@@ -94,4 +94,4 @@ What belongs to which distribution:
 A build's data folder and keychain item are named after `NAME`. Your
 everyday build and a development build of the engine with the same `NAME`
 would share them. `sydora/dev/run.sh` always runs with its own data folder
-(`OPENARCH_DATA_DIR`), and the self-test uses "<NAME> SelfTest".
+(`SYDORA_DATA_DIR`), and the self-test uses "<NAME> SelfTest".

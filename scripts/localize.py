@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract OpenArch's UI strings and build the .lproj tables.
+"""Extract Sydora's UI strings and build the .lproj tables.
 
 Source strings are the German UI text, so the existing SwiftUI literals keep
 working as localization keys. `App/Localization/translations.tsv` holds the
@@ -8,7 +8,7 @@ translation).
 
 Mac: this script extracts the keys from the sources and writes
 App/Resources/<code>.lproj/Localizable.strings and InfoPlist.strings.
-iPhone and iPad: Xcode keeps the keys in iOS/OpenArch/Localizable.xcstrings
+iPhone and iPad: Xcode keeps the keys in iOS/Sydora/Localizable.xcstrings
 (it adds new ones when it builds); this script fills in the languages there
 and in InfoPlist.xcstrings. English already in the catalog stays as it is.
 
@@ -222,9 +222,9 @@ def interesting(path: pathlib.Path, value: str, interpolated: bool, ui: bool) ->
 
 # The shared package's messages (ShareCrypto) are looked up in the app's
 # main bundle, so the Mac's tables carry them too.
-SOURCES = (ROOT / "App" / "Sources" / "OpenArch", ROOT / "Shared" / "Sources")
+SOURCES = (ROOT / "App" / "Sources" / "Sydora", ROOT / "Shared" / "Sources")
 RESOURCES = ROOT / "App" / "Resources"
-IOS = ROOT / "iOS" / "OpenArch"
+IOS = ROOT / "iOS" / "Sydora"
 TRANSLATED = ["en", "fr", "es", "it"]
 
 
@@ -361,18 +361,18 @@ INFO_PLIST = {
         "it": "Il lettore nella barra laterale può mettere in pausa Spotify e cambiare brano.",
     },
     "NSCalendarsFullAccessUsageDescription": {
-        "en": "OpenArch shows your next meeting in the sidebar, with a button to join the call.",
-        "de": "OpenArch zeigt dein nächstes Meeting in der Sidebar, mit einem Knopf zum Beitreten.",
-        "fr": "OpenArch affiche votre prochaine réunion dans la barre latérale, avec un bouton pour rejoindre l’appel.",
-        "es": "OpenArch muestra tu próxima reunión en la barra lateral, con un botón para unirte a la llamada.",
-        "it": "OpenArch mostra la prossima riunione nella barra laterale, con un pulsante per partecipare.",
+        "en": "Sydora shows your next meeting in the sidebar, with a button to join the call.",
+        "de": "Sydora zeigt dein nächstes Meeting in der Sidebar, mit einem Knopf zum Beitreten.",
+        "fr": "Sydora affiche votre prochaine réunion dans la barre latérale, avec un bouton pour rejoindre l’appel.",
+        "es": "Sydora muestra tu próxima reunión en la barra lateral, con un botón para unirte a la llamada.",
+        "it": "Sydora mostra la prossima riunione nella barra laterale, con un pulsante per partecipare.",
     },
     "NSCalendarsUsageDescription": {
-        "en": "OpenArch shows your next meeting in the sidebar, with a button to join the call.",
-        "de": "OpenArch zeigt dein nächstes Meeting in der Sidebar, mit einem Knopf zum Beitreten.",
-        "fr": "OpenArch affiche votre prochaine réunion dans la barre latérale, avec un bouton pour rejoindre l’appel.",
-        "es": "OpenArch muestra tu próxima reunión en la barra lateral, con un botón para unirte a la llamada.",
-        "it": "OpenArch mostra la prossima riunione nella barra laterale, con un pulsante per partecipare.",
+        "en": "Sydora shows your next meeting in the sidebar, with a button to join the call.",
+        "de": "Sydora zeigt dein nächstes Meeting in der Sidebar, mit einem Knopf zum Beitreten.",
+        "fr": "Sydora affiche votre prochaine réunion dans la barre latérale, avec un bouton pour rejoindre l’appel.",
+        "es": "Sydora muestra tu próxima reunión en la barra lateral, con un botón para unirte a la llamada.",
+        "it": "Sydora mostra la prossima riunione nella barra laterale, con un pulsante per partecipare.",
     },
 }
 
@@ -398,7 +398,7 @@ def main():
     catalog = read_catalog("Localizable.xcstrings")
     keys = dict(mac_keys)
     for key in catalog_keys(catalog):
-        keys.setdefault(key, "iOS/OpenArch/Localizable.xcstrings")
+        keys.setdefault(key, "iOS/Sydora/Localizable.xcstrings")
     translations = read_translations()
     if args.list:
         for key in sorted(keys, key=lambda k: (keys[k], k)):
@@ -453,7 +453,7 @@ def main():
     info = read_catalog("InfoPlist.xcstrings")
     fill_catalog(info, INFO_PLIST_IOS)
     write_catalog("InfoPlist.xcstrings", info)
-    print(f"Filled {len(catalog_keys(catalog))} keys in iOS/OpenArch/Localizable.xcstrings ({', '.join(TRANSLATED)})")
+    print(f"Filled {len(catalog_keys(catalog))} keys in iOS/Sydora/Localizable.xcstrings ({', '.join(TRANSLATED)})")
 
 
 if __name__ == "__main__":

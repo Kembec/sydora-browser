@@ -133,20 +133,20 @@ Status on 8 Dec 2026, from this repository's files and its GitHub state.
    `gclient runhooks`. Network: chromium.googlesource.com (throttles above
    ~4 parallel fetches, `JOBS`).
 2. **The layer.** `engine/chromium/apply.sh <src>` (idempotent): copies
-   `engine/chromium/openarch` to `src/openarch` (`//openarch:core`) and the
-   bridge headers from `App/Sources/OpenArchCore/include`; copies three hook
+   `engine/chromium/sydora` to `src/sydora` (`//sydora:core`) and the
+   bridge headers from `App/Sources/SydoraCore/include`; copies three hook
    headers into `chrome/browser` and `ui/views/controls/webview`; edits 25
    Chrome files (sources, `BUILD.gn`, export/order lists) by exact-text replacement (start-up parts, app delegate
    and menus, new-tab/key/navigation/dialog/file-chooser/permission/
    context-menu/DevTools hooks, WebView, extension install UI, keychain
    key providers, Views dialogs, browser window factory); exports
-   `_OpenArchEngineMain` and the bridge's Objective-C classes from the
-   framework; links `//openarch:core` into `chrome_dll`. Each edit fails
+   `_SydoraEngineMain` and the bridge's Objective-C classes from the
+   framework; links `//sydora:core` into `chrome_dll`. Each edit fails
    with a message when Chrome's text moved: that is the per-milestone
    maintenance work.
-3. **Configure and build.** `gen` writes `out/OpenArch/args.gn` (arm64,
+3. **Configure and build.** `gen` writes `out/Sydora/args.gn` (arm64,
    release, non-component, no symbols, H.264/AAC, `OFFICIAL=1` →
-   `is_official_build`); `build` runs `autoninja -C out/OpenArch chrome`.
+   `is_official_build`); `build` runs `autoninja -C out/Sydora chrome`.
    Needs Xcode (`DEVELOPER_DIR`, default `/Applications/Xcode.app`), its
    Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`) and
    Python 3. Upstream's own figures (not measured here): ~35 GB checkout +
@@ -163,7 +163,7 @@ Status on 8 Dec 2026, from this repository's files and its GitHub state.
    re-signs every nested bundle with `SIGN_IDENTITY` (hardened runtime,
    timestamp) or ad hoc when empty.
 
-CI for it, from the workflow files (OpenArch's, kept unchanged):
+CI for it, from the workflow files (inherited, kept unchanged):
 
 | Workflow | Runners | Secrets / tokens | State in this repository |
 |---|---|---|---|

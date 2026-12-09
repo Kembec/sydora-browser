@@ -195,7 +195,7 @@ orphans=$({ pgrep -f "$APP/Contents/Frameworks" || true; } | wc -l | tr -d ' ')
 
 grep -E "\[selftest\] (BENCH|FAIL|DONE)" "$OUT/app.log" > "$OUT/bench.log" || true
 {
-  echo "scenario=$SCENARIO label=$LABEL app=$(defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null) commit=$(defaults read "$APP/Contents/Info" OpenArchCommit 2>/dev/null || echo ?)"
+  echo "scenario=$SCENARIO label=$LABEL app=$(defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null) commit=$(defaults read "$APP/Contents/Info" SydoraCommit 2>/dev/null || echo ?)"
   echo "settle=${SETTLE}s switches=$SWITCHES restores=$RESTORES cycles=$CYCLES cycle_idle=${CYCLE_IDLE}s page_mb=$PAGE_MB page_nodes=$PAGE_NODES"
   echo "machine: $(sysctl -n hw.model) $(sysctl -n hw.ncpu) cores $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, macOS $(sw_vers -productVersion)"
   echo "orphan_helpers_after_quit=$orphans"

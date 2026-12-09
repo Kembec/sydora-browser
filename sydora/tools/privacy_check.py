@@ -18,7 +18,7 @@ import sys
 import tempfile
 
 SWIFT = "App/Sources"
-ENGINE = "engine/chromium/openarch"
+ENGINE = "engine/chromium/sydora"
 GOOGLE_HOSTS = re.compile(
     r"(?<![\w.-])((?:[\w-]+\.)*(?:google\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|"
     r"gvt1\.com|gvt2\.com|doubleclick\.net|google-analytics\.com|googletagmanager\.com|youtube\.com))")
@@ -79,7 +79,7 @@ def check(root):
     engine = dict(sources(root, ENGINE, (".mm", ".cc", ".h")))
 
     # PRIV-SEARCH-1: no remote suggestions, no imposed engine, by default.
-    library = swift.get("App/Sources/OpenArch/Model/Library.swift", "")
+    library = swift.get("App/Sources/Sydora/Model/Library.swift", "")
     if not re.search(r"^\s*var searchSuggestions = false\b", library, re.M):
         problems.append("PRIV-SEARCH-1 Library.swift: remote search suggestions must default to off")
     if re.search(r"^\s*var searchEngine = SearchEngine\.google\b", library, re.M):
@@ -90,7 +90,7 @@ def check(root):
     fetch_callers = set(code.get("fetch_callers", {}))
     public_callers = set(code.get("public_fetch_callers", {}))
     authenticated = set(code.get("authenticated_callers", {}))
-    door = "App/Sources/OpenArch/Model/ChromiumFetch.swift"
+    door = "App/Sources/Sydora/Model/ChromiumFetch.swift"
     for path, text in swift.items():
         for number, found in matches(text, r"\bfetchURL\b|\bfetchPublicURL\b"):
             if path not in fetch_callers:
@@ -114,7 +114,7 @@ def check(root):
             if path not in authenticated and not path.endswith("/LiveFolders.swift"):
                 problems.append(f"PRIV-NET-1 {path}:{number}: Live Folders fetch replaced from an unregistered "
                                 "place (egress.json code.authenticated_callers)")
-    fetch = swift.get("App/Sources/OpenArch/Model/ChromiumFetch.swift", "")
+    fetch = swift.get("App/Sources/Sydora/Model/ChromiumFetch.swift", "")
     if re.search(r"OACProfile\s*=\s*\.default", fetch):
         problems.append("PRIV-NET-1 ChromiumFetch.swift: no default profile; the caller names the identity")
 
@@ -136,7 +136,7 @@ def check(root):
         for number, found in matches(text, pattern):
             problems.append(f"PRIV-ID-1 {path}:{number}: account check triggered from an unregistered place "
                             "(it must be a button the user presses; egress.json code.account_detection_triggers)")
-    accounts = swift.get("App/Sources/OpenArch/Model/GoogleAccounts.swift", "")
+    accounts = swift.get("App/Sources/Sydora/Model/GoogleAccounts.swift", "")
     if re.search(r"UserDefaults|FileManager|\.write\(to:", accounts):
         problems.append("PRIV-ID-1 GoogleAccounts.swift: account answers stay in memory only")
 
@@ -165,14 +165,14 @@ def check(root):
 
     # PRIV-CHR-1: Chromium's background services stay off: every preference
     # the registry lists is applied by ChromiumPrivacy.
-    privacy = "\n".join(line for _, line in code_lines(swift.get("App/Sources/OpenArch/Model/ChromiumPrivacy.swift", "")))
+    privacy = "\n".join(line for _, line in code_lines(swift.get("App/Sources/Sydora/Model/ChromiumPrivacy.swift", "")))
     for name in code.get("chromium_preferences", []):
         if f'"{name}"' not in privacy:
             problems.append(f"PRIV-CHR-1 ChromiumPrivacy.swift: {name} is no longer applied")
 
     # PRIV-GATE-1: the net log switch exists for self-tests only: every
     # mention of it in main.swift is inside the `if AppPaths.isSelfTest {` block.
-    main = "\n".join(line for _, line in code_lines(swift.get("App/Sources/OpenArch/main.swift", "")))
+    main = "\n".join(line for _, line in code_lines(swift.get("App/Sources/Sydora/main.swift", "")))
     start = main.find("if AppPaths.isSelfTest {")
     end = -1
     if start >= 0:
@@ -194,20 +194,20 @@ def self_test():
     clean = check(real)
     assert clean == [], clean
     mutations = [
-        ("App/Sources/OpenArch/Model/Library.swift", "var searchSuggestions = false", "var searchSuggestions = true", "PRIV-SEARCH-1"),
-        ("App/Sources/OpenArch/Model/ChromiumFetch.swift", "enum ChromiumFetch {", "enum ChromiumFetch {\n    static func x(_ p: OACProfile = .default) {}", "PRIV-NET-1"),
-        ("App/Sources/OpenArch/UI/CommandBar.swift", "import AppKit", "import AppKit\nlet leak = \"https://www.googleapis.com/x\"", "PRIV-HOST-1"),
-        ("App/Sources/OpenArch/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f() { ChromiumFetch.publicResource(URL(string: \"https://clients1.google.com/x\")!) { _ in } }", "PRIV-HOST-1"),
-        ("App/Sources/OpenArch/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc hover() { GoogleAccounts.shared.check(\"Default\") }", "PRIV-ID-1"),
-        ("App/Sources/OpenArch/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(p: OACProfile) { p.fetchURL(\"https://x\") { _, _ in } }", "PRIV-NET-1"),
-        ("App/Sources/OpenArch/main.swift", "import AppKit", "import AppKit\nlet s = \"variations-server-url\"", "PRIV-TEL-1"),
-        ("App/Sources/OpenArch/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc hover(_ id: String) { let g = GoogleAccounts.shared; g.check(id) }", "PRIV-ID-1"),
-        ("App/Sources/OpenArch/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(_ p: OACProfile) async { _ = await ChromiumFetch\n    .authenticated(URL(string: \"https://x.googleapis.com\")!, as: p) }", "PRIV-NET-1"),
-        ("App/Sources/OpenArch/UI/SidebarView.swift", "import AppKit", "import AppKit\nlet door = ChromiumFetch.self", "PRIV-NET-1"),
-        ("App/Sources/OpenArch/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f() { LiveFolders.shared.useFetch { _, _, _ in (nil, 0) } }", "PRIV-NET-1"),
-        ("App/Sources/OpenArch/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(_ o: OnboardingController, _ p: Profile) { o.checkAccounts(p) }", "PRIV-ID-1"),
-        ("App/Sources/OpenArch/Model/ChromiumPrivacy.swift", "\"signin.allowed\"", "\"signin.allowed.x\"", "PRIV-CHR-1"),
-        ("App/Sources/OpenArch/main.swift", "guard OACEngine.start(with: settings)", "if arguments.contains(\"--netlog\") {}\nguard OACEngine.start(with: settings)", "PRIV-GATE-1"),
+        ("App/Sources/Sydora/Model/Library.swift", "var searchSuggestions = false", "var searchSuggestions = true", "PRIV-SEARCH-1"),
+        ("App/Sources/Sydora/Model/ChromiumFetch.swift", "enum ChromiumFetch {", "enum ChromiumFetch {\n    static func x(_ p: OACProfile = .default) {}", "PRIV-NET-1"),
+        ("App/Sources/Sydora/UI/CommandBar.swift", "import AppKit", "import AppKit\nlet leak = \"https://www.googleapis.com/x\"", "PRIV-HOST-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f() { ChromiumFetch.publicResource(URL(string: \"https://clients1.google.com/x\")!) { _ in } }", "PRIV-HOST-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc hover() { GoogleAccounts.shared.check(\"Default\") }", "PRIV-ID-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(p: OACProfile) { p.fetchURL(\"https://x\") { _, _ in } }", "PRIV-NET-1"),
+        ("App/Sources/Sydora/main.swift", "import AppKit", "import AppKit\nlet s = \"variations-server-url\"", "PRIV-TEL-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc hover(_ id: String) { let g = GoogleAccounts.shared; g.check(id) }", "PRIV-ID-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(_ p: OACProfile) async { _ = await ChromiumFetch\n    .authenticated(URL(string: \"https://x.googleapis.com\")!, as: p) }", "PRIV-NET-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nlet door = ChromiumFetch.self", "PRIV-NET-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f() { LiveFolders.shared.useFetch { _, _, _ in (nil, 0) } }", "PRIV-NET-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(_ o: OnboardingController, _ p: Profile) { o.checkAccounts(p) }", "PRIV-ID-1"),
+        ("App/Sources/Sydora/Model/ChromiumPrivacy.swift", "\"signin.allowed\"", "\"signin.allowed.x\"", "PRIV-CHR-1"),
+        ("App/Sources/Sydora/main.swift", "guard OACEngine.start(with: settings)", "if arguments.contains(\"--netlog\") {}\nguard OACEngine.start(with: settings)", "PRIV-GATE-1"),
     ]
     for path, old, new, expected in mutations:
         with tempfile.TemporaryDirectory() as temp:

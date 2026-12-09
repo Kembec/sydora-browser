@@ -5,5 +5,5 @@
 "NSBluetoothAlwaysUsageDescription" = "Les sites web peuvent demander à utiliser vos appareils Bluetooth.";
 "NSLocationUsageDescription" = "Les sites web peuvent demander votre position.";
 "NSAppleEventsUsageDescription" = "Le lecteur de la barre latérale peut mettre Spotify en pause et passer des titres.";
-"NSCalendarsFullAccessUsageDescription" = "OpenArch affiche votre prochaine réunion dans la barre latérale, avec un bouton pour rejoindre l’appel.";
-"NSCalendarsUsageDescription" = "OpenArch affiche votre prochaine réunion dans la barre latérale, avec un bouton pour rejoindre l’appel.";
+"NSCalendarsFullAccessUsageDescription" = "Sydora affiche votre prochaine réunion dans la barre latérale, avec un bouton pour rejoindre l’appel.";
+"NSCalendarsUsageDescription" = "Sydora affiche votre prochaine réunion dans la barre latérale, avec un bouton pour rejoindre l’appel.";

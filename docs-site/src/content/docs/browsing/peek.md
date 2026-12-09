@@ -3,7 +3,7 @@ title: "Peek"
 description: "Links from pinned tabs and favorites to other sites, and ⇧-clicked links, open in a card over the page, which you can close, reopen, turn into a tab or put beside the tab."
 ---
 
-Pinned tabs and favorites are places you come back to, so they keep their page. When you click a link in one that leads to another site, OpenArch opens it in a card over the page instead, as Arc's Peek did. Read it, then close the card and you are back where you were. If the page is worth keeping, turn the card into a tab.
+Pinned tabs and favorites are places you come back to, so they keep their page. When you click a link in one that leads to another site, Sydora opens it in a card over the page instead, as Arc's Peek did. Read it, then close the card and you are back where you were. If the page is worth keeping, turn the card into a tab.
 
 ## When a link opens in Peek
 

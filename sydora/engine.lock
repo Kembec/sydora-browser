@@ -5,10 +5,10 @@
 # live. To move the pin: the Chromium update protocol, sydora/docs/ENGINE.md.
 CHROMIUM_VERSION=158.0.8127.91
 ENGINE_TAG=engine-158.0.8127.91-e6e4191d0b74
-ENGINE_ARCHIVE=openarch-engine-158.0.8127.91-macos-arm64.zip
+ENGINE_ARCHIVE=sydora-engine-158.0.8127.91-macos-arm64.zip
 ENGINE_SHA256=326ae6b3130da502622d43a075af0ead3b75a86b538fa12c4a3e5c1d984defbe
 # Who built these bytes: sydora-ci (chromium-engine.yml), local:<machine>,
-# or, for the 158 transition copies only, the CI of the project Sydora is
-# based on (openarch-ci).
-ENGINE_BUILT_BY=openarch-ci
+# or, for the 158 transition copies only, the CI of the project Sydora
+# started from (inherited-ci).
+ENGINE_BUILT_BY=inherited-ci
 ENGINE_REPO=Kembec/sydora-browser

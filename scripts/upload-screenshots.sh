@@ -14,7 +14,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 : "${ASC_KEY_ID:?set ASC_KEY_ID to the ID of the API key}"
 : "${ASC_ISSUER_ID:?set ASC_ISSUER_ID to the issuer ID shown above the team keys}"
 key="${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8}"
-version="${APP_VERSION:-$(grep -m1 -oE 'MARKETING_VERSION = [^;]+' "$root/iOS/OpenArch.xcodeproj/project.pbxproj" | cut -d' ' -f3)}"
+version="${APP_VERSION:-$(grep -m1 -oE 'MARKETING_VERSION = [^;]+' "$root/iOS/Sydora.xcodeproj/project.pbxproj" | cut -d' ' -f3)}"
 shots="$root/build/app-store/screenshots"
 [ -f "$key" ] || { echo "No API key at $key" >&2; exit 1; }
 
@@ -45,7 +45,7 @@ PY
 echo "Uploading $(ls "$work/screenshots/de-DE" | wc -l | tr -d ' ') screenshots to version $version"
 LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 fastlane deliver \
   --api_key_path "$work/api_key.json" \
-  --app_identifier at.pfaffenbauer.openarch --platform ios --app_version "$version" \
+  --app_identifier dev.sydora.kembec.ios --platform ios --app_version "$version" \
   --screenshots_path "$work/screenshots" --overwrite_screenshots true \
   --skip_binary_upload true --skip_metadata true --skip_app_version_update true \
   --submit_for_review false --run_precheck_before_submit false --force true

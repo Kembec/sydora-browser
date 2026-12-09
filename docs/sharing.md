@@ -1,13 +1,13 @@
 # Sharing bookmarks without an account
 
-OpenArch shares a pinned folder or a space's pinned tabs as a link. There is
+Sydora shares a pinned folder or a space's pinned tabs as a link. There is
 no account, no login and no address book. The link itself is the permission:
 whoever has it can read what it shows, nobody else can, and that includes the
 server that passes live shares on. Only the device that made a share can
 change it.
 
-The same format is used by OpenArch for Mac, OpenArch for iPhone and iPad, the
-web page at `openarch.app/s/` (for people without OpenArch) and the relay.
+The same format is used by Sydora for Mac, Sydora for iPhone and iPad, the
+web page at `shtrl.ink/s/` (for people without Sydora) and the relay.
 
 ## Two kinds of links
 
@@ -15,7 +15,7 @@ web page at `openarch.app/s/` (for people without OpenArch) and the relay.
   involved; the link does not change later. Good for a handful of links in a
   chat or by AirDrop.
 - **Live** ("Aktuell halten"). The link holds a share ID and the key. The
-  encrypted, signed bookmarks lie on the relay (`share.openarch.app`, or your
+  encrypted, signed bookmarks lie on the relay (`shtrl.ink`, or your
   own). Changes on the sharing Mac or iPhone reach everyone who added the
   share, every few minutes. Good for keeping your iPhone in step with your
   Mac, or a team folder.
@@ -81,8 +81,8 @@ header). Writers use `0x01`.
 `blob = nonce (12 bytes) ‖ ciphertext ‖ tag (16 bytes)`, AES-256-GCM with the
 32-byte content key and this associated data (ASCII):
 
-- snapshot: `openarch-share-v1 snapshot`
-- live: `openarch-share-v1 live <id> <version>` (version in decimal)
+- snapshot: `sydora-share-v1 snapshot`
+- live: `sydora-share-v1 live <id> <version>` (version in decimal)
 
 ### Live shares: keys, ID, envelope
 
@@ -96,7 +96,7 @@ The relay stores one envelope per ID:
 ```
 
 `sig` is the Ed25519 signature over the ASCII string
-`openarch-share-v1 put <id> <version> <blob>`, where `<blob>` is the base64url
+`sydora-share-v1 put <id> <version> <blob>`, where `<blob>` is the base64url
 text exactly as in the envelope. `version` is an integer from 1 to 2^53 − 1 and
 grows with every upload.
 
@@ -104,14 +104,14 @@ grows with every upload.
 
 `salt` is 16 random bytes; `wrapKey = PBKDF2-HMAC-SHA256(NFC(password), salt,
 600000 rounds, 32 bytes)`; `wrapped = AES-256-GCM(wrapKey, content key,
-associated data "openarch-share-v1 key")` as `nonce ‖ ciphertext ‖ tag`
+associated data "sydora-share-v1 key")` as `nonce ‖ ciphertext ‖ tag`
 (60 bytes).
 
 ### Link
 
 ```
-https://openarch.app/s/#<fragment>
-openarch://share#<fragment>                 (opens the app directly)
+https://shtrl.ink/s/#<fragment>
+sydora://share#<fragment>                 (opens the app directly)
 
 fragment = "1" "." mode "." locator "." keyslot [ "." relay ]
 mode     = "l"                                  live
@@ -127,11 +127,11 @@ The relay base URL is `https` (or `http` on `localhost`, for testing), has
 no user, query or fragment, and is written without a trailing slash.
 
 Example (live, default relay):
-`https://openarch.app/s/#1.l.Qm9vb2tzaGFyZTEyMzQ1Ng.kAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`
+`https://shtrl.ink/s/#1.l.Qm9vb2tzaGFyZTEyMzQ1Ng.kAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`
 
 ## Relay API
 
-Base URL: `https://share.openarch.app` (or your own, see `relay/`).
+Base URL: `https://shtrl.ink` (or your own, see `relay/`).
 
 - `GET /v1/shares/<id>`: `200` with the envelope, `304` if `If-None-Match`
   names the current version (ETag `"<version>"`), `404` unknown, `410` ended.
@@ -140,7 +140,7 @@ Base URL: `https://share.openarch.app` (or your own, see `relay/`).
   stored one. `200 {"version": n}`; `400` malformed, `403` bad signature or
   ID, `409` version not higher, `410` ended, `413` larger than 256 KiB.
 - `DELETE /v1/shares/<id>`: body `{ "version": n, "sig": "…" }`, `sig` over
-  `openarch-share-v1 delete <id> <n>` with `n` higher than the stored version.
+  `sydora-share-v1 delete <id> <n>` with `n` higher than the stored version.
   The relay keeps a marker with that version, so old uploads cannot bring the
   share back. `200`; `404` unknown, other errors as for `PUT`.
 - Every response has `Cache-Control: no-store` and

@@ -21,13 +21,13 @@ Each entry is a tab with the pull request's or issue's title, in the order GitHu
 
 ## Signed in as the space
 
-OpenArch asks github.com the way the site asks itself, with the cookies of the space's [profile](/sidebar/spaces/#profiles). So the folder shows what you see on GitHub when you are signed in there in that space. A work space and a private space with different profiles can each have live folders for a different GitHub account.
+Sydora asks github.com the way the site asks itself, with the cookies of the space's [profile](/sidebar/spaces/#profiles). So the folder shows what you see on GitHub when you are signed in there in that space. A work space and a private space with different profiles can each have live folders for a different GitHub account.
 
 If that profile is not signed in to GitHub, the folder shows **Bei GitHub anmelden** (sign in to GitHub). Click it to open GitHub's sign-in page, sign in, and the folder fills at its next refresh.
 
 ## Refreshing
 
-Every live folder refreshes when OpenArch starts and then every five minutes. To refresh one now, rest the pointer on it and click the round arrow, or right-click it and choose **Jetzt aktualisieren**.
+Every live folder refreshes when Sydora starts and then every five minutes. To refresh one now, rest the pointer on it and click the round arrow, or right-click it and choose **Jetzt aktualisieren**.
 
 What changes in the folder:
 

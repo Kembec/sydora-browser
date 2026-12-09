@@ -10,7 +10,7 @@ version after <from> up to and including <to>: one line per CVE,
 {"cves": [{"id", "severity", "title", "post"}], "max": "<severity>" | null}.
 
 A post names its version first, "158.0.8127.88/.89 for Windows/Mac": its
-lowest one counts, so the post of the version OpenArch already runs on does
+lowest one counts, so the post of the version Sydora already runs on does
 not count again. Chrome lists the CVEs of a version only in its stable post,
 which comes a day or so after the version: until then a version may show
 none.

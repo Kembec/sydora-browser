@@ -27,8 +27,8 @@ per other theme (`App/Resources/AppIcons/`, up to 512 px, for the Dock),
 the mark layer the "Space color" icon draws on its tile, and the web icons.
 The app draws nothing from SVG at run time. Its icon choice, the
 space-colored icon and the daily theme are in
-`App/Sources/OpenArch/Model/AppIcons.swift`; the Dock keeps the choice
-while the app is closed through `App/Sources/OpenArchDockTile`, and the
+`App/Sources/Sydora/Model/AppIcons.swift`; the Dock keeps the choice
+while the app is closed through `App/Sources/SydoraDockTile`, and the
 signed bundle is never changed.
 
 Change an icon: edit its SVG, render the PNGs (e.g. `rsvg-convert -w 512

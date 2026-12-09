@@ -3,13 +3,13 @@ title: "Tabs: previews, sleep and the archive"
 description: "Preview a tab by resting the pointer on it, let unused tabs sleep, and find closed and archived tabs again with ⇧⌘T and the archive."
 ---
 
-OpenArch keeps the sidebar tidy for you, as Arc did. Today tabs you stop using go to the archive, tabs you have not looked at in a while give their memory back, and anything that went away can come back. This page covers those, and the preview you get by resting the pointer on a tab.
+Sydora keeps the sidebar tidy for you, as Arc did. Today tabs you stop using go to the archive, tabs you have not looked at in a while give their memory back, and anything that went away can come back. This page covers those, and the preview you get by resting the pointer on a tab.
 
 ## Tab previews
 
 Rest the pointer on a tab in the sidebar for a moment. A card opens beside the sidebar with a picture of the page, its title and its address. Move down the list and the card switches to the next tab at once. For a pull request in a [live folder](/sidebar/live-folders/), it also shows the checks, in GitHub's words.
 
-The picture is the page as you last saw it. OpenArch takes a new one when you leave a tab, and when the preview opens on a tab whose page is loaded, even in the background. Until there is a picture, the card shows the site's icon, and for a tab without a loaded page **Nicht geladen** (not loaded) or **Schläft** (asleep). The pictures are kept in memory only, so after a restart they come back one tab at a time.
+The picture is the page as you last saw it. Sydora takes a new one when you leave a tab, and when the preview opens on a tab whose page is loaded, even in the background. Until there is a picture, the card shows the site's icon, and for a tab without a loaded page **Nicht geladen** (not loaded) or **Schläft** (asleep). The pictures are kept in memory only, so after a restart they come back one tab at a time.
 
 There is no preview for the tab in front, for favorites, or while the sidebar floats over the page.
 
@@ -41,7 +41,7 @@ Turn this off under **Settings › Allgemein › Tabs › Chat und Mail wach hal
 
 ## Today tabs go to the archive
 
-Today tabs you have not used for 12 hours move to the archive by themselves, as in Arc. Pinned tabs and favorites never do. The tab in front and any tab on screen stay, however old. OpenArch checks once a minute.
+Today tabs you have not used for 12 hours move to the archive by themselves, as in Arc. Pinned tabs and favorites never do. The tab in front and any tab on screen stay, however old. Sydora checks once a minute.
 
 Set the time under **Settings › Allgemein › Tabs › Tabs unter dem Strich archivieren**: **nach 12 Stunden** (the default), **nach 24 Stunden**, **nach 7 Tagen**, **nach 30 Tagen** or **nie** (never).
 

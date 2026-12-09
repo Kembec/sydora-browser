@@ -18,7 +18,7 @@ der Sidebar**:
 | --- | --- |
 | **Agent-Chats** | Turns agent chats and the Agents view on |
 | **Ordner für neue Chats** (Folder for new chats) | Where new chats work; your home folder unless you choose another with **Wählen …** |
-| **Claude Code** | Where OpenArch found `claude` ("Gefunden: …"), or how to install it; **Erneut suchen** (Search again) after installing |
+| **Claude Code** | Where Sydora found `claude` ("Gefunden: …"), or how to install it; **Erneut suchen** (Search again) after installing |
 
 While they are off, **Ablage › Neuer Agent-Chat** and <kbd>⌃0</kbd> open this
 settings page instead.
@@ -59,7 +59,7 @@ this chat and tells the agent to carry on. One click allows:
 
 - for a command, every command that starts with the same program, such as all
   `npm` commands;
-- for the browser, all of OpenArch's browser control;
+- for the browser, all of Sydora's browser control;
 - otherwise the tool, such as changing files.
 
 The chat keeps what you allowed.
@@ -77,9 +77,9 @@ worked on; a click opens what came back. Links in answers open as new tabs.
 
 The chat goes on working while you are in other tabs. Its row in the sidebar
 shows a turning wheel while it works and a dot once it has answered while you
-were elsewhere. If OpenArch is not in front, its Dock icon bounces once.
+were elsewhere. If Sydora is not in front, its Dock icon bounces once.
 
-With [AI control](/ai/ai-control/) on, the agent also gets OpenArch's tabs as
+With [AI control](/ai/ai-control/) on, the agent also gets Sydora's tabs as
 tools; those steps are titled "Browser: …".
 
 ## The panel beside the chat
@@ -96,7 +96,7 @@ works with. The button at the right of the header shows or hides it.
 | **Ausgabe** (Output) | the last five commands and what they printed |
 
 The panel reads the folder again after each run and every ten seconds while it
-is open. OpenArch does not choose a model; the chat uses the one Claude Code
+is open. Sydora does not choose a model; the chat uses the one Claude Code
 uses with your settings.
 
 ## Closing and keeping chats
@@ -104,11 +104,11 @@ uses with your settings.
 Under the line, closing a chat (its ×, or <kbd>⌘W</kbd>) deletes it with its
 messages; there is no archive for chats. To keep one, pin it: right-click ›
 **Anheften (⌘D)**. "Heute aufräumen" leaves agent chats where they are. If a
-chat is still at work, OpenArch asks first.
+chat is still at work, Sydora asks first.
 
 Claude Code keeps the session itself, so a deleted chat still shows in the
 Agents view and can be continued from there. Messages are saved in
-`~/Library/Application Support/OpenArch/Agents/`, one file per chat.
+`~/Library/Application Support/Sydora/Agents/`, one file per chat.
 
 ## The Agents view
 
@@ -119,8 +119,8 @@ space, or press <kbd>⌃0</kbd> again, to go back.
 
 The list shows every agent chat, from all spaces, and every Claude Code session
 on this Mac from the last 30 days, read from Claude Code's transcripts in
-`~/.claude/projects` (or in `CLAUDE_CONFIG_DIR`, if OpenArch's environment has
-it). OpenArch's own runs (page chats, the Morning Brief,
+`~/.claude/projects` (or in `CLAUDE_CONFIG_DIR`, if Sydora's environment has
+it). Sydora's own runs (page chats, the Morning Brief,
 tidying) are left out. It updates every 30 seconds while agent chats are on,
 and every eight seconds while you look at it.
 
@@ -166,9 +166,9 @@ Right-click a line for **Als Agent-Chat öffnen**, **Im Terminal fortsetzen**
 ## What Claude gets and what it may do
 
 Every message is one run of Claude Code on your own login, in the chat's
-folder, continuing the chat's session. OpenArch adds a short note that it is a
-chat in OpenArch's sidebar working in that folder. What it may do is the
+folder, continuing the chat's session. Sydora adds a short note that it is a
+chat in Sydora's sidebar working in that folder. What it may do is the
 setting above, plus what you allowed in the chat; with AI control on, it also
-gets OpenArch's browser tools.
+gets Sydora's browser tools.
 
-How the runs work in detail: [How OpenArch talks to Claude](/ai/how-it-works/).
+How the runs work in detail: [How Sydora talks to Claude](/ai/how-it-works/).

@@ -1,4 +1,4 @@
-// OpenArch's share relay (docs/sharing.md): keeps one signed, encrypted
+// Sydora's share relay (docs/sharing.md): keeps one signed, encrypted
 // envelope per share ID. It cannot read a share (the key is only in the
 // link) and cannot change one (only the owner's Ed25519 key signs). No
 // accounts, no cookies, and request bodies are never logged.
@@ -133,7 +133,7 @@ async function put(storage, id, request) {
     return error(400, "malformed envelope");
   }
   if (await idFor(publicKey) !== id) return error(403, "the share ID is not this key's");
-  if (!(await verify(publicKey, signature, `openarch-share-v1 put ${id} ${version} ${blob}`))) {
+  if (!(await verify(publicKey, signature, `sydora-share-v1 put ${id} ${version} ${blob}`))) {
     return error(403, "bad signature");
   }
   const record = await storage.get(id);
@@ -155,7 +155,7 @@ async function remove(storage, id, request) {
   if (!record) return error(404, "no such share");
   if (record.ended) return error(410, "sharing has ended");
   const publicKey = b64uDecode(record.envelope.pk, 32);
-  if (!(await verify(publicKey, signature, `openarch-share-v1 delete ${id} ${version}`))) {
+  if (!(await verify(publicKey, signature, `sydora-share-v1 delete ${id} ${version}`))) {
     return error(403, "bad signature");
   }
   if (version <= record.envelope.version) return error(409, `version must be higher than ${record.envelope.version}`);
@@ -167,7 +167,7 @@ export async function handle(request, storage) {
   const { pathname } = new URL(request.url);
   if (request.method === "OPTIONS") return respond(204, null);
   if (pathname === "/") {
-    return request.method === "GET" ? respond(200, "OpenArch share relay\n") : error(405, "method not allowed");
+    return request.method === "GET" ? respond(200, "Sydora share relay\n") : error(405, "method not allowed");
   }
   const match = /^\/v1\/shares\/([^/]+)$/.exec(pathname);
   if (!match) return error(404, "not found");

@@ -5,5 +5,5 @@
 "NSBluetoothAlwaysUsageDescription" = "Websites können nach der Verwendung deiner Bluetooth-Geräte fragen.";
 "NSLocationUsageDescription" = "Websites können nach deinem Standort fragen.";
 "NSAppleEventsUsageDescription" = "Der Player in der Sidebar kann Spotify pausieren und Titel überspringen.";
-"NSCalendarsFullAccessUsageDescription" = "OpenArch zeigt dein nächstes Meeting in der Sidebar, mit einem Knopf zum Beitreten.";
-"NSCalendarsUsageDescription" = "OpenArch zeigt dein nächstes Meeting in der Sidebar, mit einem Knopf zum Beitreten.";
+"NSCalendarsFullAccessUsageDescription" = "Sydora zeigt dein nächstes Meeting in der Sidebar, mit einem Knopf zum Beitreten.";
+"NSCalendarsUsageDescription" = "Sydora zeigt dein nächstes Meeting in der Sidebar, mit einem Knopf zum Beitreten.";

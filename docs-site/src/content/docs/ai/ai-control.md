@@ -1,9 +1,9 @@
 ---
 title: "AI control"
-description: "Open Chrome's DevTools protocol on this Mac so that Claude Code and other agents can drive OpenArch's real tabs."
+description: "Open Chrome's DevTools protocol on this Mac so that Claude Code and other agents can drive Sydora's real tabs."
 ---
 
-AI control lets an agent use OpenArch itself: open pages, click, fill in
+AI control lets an agent use Sydora itself: open pages, click, fill in
 forms, take screenshots, and read a page's console and network requests, in
 your real tabs and signed in as you. It is meant for Claude Code, and works for
 anything else that speaks Chrome's DevTools protocol, such as Playwright or
@@ -15,8 +15,8 @@ can use it.
 1. Open **Settings › KI** and find the section **KI-Steuerung** (AI control).
 2. Turn on **KI-Steuerung erlauben** (Allow AI control).
 3. Leave **Port** at 9222, or enter another.
-4. OpenArch opens the port at launch, so the settings now say "Wird nach einem
-   Neustart von OpenArch aktiv." (Takes effect after a restart). Click **Jetzt
+4. Sydora opens the port at launch, so the settings now say "Wird nach einem
+   Neustart von Sydora aktiv." (Takes effect after a restart). Click **Jetzt
    neu starten** (Restart now).
 
 Afterwards the settings show "Aktiv auf 127.0.0.1:9222". Turning it off, or
@@ -35,22 +35,22 @@ narrow for it, an orange dot on the sidebar button takes its place.
 the command to run once in Terminal, with a button **Kopieren**:
 
 ```sh
-claude mcp add openarch -- npx -y chrome-devtools-mcp@latest --browser-url=http://127.0.0.1:9222
+claude mcp add sydora -- npx -y chrome-devtools-mcp@latest --browser-url=http://127.0.0.1:9222
 ```
 
 It adds Google's MCP server `chrome-devtools-mcp` to Claude Code under the name
-`openarch`, pointed at OpenArch's port. The port in the command follows the
+`sydora`, pointed at Sydora's port. The port in the command follows the
 **Port** field. The server is started with `npx`, so it needs Node.js on the
 Mac.
 
 :::note
 `claude mcp add` adds a server for the folder you run it in. For Claude Code to
 have it in every folder, add `--scope user`:
-`claude mcp add --scope user openarch -- npx -y chrome-devtools-mcp@latest --browser-url=http://127.0.0.1:9222`
+`claude mcp add --scope user sydora -- npx -y chrome-devtools-mcp@latest --browser-url=http://127.0.0.1:9222`
 :::
 
-[Agent chats](/ai/agent-chats/) and [page chats](/ai/page-chat/) in OpenArch
-do not need this command: while AI control is on, OpenArch gives every run of
+[Agent chats](/ai/agent-chats/) and [page chats](/ai/page-chat/) in Sydora
+do not need this command: while AI control is on, Sydora gives every run of
 theirs the same server itself.
 
 ## What an agent can do with it
@@ -62,10 +62,10 @@ profiles, signed in wherever you are signed in. This is what makes it useful
 for testing a page you are building locally, or for a task on a site that needs
 your login.
 
-In OpenArch's own chats, these steps show as "Browser: …". Unless a chat is set
+In Sydora's own chats, these steps show as "Browser: …". Unless a chat is set
 to **Alles erlauben** (Allow everything), its first browser step is refused and
 shows "Browser-Steuerung nicht erlaubt" with **Erlauben und weiter** (Allow and
-continue), which allows OpenArch's browser control for that chat. A page chat
+continue), which allows Sydora's browser control for that chat. A page chat
 is told to use the browser only when you ask it to do something in a tab.
 
 Other tools that speak the DevTools protocol, such as Playwright or Puppeteer,
@@ -85,12 +85,12 @@ The antenna in the sidebar is there so that you see when the port is open.
 ## What Claude gets and what it may do
 
 With AI control, an agent can see whatever your tabs show and do what you can
-do in them. Agent chats and page chats get OpenArch's browser server only while
+do in them. Agent chats and page chats get Sydora's browser server only while
 AI control is on, and what a chat may do without asking is set per chat.
 
-OpenArch does not give the server to the [Morning Brief](/ai/morning-brief/)
+Sydora does not give the server to the [Morning Brief](/ai/morning-brief/)
 or to [tidying tabs](/ai/tidy-tabs/). If you added it to Claude Code with
 `--scope user`, though, the Morning Brief sees it like any other connector and
 may use the tools whose names say they read, such as listing the tabs.
 
-How the runs work in detail: [How OpenArch talks to Claude](/ai/how-it-works/).
+How the runs work in detail: [How Sydora talks to Claude](/ai/how-it-works/).
