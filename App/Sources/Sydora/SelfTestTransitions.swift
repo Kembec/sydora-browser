@@ -20,7 +20,7 @@ extension SelfTest {
         wakeChecks(tabs) {
             self.snapshotChecks(tabs) {
                 for tab in tabs { self.browser.close(tab) }
-                done()
+                self.middleClickChecks(then: done)
             }
         }
     }
