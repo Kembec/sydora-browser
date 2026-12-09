@@ -15,11 +15,15 @@ pin automatically.
 
 ### 1. Detect
 
-`sydora/scripts/check-chromium.sh` compares Chrome stable for Mac
-(chromiumdash) with `CHROMIUM_VERSION` in `engine.lock` and reads the
-security fixes in between (`scripts/chrome-cves.py`, Chrome Releases blog).
-`sydora-chromium-watch.yml` runs it daily and keeps one open issue
-"Chromium update" with the facts.
+`sydora/scripts/check-chromium-security.sh` compares `CHROMIUM_VERSION` in
+`engine.lock` with Chrome stable for Mac (Google's VersionHistory API) and
+lists every security fix the pin lacks, with its severity, in-the-wild
+flag and deadline (Chrome Releases blog); how it computes this is in
+[ENGINE-SECURITY.md](ENGINE-SECURITY.md). `sydora-security-watch.yml` runs
+it every 6 hours and keeps one open issue "Engine security skew" while a
+target is breached (and one "Engine security watch cannot determine
+status" if the check itself fails). For a quick look at the CVEs between
+two versions: `scripts/chrome-cves.py <from> <to>`.
 
 ### 2. Classify
 
@@ -38,15 +42,16 @@ urgent case that applies wins):
 | any other security fix (High, Medium, Low, or no severity given) | 72 hours |
 | a newer stable milestone, with no security fix | 7 days |
 
-`check-chromium.sh` reports the highest severity; whether a fix is
-exploited in the wild is stated in the Chrome Releases post ("Google is
-aware that an exploit for CVE-… exists in the wild"): read it for every
-update. Any security fix is worth an update, even a patch-only version.
+`check-chromium-security.sh` reports each missing fix's class and
+deadline, including whether Google says it is exploited in the wild ("an
+exploit for CVE-… exists in the wild"); still read the Chrome Releases
+post for every update. Any security fix is worth an update, even a patch-only version.
 
 These are targets, not guarantees: a CI build takes a day or more, so 24
 and 48 hours are realistic for patch versions (the layer applies
 unchanged) or a local build. A major version that needs hook work can miss
-them; then say so in the "Chromium update" issue with the expected date.
+them; then say so in the "Engine security skew" issue with the expected
+date.
 
 ### 3. Branch
 
@@ -125,8 +130,7 @@ refuses any byte that does not match `ENGINE_SHA256`.
 ### 9. Land and release
 
 Pull request (`fix(engine): Chromium <version>`, with the CVE summary in
-the description and a link that closes the "Chromium update" issue), CI
-green, merge, then `sydora/scripts/release.sh`. Private forks pick it up
+the description), CI green, merge, then `sydora/scripts/release.sh`. Private forks pick it up
 with `git fetch public && git merge public/main`.
 
 ## Requirements and options for the build

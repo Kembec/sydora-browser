@@ -10,8 +10,8 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
   **229 CVEs: 21 Critical, 182 High**, 21 Medium, 5 Low.
 - Lifted by building Sydora's own 159 engine: a major version with
   Critical fixes, so 48 hours (24 if one is exploited) under the
-  [Chromium update protocol](ENGINE.md). `sydora-chromium-watch.yml` keeps
-  the "Chromium update" issue open until it is pinned.
+  [Chromium update protocol](ENGINE.md). `sydora-security-watch.yml` keeps
+  the "Engine security skew" issue open until it is pinned.
 
 ## Swift 6.2.3 (Xcode 26.2) and the release configuration
 

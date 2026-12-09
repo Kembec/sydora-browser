@@ -73,7 +73,7 @@ repository's changes into it, is described in
 | `scripts/memory-bench.sh` | Memory benchmark over a list of sites. |
 | `scripts/cdp.py` | Talk to a running Sydora over the DevTools protocol. |
 | `sydora/scripts/update.sh` | Install, verify, update and roll back signed releases. |
-| `sydora/scripts/check-chromium.sh` | Newer Chrome stable for Mac and its security fixes vs. the pinned engine. |
+| `sydora/scripts/check-chromium-security.sh` | Security fixes the pinned engine lacks against Chrome stable for Mac, and their deadlines. |
 
 ## Layout
 
