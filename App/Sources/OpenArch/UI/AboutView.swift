@@ -41,11 +41,13 @@ final class AboutWindowController {
     }
 }
 
-/// The tunnel icon's colors, and the night around it.
-private let nightColor = Color(red: 0.035, green: 0.06, blue: 0.045)
-private let greenColor = Color(red: 0.333, green: 0.722, blue: 0.376)
-private let mintColor = Color(red: 0.561, green: 0.859, blue: 0.6)
-private let orangeColor = Color(red: 0.94, green: 0.54, blue: 0.24)
+/// The Kinetic mark's colors (sydora/brand/tokens.json), and the night
+/// around them: ink, aqua, the aqua fold's highlight, citron. The names
+/// stay those of the tunnel's first colors.
+private let nightColor = Color(red: 0x1E / 255, green: 0x15 / 255, blue: 0x13 / 255)
+private let greenColor = Color(red: 0x7D / 255, green: 0xD6 / 255, blue: 0xD9 / 255)
+private let mintColor = Color(red: 0xB0 / 255, green: 0xEC / 255, blue: 0xEA / 255)
+private let orangeColor = Color(red: 0xD9 / 255, green: 0xDC / 255, blue: 0x3A / 255)
 
 struct AboutView: View {
     static let night = nightColor
@@ -128,8 +130,7 @@ struct AboutView: View {
             .multilineTextAlignment(.center)
             HStack(spacing: 10) {
                 AboutLink(title: "GitHub", symbol: "chevron.left.forwardslash.chevron.right",
-                          url: "https://github.com/dpfaffenbauer/OpenArch")
-                AboutLink(title: "openarch.app", symbol: "globe", url: "https://openarch.app")
+                          url: "https://github.com/" + Brand.repository)
             }
             Text("Open Source unter der MIT-Lizenz · mit Chromium gebaut")
                 .font(.system(size: 11))

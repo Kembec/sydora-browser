@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "about": "The built-in extension's privileges (App/Resources/BuiltinExtensions/openarch/manifest.json), each with why it is needed. check-security-standard.sh fails when the manifest asks for anything not listed here, or loses something listed (keep the two in step). Widening needs a review of the reason.",
+  "manifest": "App/Resources/BuiltinExtensions/openarch/manifest.json",
+  "permissions": {
+    "tabs": "Reload a Netflix/Disney+ tab after the protected-video script is (un)registered. Candidate for removal: tabs.reload and tabs.onUpdated's audible state work without it.",
+    "scripting": "Report a tab's audible/muted state into its console (background.js) and register the protected-video script while that setting is on."
+  },
+  "host_permissions": {
+    "<all_urls>": "scripting.executeScript into any tab for the sidebar's audio indicator. Residual risk: a compromise of this extension reaches every page; it has no network or storage permissions and loads no remote code."
+  },
+  "content_scripts": [
+    {"js": ["protected-video-relay.js"], "matches": ["https://www.netflix.com/*", "https://www.disneyplus.com/*"], "world": "ISOLATED", "reason": "Tells the background which pages want the FairPlay player."},
+    {"js": ["fairplay.js"], "matches": ["https://open.spotify.com/*"], "world": "MAIN", "reason": "Spotify playback through Apple's FairPlay player; MAIN world because it replaces the page's EME objects."},
+    {"js": ["media-session.js"], "matches": ["<all_urls>"], "world": "MAIN", "reason": "Reads which Media Session actions a page registered, for the sidebar's controls. MAIN world: the handlers live there. Sends only action names."},
+    {"js": ["media.js"], "matches": ["<all_urls>"], "world": "ISOLATED", "reason": "What plays in a tab (title, artist) for the sidebar."},
+    {"js": ["protected-content.js"], "matches": ["<all_urls>"], "world": "MAIN", "reason": "Notes DRM-protected media in every frame so the sidebar can switch it to WebKit; all_frames and about:blank because players live in iframes."},
+    {"js": ["capture.js", "call.js"], "matches": ["<all_urls>"], "world": "MAIN", "reason": "Which tabs share the screen or are in a call, for the sidebar's indicators."}
+  ]
+}

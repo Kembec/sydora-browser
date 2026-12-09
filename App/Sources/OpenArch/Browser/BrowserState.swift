@@ -7,12 +7,18 @@ import Observation
 final class BrowserState {
     var space: Space
     /// The focused tab. In a split view, the focused side.
-    var activeItem: Item?
+    var activeItem: Item? {
+        didSet { if oldValue !== activeItem { rows.setActive(activeItem?.id) } }
+    }
+    /// Sydora: each sidebar row's own view of the selection (SidebarRowStates).
+    @ObservationIgnored let rows = SidebarRowStates()
     var sidebarVisible = true
     /// Item being renamed inline in the sidebar.
     var renamingItemID: UUID?
     /// Sidebar rows selected with ⇧- or ⌘⇧-click (SidebarSelection).
-    var selection: [UUID] = []
+    var selection: [UUID] = [] {
+        didSet { rows.setSelection(selection) }
+    }
     /// Where a ⇧-click range starts: the row clicked last.
     @ObservationIgnored var selectionAnchorID: UUID?
     /// The closed folder whose tabs show beside it (FolderPreview).
@@ -40,10 +46,15 @@ final class BrowserState {
     /// flying into the button.
     @ObservationIgnored var libraryButtonFrame = CGRect.zero
     @ObservationIgnored var sidebarFrame = CGRect.zero
+    /// Sydora: where each space's sidebar was scrolled to (SpaceScroll).
+    @ObservationIgnored var sidebarScroll: [UUID: CGFloat] = [:]
 
     init(space: Space) {
         self.space = space
     }
+
+    /// Rows marked active, for the self-test (one at most).
+    var activeRowIDs: [UUID] { rows.activeIDs }
 
     /// The tab or split shown in the content area.
     var shownItem: Item? {

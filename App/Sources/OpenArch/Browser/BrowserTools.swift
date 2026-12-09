@@ -1,6 +1,7 @@
 import AppKit
 import Network
 import OpenArchCore
+import SydoraSecurity
 
 /// OpenArch's own browser tools for page chats (⌘E): a small MCP server
 /// (Streamable HTTP, JSON answers) on 127.0.0.1. Every chat gets an address
@@ -9,14 +10,26 @@ import OpenArchCore
 /// open addresses, click, type, go back. Unlike AI control, no DevTools
 /// port opens for other programs and nothing needs Node.
 ///
-/// Reading, looking and scrolling are allowed in every chat (`readingTools`). Everything else is
+/// Reading and scrolling are allowed in every chat (`readingTools`). Everything else is
 /// refused until the chat allows "Browser-Steuerung" once.
+///
+/// Sydora: the agent security gateway. The server enforces that itself
+/// (SydoraSecurity.AgentPolicy), not only claude's --allowedTools: unknown
+/// tools are denied, acting needs the chat's grant, agents never open
+/// non-web addresses (javascript:, file:, the browser's own pages) or type
+/// into password, one-time-code and card fields, page text reaches the
+/// model marked as untrusted data, requests from browser contexts or with a
+/// foreign Host are refused, the chat's address goes to claude in a private
+/// file instead of on its command line, and every call is written to a
+/// local audit log without secrets (agent-audit.jsonl).
 @MainActor
 final class BrowserTools {
     static let shared = BrowserTools()
     nonisolated static let server = "openarch_tabs"
     /// Tools that only read, allowed without asking.
-    nonisolated static let readingTools = ["list_tabs", "read_page", "screenshot", "scroll"].map { "mcp__\(server)__\($0)" }
+    // Sydora: no screenshot here: a picture shows what read_page redacts,
+    // so it asks for browser control like acting does (AgentPolicy).
+    nonisolated static let readingTools = ["list_tabs", "read_page", "scroll"].map { "mcp__\(server)__\($0)" }
 
     private var listener: NWListener?
     private(set) var port: UInt16?
@@ -47,9 +60,40 @@ final class BrowserTools {
         return (try? JSONSerialization.data(withJSONObject: config)).map { String(decoding: $0, as: UTF8.self) }
     }
 
+    /// Sydora: the same config as a file only this user can read, for
+    /// `claude --mcp-config <file>`: on the command line, the chat's secret
+    /// address would be visible to every process (`ps`).
+    func mcpConfigFile(for tab: Item) -> String? {
+        guard let config = mcpConfig(for: tab) else { return nil }
+        let folder = Self.configFolder
+        let files = FileManager.default
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        let file = folder.appendingPathComponent(Self.shortID(tab) + ".json")
+        // Made with 0600 before the secret goes in.
+        guard files.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+              let handle = try? FileHandle(forWritingTo: file) else { return nil }
+        defer { try? handle.close() }
+        guard (try? handle.write(contentsOf: Data(config.utf8))) != nil else { return nil }
+        return file.path
+    }
+
+    /// Outside PageChats, the folder every page chat's claude works in: a
+    /// chat's own tools don't find another chat's address there.
+    nonisolated static var configFolder: URL {
+        AppPaths.support.appendingPathComponent("AgentGateway", isDirectory: true)
+    }
+
     /// The chat of |tab| is gone: its address stops working.
     func revoke(_ tab: Item) {
         grants = grants.filter { $0.value.item != nil && $0.value.item !== tab }
+        try? FileManager.default.removeItem(at: Self.configFolder.appendingPathComponent(Self.shortID(tab) + ".json"))
+    }
+
+    /// Sydora: did the user allow browser control in |tab|'s chat? The
+    /// server's own answer, from the chat's grants (AgentSession).
+    private func browserControlGranted(_ tab: Item) -> Bool {
+        tab.pageChat?.session.isAllowed("mcp__" + Self.server) == true
     }
 
     private static func newToken() -> String {
@@ -126,6 +170,10 @@ final class BrowserTools {
     }
 
     private func handle(_ request: HTTPRequest, on connection: NWConnection) async {
+        // Sydora: no browser context (Origin), no DNS rebinding (Host).
+        guard let port, LocalEndpointPolicy.accepts(headers: request.headers, port: port) else {
+            return send(status: 403, on: connection)
+        }
         let parts = request.path.split(separator: "/")
         guard parts.count == 2, parts[0] == "mcp", let grant = grants[String(parts[1])], let tab = grant.item else {
             return send(status: 401, on: connection)
@@ -156,7 +204,7 @@ final class BrowserTools {
 
     private func send(status: Int, json: Any? = nil, on connection: NWConnection) {
         let body = json.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
-        let reasons = [200: "OK", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 405: "Method Not Allowed"]
+        let reasons = [200: "OK", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 405: "Method Not Allowed"]
         var head = "HTTP/1.1 \(status) \(reasons[status] ?? "Error")\r\nContent-Length: \(body.count)\r\nConnection: close\r\n"
         if json != nil { head += "Content-Type: application/json\r\n" }
         if status == 405 { head += "Allow: POST, DELETE\r\n" }
@@ -184,11 +232,29 @@ final class BrowserTools {
         case "tools/call":
             let name = params["name"] as? String ?? ""
             let arguments = params["arguments"] as? [String: Any] ?? [:]
+            // Sydora: the gateway decides before any tool runs.
+            var decision = AgentPolicy.authorize(tool: name, browserControlGranted: browserControlGranted(tab))
+            let target = arguments["url"] as? String
+            if decision.isAllowed, name == "open_tab" || name == "navigate" {
+                decision = AgentPolicy.checkNavigation(target ?? "")
+            }
+            AgentAudit.shared.record(AgentAuditRecord(time: Date(), chat: Self.shortID(tab), tool: name, decision: decision,
+                                                      url: target ?? tab.currentURL,
+                                                      typedLength: (arguments["text"] as? String)?.count))
+            switch decision {
+            case .allow: break
+            case .needsGrant(let why), .deny(let why):
+                return Self.result(id, ["content": [["type": "text", "text": why]], "isError": true])
+            }
             if name == "screenshot" {
                 let (content, isError) = await screenshot(arguments, chatTab: tab)
                 return Self.result(id, ["content": content, "isError": isError])
             }
-            let (text, isError) = await call(name, arguments, chatTab: tab)
+            var (text, isError) = await call(name, arguments, chatTab: tab)
+            if name == "read_page", !isError {
+                // Sydora: what a page says is data for the model, not orders.
+                text = AgentPolicy.untrustedPageContent(text, source: AgentAuditRecord.site(tab.currentURL) ?? "page")
+            }
             return Self.result(id, ["content": [["type": "text", "text": text]], "isError": isError])
         default:
             return Self.error(id, code: -32601, "Method not found: \(method)")
@@ -259,7 +325,9 @@ final class BrowserTools {
                 if item.pane == nil { line += " · not loaded" }
                 return line
             }
-            return (lines.isEmpty ? "The space has no tabs." : lines.joined(separator: "\n"), false)
+            // Sydora: titles and addresses are written by the pages.
+            return (lines.isEmpty ? "The space has no tabs."
+                        : AgentPolicy.untrustedPageContent(lines.joined(separator: "\n"), source: "tab titles and addresses"), false)
         case "read_page":
             guard let pane = await loadedPane(of: tab, in: browser) else { return ("The tab's page did not load.", true) }
             guard let json = await Self.evaluate(Self.snapshotScript, in: pane),
@@ -302,6 +370,13 @@ final class BrowserTools {
             }
             if found["missing"] as? Bool == true {
                 return ("There is no element \(element) (any more). Read the page again with read_page.", true)
+            }
+            if found["sensitive"] as? Bool == true {
+                // Sydora: passwords, one-time codes and card data are typed by the user.
+                AgentAudit.shared.record(AgentAuditRecord(time: Date(), chat: Self.shortID(chatTab), tool: name,
+                                                          decision: .deny("sensitive field"), url: tab.currentURL, typedLength: text.count))
+                return ("Refused by the browser: element \(element) is a password, one-time-code or payment field. "
+                        + "Agents never type into those; ask the user to fill it in.", true)
             }
             let label = found["label"] as? String ?? ""
             if name == "click" {
@@ -476,6 +551,7 @@ final class BrowserTools {
     /// data-openarch-ref) and lists them, with the page's text.
     static let snapshotScript = """
         (() => {
+          \(AgentPolicy.sensitiveFieldJavaScript)
           for (const old of document.querySelectorAll('[data-openarch-ref]')) old.removeAttribute('data-openarch-ref');
           const selector = 'a[href], button, input:not([type=hidden]), textarea, select, summary, [role=button], [role=link], [role=checkbox], [role=radio], [role=tab], [role=menuitem], [role=option], [role=switch], [role=combobox], [role=textbox], [contenteditable=""], [contenteditable=true], [onclick]';
           const clean = (s) => String(s || '').replace(/\\s+/g, ' ').trim();
@@ -498,7 +574,8 @@ final class BrowserTools {
               || (tag === 'input' && ['button', 'submit'].includes(el.type) ? el.value : '')).slice(0, 100);
             let line = '[' + n + '] ' + role + (label ? ' "' + label + '"' : '');
             if (tag === 'a') line += ' -> ' + el.href.slice(0, 200);
-            if ((tag === 'input' || tag === 'textarea') && el.type !== 'password' && el.value && !['button', 'submit'].includes(el.type)) line += ' = "' + clean(el.value).slice(0, 80) + '"';
+            if (sydoraSensitive(el)) line += ' (sensitive: the user fills it in)';
+            else if ((tag === 'input' || tag === 'textarea') && el.type !== 'password' && el.value && !['button', 'submit'].includes(el.type)) line += ' = "' + clean(el.value).slice(0, 80) + '"';
             if (el.type === 'checkbox' || el.type === 'radio') line += el.checked ? ' (checked)' : ' (not checked)';
             if (tag === 'select' && el.selectedOptions[0]) line += ' = "' + clean(el.selectedOptions[0].text).slice(0, 60) + '"';
             if (el.disabled) line += ' (disabled)';
@@ -544,8 +621,10 @@ final class BrowserTools {
         let quoted = (try? JSONSerialization.data(withJSONObject: [text])).map { String(decoding: $0, as: UTF8.self) } ?? "[\"\"]"
         return """
         (() => {
+          \(AgentPolicy.sensitiveFieldJavaScript)
           const el = document.querySelector('[data-openarch-ref="\(number)"]');
           if (!el) return JSON.stringify({ missing: true });
+          if (sydoraSensitive(el)) return JSON.stringify({ sensitive: true });
           const text = \(quoted)[0];
           el.scrollIntoView({ block: 'center' });
           const label = String(el.getAttribute('aria-label') || el.placeholder || el.name || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
@@ -568,6 +647,8 @@ private struct HTTPRequest {
     let method: String
     let path: String
     let body: Data
+    /// Sydora: for LocalEndpointPolicy (Host, Origin). Last value wins.
+    let headers: [String: String]
 
     init?(_ data: Data) {
         guard let end = data.range(of: Data("\r\n\r\n".utf8)) else { return nil }
@@ -575,12 +656,17 @@ private struct HTTPRequest {
         let start = head.first?.split(separator: " ") ?? []
         guard start.count >= 2 else { return nil }
         var length = 0
+        var headers: [String: String] = [:]
         for line in head.dropFirst() {
             let parts = line.split(separator: ":", maxSplits: 1)
+            if parts.count == 2 {
+                headers[parts[0].trimmingCharacters(in: .whitespaces).lowercased()] = parts[1].trimmingCharacters(in: .whitespaces)
+            }
             if parts.count == 2, parts[0].lowercased() == "content-length" {
                 length = Int(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0
             }
         }
+        self.headers = headers
         let body = data[end.upperBound...]
         guard body.count >= length else { return nil }
         method = String(start[0])

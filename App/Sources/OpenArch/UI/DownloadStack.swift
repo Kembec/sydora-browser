@@ -57,7 +57,7 @@ final class DownloadStack {
 
     private func set(_ shown: Bool) {
         guard shown != isShown else { return }
-        withAnimation(.snappy(duration: 0.22)) { isShown = shown }
+        Motion.perform(.popover) { isShown = shown }  // Sydora: motion tokens
     }
 }
 
@@ -151,7 +151,9 @@ private extension View {
     func rising(_ risen: Bool, fromBelow distance: Int) -> some View {
         offset(y: risen ? 0 : CGFloat(8 + distance * 6))
             .opacity(risen ? 1 : 0)
-            .animation(.spring(response: 0.32, dampingFraction: 0.82).delay(Double(distance - 1) * 0.02), value: risen)
+            // Sydora: still with Reduce Motion (Motion.swift).
+            .animation(Motion.reduceMotion ? nil
+                       : .spring(response: 0.32, dampingFraction: 0.82).delay(Double(distance - 1) * 0.02), value: risen)
     }
 }
 

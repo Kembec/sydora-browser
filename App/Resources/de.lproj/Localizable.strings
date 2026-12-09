@@ -128,6 +128,9 @@
 "Als Standard festlegen" = "Als Standard festlegen";
 "Als Standardbrowser festlegen" = "Als Standardbrowser festlegen";
 "Als Tab öffnen" = "Als Tab öffnen";
+"In eine Ecke verkleinern" = "In eine Ecke verkleinern";
+"Normale Größe" = "Normale Größe";
+"Fenster füllen" = "Fenster füllen";
 "An die Leiste heften" = "An die Leiste heften";
 "Andere" = "Andere";
 "Andere ausblenden" = "Andere ausblenden";
@@ -771,6 +774,7 @@
 "Schließen (⌘W)" = "Schließen (⌘W)";
 "Schläft" = "Schläft";
 "Schläft: lädt neu, wenn du den Tab öffnest" = "Schläft: lädt neu, wenn du den Tab öffnest";
+"Wacht auf …" = "Wacht auf …";
 "Schlüssel von Arc" = "Schlüssel von Arc";
 "Schreib dem Agent …" = "Schreib dem Agent …";
 "Schreibt" = "Schreibt";
@@ -1001,7 +1005,9 @@
 "Zurück zu %@" = "Zurück zu %@";
 "Zurücksetzen" = "Zurücksetzen";
 "Zwischenablage" = "Zwischenablage";
-"Zwölf Wege durch den Bogen; Tunnel ist OpenArchs eigenes. „Space-Farbe“ nimmt im Dock die Farbe des Space an, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag ein anderes. Im Finder bleibt es der Tunnel: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt." = "Zwölf Wege durch den Bogen; Tunnel ist OpenArchs eigenes. „Space-Farbe“ nimmt im Dock die Farbe des Space an, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag ein anderes. Im Finder bleibt es der Tunnel: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt.";
+"Sechs Fassungen des Zeichens; Kinetic ist das Standardsymbol. „Space-Farbe“ zeigt es im Dock in der Farbe des Space, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag eine andere Fassung. Im Finder bleibt es Kinetic: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt." = "Sechs Fassungen des Zeichens; Kinetic ist das Standardsymbol. „Space-Farbe“ zeigt es im Dock in der Farbe des Space, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag eine andere Fassung. Im Finder bleibt es Kinetic: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt.";
+"Space-Farbe" = "Space-Farbe";
+"Jeden Tag" = "Jeden Tag";
 "aktuell gehalten" = "aktuell gehalten";
 "an " = "an ";
 "auf diesem Mac abgeschaltet" = "auf diesem Mac abgeschaltet";
@@ -1082,3 +1088,11 @@
 "Grün" = "Grün";
 "Blau" = "Blau";
 "Schiefer" = "Schiefer";
+
+/* Sydora: security (SafeStorage, AI control) */
+"OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen." = "OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen.";
+"Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet OpenArch sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal." = "Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet OpenArch sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal.";
+"Dieser Entwicklungsordner enthält Daten eines anderen Profils." = "Dieser Entwicklungsordner enthält Daten eines anderen Profils.";
+"Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten.";
+"Beiseitelegen und leer starten" = "Beiseitelegen und leer starten";
+"Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten.";

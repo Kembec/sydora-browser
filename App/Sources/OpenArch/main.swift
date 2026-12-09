@@ -1,6 +1,7 @@
 import AppKit
 import OpenArchCore
 import OpenArchLocalization
+import SydoraSecurity
 
 setvbuf(stdout, nil, _IOLBF, 0)
 
@@ -11,6 +12,11 @@ Localization.bootstrap()
 
 let arguments = CommandLine.arguments
 AppPaths.isSelfTest = arguments.contains("--selftest")
+// Sydora: the everyday data folder takes no settings from the command line
+// (`-aiControlGrant …`, `-AppleLanguages …`): only what the app saved.
+if AppPaths.launchKind == .production {
+    UserDefaults.standard.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+}
 
 // scripts/make-icons.sh: the app icon and the website's, from AppIcons.
 if let index = arguments.firstIndex(of: "--export-icons"), index + 1 < arguments.count {
@@ -133,6 +139,10 @@ settings.extraSwitches += ["restore-last-session"]
 // encrypts with one of its own ("v11"). Cookies, the protected preferences'
 // hashes and everything else OpenArch encrypted before could not be read
 // any more: Chrome dropped the cookies and reset the extensions.
+// Sydora: the protection it stands for is kept on Sydora's side
+// (SydoraSecurity.LaunchPolicy; sydora/security/chromium-exceptions.json):
+// the everyday key is used only on the everyday folder, which takes no
+// switches from the command line and opens DevTools only for a sealed grant.
 settings.extraSwitches += ["disable-features=KeychainKeyProviderUserDataDirProtection"]
 // When an http:// address can't be reached over https, Chrome asks before
 // loading it over http in a tab-modal dialog. That dialog hangs off Chrome's
@@ -141,12 +151,11 @@ settings.extraSwitches += ["disable-features=KeychainKeyProviderUserDataDirProte
 // dialog, Chrome shows the same question as a full-page warning in the page,
 // which works in OpenArch's window.
 settings.extraSwitches += ["disable-features=HttpsFirstDialogUi"]
-if let index = arguments.firstIndex(of: "--remote-debugging-port"), index + 1 < arguments.count {
-    settings.remoteDebuggingPort = Int(arguments[index + 1]) ?? 0
-} else if !AppPaths.isSelfTest {
-    // Settings › KI-Steuerung: the DevTools protocol for AI agents.
-    settings.remoteDebuggingPort = AIControl.port
-}
+// Sydora: `--remote-debugging-port` from the command line only outside the
+// everyday folder; there, only Settings › KI-Steuerung's sealed grant.
+settings.remoteDebuggingPort = LaunchPolicy.remoteDebuggingPort(
+    kind: AppPaths.launchKind, arguments: arguments,
+    grantedPort: AppPaths.isSelfTest ? nil : AIControl.port)
 // Sydora: no Chromium session to restore (ChromeSessionFiles), unless
 // another Sydora already runs on this folder (it gets the launch below).
 if NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
@@ -154,6 +163,7 @@ if NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bu
     let removed = ChromeSessionFiles.clear(in: AppPaths.chromiumData)
     if removed > 0 { print("[Sydora] cleared \(removed) Chromium session entries") }
 }
+EngineCommandLine.restrict(arguments)
 guard OACEngine.start(with: settings) else {
     // Usually another OpenArch (say, a second copy of the app) already uses
     // this profile folder; Chromium has handed it this launch. Bring it to

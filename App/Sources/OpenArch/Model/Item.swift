@@ -111,6 +111,9 @@ final class Item: Identifiable {
     /// Chrome's recording indicator: the page uses the camera (video) or
     /// the microphone (audio).
     var mediaAccess = MediaAccess()
+    /// The color at the page's edges (PageColor), read when it loads and
+    /// when it is shown; the frame takes it while the sidebar is hidden.
+    @ObservationIgnored var pageColor: NSColor?
     /// The page's call, as the built-in extension sees it (call.js).
     var call: CallState?
     /// In a call: the page uses the camera or the microphone.
@@ -119,6 +122,12 @@ final class Item: Identifiable {
     }
     /// Its page was closed to save memory; it loads again when shown.
     var isAsleep = false
+    /// Sydora: it was asleep and its page is loading again; the sidebar keeps
+    /// it looking asleep until the page is there (sydora/docs/EXPERIENCE.md).
+    var isWaking = false
+    /// Sydora: counts the pages this tab's picture could belong to; a
+    /// capture of an older one is dropped (TabSnapshots).
+    @ObservationIgnored var pictureVisit = 0
     /// When its page was last made (shown, or loaded in the background).
     var loadedAt: Date?
     /// The back/forward history its next page starts with: the one it went

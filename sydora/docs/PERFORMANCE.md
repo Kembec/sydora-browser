@@ -60,15 +60,164 @@ behaviour is now consistent: a `Library.json` that does not decode (or has
 no spaces) starts a new library with default settings, and Widevine and
 FairPlay now follow those defaults instead of the unreadable file.
 
+## Experience: sidebar, transitions, motion (2026-12-08)
+
+Measured with `sydora/dev/ux-bench.sh` (sydora/docs/EXPERIENCE.md):
+synthetic libraries in the self-test's data folder, three resident pages
+from `data:` URLs (no network), the rest registered but not loaded.
+Apple M3 Pro, 18 GB, 120 Hz display, **debug** build both sides (Swift
+6.2), load average 4–6, `nice 5`, alternating before/after runs. Before =
+`origin/main` (a92f9b0; no `App/` change since e4b8ee7) with only the
+bench added. Times end at the next display refresh after the action
+(`visual`); at 120 Hz one frame is 8.3 ms, the floor.
+
+| 1,000 registered tabs | Before p50 / p95 | After p50 / p95 | Sidebar bodies per action |
+|---|---|---|---|
+| Resident tab switch | 114.5 / 122.7 ms | **8.3 / 16.6 ms** | 952 → 2 |
+| Rapid A → B → C | 134.6 ms | 11.1 ms | 952 → 2 |
+| Space switch | 629 / 893 ms | **55 / 62 ms** | 1,473 → 46 |
+| Folder open/close | 95.5 / 108 ms | 16.5 / 18.1 ms | 12 → 4 |
+| New page, to first frame / loaded (p95) | 147 / 238 ms | 39 / 46 ms | 955 → 4 |
+| Sleeping tab woken, to first frame / loaded (p95) | 152 / 232 ms | 23 / 37 ms | 954 → 3 |
+| First render of the library | 787 ms | 70 ms | 2,410 → 65 |
+| Swipe spring (2 × 0.5 s): frames delivered / over 1.5 frames | 9 / 2 and 1 / 1 | 61 / 1 and 60 / 1 | 997 / 1,952 → 45 / 48 |
+| Main process memory for the library's rows | +142 MB | +1 MB | |
+| All processes, after the run | 443 MB | 275 MB | |
+| Idle 5 s, CPU of app + helpers | 1.3 % | 1.5 % | |
+
+At 100 tabs a resident switch went from 17.0 / 29.2 ms to 8.3 / 12.7 ms and
+a space switch from 78 / 102 ms to 44 / 46 ms; at 500 tabs from 55.7 / 66.6
+and 294 / 442 ms to 8.3 / 12.5 and 45 / 51 ms. Idle CPU (1–1.5 %), idle
+wake-ups (10–120/s, mostly Chromium's helpers) and tab-picture capture
+(17–35 ms, 2.9 MB decoded at 480 px) vary run to run and did not change.
+Several before/after pairs were run (reports kept outside the repository);
+the table is the last pair.
+
+What changed:
+
+- **Rows observe only their own state** (`Browser/SidebarRowStates.swift`):
+  every row used to read `BrowserState.activeItem` and `selection`, so a
+  tab switch re-evaluated every row of the space (O(rows)). Now the window
+  updates the two rows whose state changed.
+- **Lazy sections** (`SpaceScroll`, Pinned and Today in `LazyVStack`): a
+  render's cost follows the rows on screen, not the library. The time of a
+  folder toggle was layout of the whole stack (12 bodies, 108 ms), not
+  bodies. Each space keeps its own scroll position (it used to carry over).
+- **The swipe's offset is read in a modifier of its own**, so a frame of
+  the gesture no longer re-evaluates the sidebar's body.
+- **Tab pictures have a policy** (`TabSnapshots`, `Browser/TabSwitcher.swift`):
+  one capture per tab and page visit; at most 8 at once (the ⌃Tab
+  switcher's cards), more wait and start as slots free, with one drain
+  scheduled when the oldest request expires (no repeating timer). A request
+  stops holding its slot after 3 s or when its tab closes, sleeps or
+  navigates; a picture of an older visit is dropped, and a tab asked for
+  again while its capture was lost gets another try. Another site drops
+  the tab's picture; another path keeps it as the last view. Pictures stay
+  in memory only and nothing about them is logged.
+
+Not yet within budget: a space switch with 1,000 tabs (p95 62 ms against
+50 ms for the first visual response; the new space's visible rows are made
+in one frame), and the frame of the swipe spring where the space switch
+happens (one frame of ~22 ms per spring at 120 Hz). GPU time
+and device energy need Instruments or `powermetrics` (root) and were not
+measured.
+
+Self-tests with these changes, on a busy Mac: `--ux-test` 31 passed,
+`--import-test` 35, `--sidebar-test` 38 (its one failure, a German string
+checked under another language, fails on the base too). The full
+`--selftest` passed 339–346 checks per run with 6–8 failures, all from
+the focus- and timing-dependent set that also fails on the base in the
+same conditions (Peek, downloads, ⌘W, extension popups, preview hover).
+
 ## Self-test after these changes
 
 `--selftest`: 347 checks passed, 2 failed (Peek, needs an idle Mac; also
 fails on upstream). `--import-test`: 34 passed, 0 failed.
 
+## App icons from the bundle (Kinetic, 2026-12-08)
+
+The Dock icons were drawn at run time from SVG strings; the Kinetic themes
+are `.icns` files built by `scripts/make-icons.sh` and loaded once each.
+"Space color" draws the Kinetic tile in the space's hue under a pre-rendered
+mark layer, only when a new color shows up, and keeps the last four.
+No timer, no new process: "Every day" still looks again when the app comes
+to the front, and the Dock plug-in at midnight.
+
+Same Mac, same ad hoc test identity, fresh data folder, three alternating
+runs each, a busy machine (load 8–15 from other builds):
+
+| | before (`main`) | after |
+|---|---|---|
+| Launch to DevTools endpoint | 1.23–1.38 s | 0.96–1.29 s |
+| Memory, app + helpers, 30 s after launch | 211–332 MB | 214–333 MB |
+| CPU at idle, 30 s window | ≈0 % | ≈0 % |
+| Choosing all 8 icons (self-test, `info app icon`) | — | 0.48 s |
+| App bundle | 387 048 KB | +976 KB (themes 853 KB, AppIcon.icns +62 KB, its copy in the FairPlay helper +62 KB) |
+
+Launch and memory differ by less than the run-to-run noise.
+
+## Live Folders under the performance constitution (2026-12-08)
+
+Rules: [PERFORMANCE-CONSTITUTION.md](PERFORMANCE-CONSTITUTION.md); design:
+[LIVE-FOLDERS.md](LIVE-FOLDERS.md). Before = the loop at `e4b8ee7` (a
+global 5-min timer over every live folder of every space, all at once, two
+requests per pull request per folder). After = `LiveFolderService` with the
+integration lifecycle.
+
+**Requests** — `swift run -c release --package-path sydora/integrations
+LiveFoldersBench`: a synthetic model with the same fake provider for both
+(2 profiles, 20 spaces, 100 live folders, 6 distinct searches per profile,
+8 pull requests per search out of 25, 30 ms per request). Counts are exact
+for the model; wall times are of the model, not of github.com.
+
+| Round | Before: requests (duplicates) / peak at once | After, all 20 spaces shown | After, 1 space shown (the usual case) |
+|---|---:|---:|---:|
+| cold | 1,700 (1,596) / 100 | 104 (0) / 4 | 45 (0) / 4 |
+| +5 min, nothing changed | 1,700 (1,596) / 100 | 58 (0) / 4 | 25 (0) / 4 |
+| network down | — | 4, then 0 while backing off | |
+
+Hidden spaces send nothing until shown; the old loop refreshed all 20.
+Wall time of a cold round with all spaces shown grows (578 → 865 ms in the
+model) because at most 4 requests run at once instead of 100: a deliberate
+trade, invisible with one space shown (414 ms).
+
+**In the app** (`selftest.sh --livefolders-test`, fake github.com, 18 checks):
+5 searches for the shown space's 5 folders, none for 19 hidden spaces; 100
+folders filled by visiting every space with **52 requests** (39 coalesced,
+899 cache hits), 0 duplicates, 0 requests crossing profiles, peak 2 (the app
+was in the background during the test, so the background limit applied).
+
+**Incremental memory** (`sydora/dev/livefolders-memory.sh 5`: the same 20
+spaces × 5 folders × 4 tabs, live vs static, one process per sample,
+alternating; M3 Pro 18 GB, macOS 26.6.2, Swift 6.2.3 debug configuration,
+engine 158.0.8127.91, load 4–9 on 11 cores):
+
+| | Samples (MB) | Median |
+|---|---|---:|
+| static folders | 64.31 61.99 59.28 59.75 59.35 | 59.75 |
+| live folders | 66.33 66.83 67.88 66.77 67.27 | 66.83 |
+| **incremental** | | **+7.1 MB** (static spread 5.0 MB) |
+
+Within the 15 MB hypothesis for GitHub in the background. It includes the
+check badges the live folders draw and the dynamically created items; the
+service's own caches are below what a footprint can resolve for 100
+folders (−0.02 to +0.03 MB across runs, LiveFoldersBench).
+
+**Overhead of the mechanism**: 66–111 µs CPU per folder refresh served
+from cache (LiveFoldersBench, 2,000 refreshes, 4 runs; the high end with
+the Mac at load 10–12). With 5 folders shown
+every 5 min that is under 0.5 ms of CPU per 5 minutes — an estimate from the
+measured per-refresh cost, not a measured idle average.
+
+Not measured: energy, wakeups (one coalesced timer per 5/15 min by
+construction), a 24-h session.
+
 ## Open items, by expected impact
 
 1. The Swift layer ships unoptimised because of the Swift 6.2 crash
-   ([KNOWN-ISSUES](KNOWN-ISSUES.md)): find the root cause or wait for a
+   ([KNOWN-ISSUES](KNOWN-ISSUES.md)): the optimised build corrupts the
+   heap (trap in Chromium's allocator, 2026-12-08); finding the first bad
+   write needs an engine without the PartitionAlloc malloc shim, or a
    newer Xcode.
 2. History queries still run on the main thread (now ~10–20 ms): move them
    to a background connection with cancellation.
@@ -77,7 +226,9 @@ fails on upstream). `--import-test`: 34 passed, 0 failed.
 4. Built-in content scripts run in every frame (`media.js` in an isolated
    world, `protected-content.js` in all frames).
 5. `scripts/memory-bench.sh` measures with background throttling off; add
-   an everyday mode.
+   an everyday mode (in progress on the resource governor's branch, not
+   on main yet). Integrations are measured with their own scripts, listed
+   in `sydora/perf/budgets.json`.
 
 ## How to measure
 
@@ -85,4 +236,7 @@ fails on upstream). `--import-test`: 34 passed, 0 failed.
   ".backup /tmp/h.sqlite"`) and time the queries in `Model/History.swift`
   with `.timer on`. Never measure on the live file.
 - Memory: `scripts/memory-bench.sh` (see its header).
+- Perceived speed (sidebar, switches, swipe, idle): `sydora/dev/ux-bench.sh`,
+  before and after, same build configuration; compare with
+  `sydora/dev/ux-bench.sh --compare before.json after.json`.
 - Main thread: Instruments › Time Profiler on a `sydora/dev/run.sh` build.

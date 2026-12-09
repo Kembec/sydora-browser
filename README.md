@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="sydora/brand/svg/sydora-browser-dark.svg">
+    <img alt="Sydora Browser" src="sydora/brand/svg/sydora-browser-light.svg" width="420">
+  </picture>
+</p>
+
 # Sydora
 
 **A browser for developers.** Sydora is an open-source, Chromium-based
@@ -75,6 +82,7 @@ repository's changes into it, is described in
 | `App/` | The browser: Swift/AppKit/SwiftUI on Chrome's own framework |
 | `engine/chromium/` | Sydora's layer in Chromium and the Chrome version it builds on; updated through the [Chromium update protocol](sydora/docs/ENGINE.md) |
 | `sydora/` | Identity, engine pin, release and update scripts, dev tools, docs |
+| `sydora/brand/` | The Kinetic mark: vector masters, icon themes, colors ([brand/README](sydora/brand/README.md)) |
 | `Shared/`, `iOS/`, `relay/` | Sharing package, iOS app and share relay (inherited, not maintained yet) |
 | `docs/`, `docs-site/`, `website/` | Engine notes and the inherited documentation site (not maintained yet) |
 

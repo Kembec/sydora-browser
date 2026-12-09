@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "doc": "sydora/docs/PERFORMANCE-CONSTITUTION.md#integration-contract",
+  "metrics": {
+    "ram_incremental_disabled_mb": "Physical footprint added by the integration while disabled or dormant, MB",
+    "ram_incremental_background_mb": "Physical footprint added in background or cached state, MB",
+    "ram_incremental_active_mb": "Physical footprint added while active, MB",
+    "cpu_idle_5min_pct_core": "CPU while idle (dormant, cached or background), 5-minute average, % of one core",
+    "persistent_processes_disabled": "Child processes alive while the integration is disabled or dormant",
+    "duplicate_concurrent_requests": "Equivalent requests (same identity, same resource) in flight at the same time",
+    "max_concurrent_requests": "Requests of the integration in flight at once",
+    "extra_renderers": "Chromium renderers or WebViews the integration creates for itself",
+    "timers_when_dormant": "Timers or periodic tasks alive while dormant",
+    "requests_per_round_100_folders": "Requests for one refresh of 100 live folders (synthetic fixture)",
+    "open_from_cache_p95_ms": "Opening the integration's UI from cache, p95, ms",
+    "warm_workspace_switch_p95_ms": "Warm workspace switch, p95, ms",
+    "interaction_p95_ms": "Visual response to interaction, p95, ms"
+  },
+  "integrations": [
+    {
+      "id": "live-folders",
+      "sources": [
+        "App/Sources/OpenArch/Model/LiveFolders.swift",
+        "sydora/integrations/Sources/SydoraIntegrations/LiveFolderService.swift"
+      ],
+      "lifecycle": ["dormant", "cached", "background", "active", "busy"],
+      "resources": "Network (github.com through Chromium's network stack, the space's own profile), small memory caches, one coalesced timer.",
+      "initializes": "At launch it only registers four notification observers; the service and caches are created on first refresh.",
+      "starts_work": "When a live folder exists in a space shown in a window (timer), a space with live folders is shown (event), or the user refreshes (click).",
+      "stops_work": "Dormant when no live folder exists: timer, tasks and caches released. Hidden spaces are never refreshed on a timer.",
+      "memory": "Search answers (≤128), pull-request heads (≤512) and checks (≤512) per app, LRU-bounded; parsed values only, no raw bodies.",
+      "disk": "None of its own; folder contents are part of Library.json, saved only when they change.",
+      "cancellation": "A newer refresh of a folder cancels the older; callers that leave stop waiting; requests nobody waits for are not sent; dormant cancels all.",
+      "pressure": "Memory warning, serious heat or Low Power Mode: no background refresh until 120 s after they end; active interval doubled. Critical pressure or heat: only clicks and spaces being shown.",
+      "shared_infrastructure": "IntegrationLifecycle, RequestGate, FetchCoordinator, BoundedCache (sydora/integrations); ChromiumFetch; AppDelegate's memory-pressure source.",
+      "essential_under_degradation": "Folders keep their last tabs and checks; manual refresh works unless GitHub rate-limits.",
+      "measurement": "swift test --package-path sydora/integrations; selftest.sh --livefolders-test; sydora/dev/livefolders-memory.sh; swift run -c release --package-path sydora/integrations LiveFoldersBench",
+      "budgets": {
+        "ram_incremental_disabled_mb": {"target": 1, "unit": "MB", "status": "hypothesis", "evidence": "Dormant holds no cache, task or timer (--livefolders-test); not measured as a footprint."},
+        "ram_incremental_background_mb": {"target": 15, "unit": "MB", "status": "measured", "value": 7.08, "evidence": "livefolders-memory.sh, 5+5 runs, M3 Pro 18 GB, debug Swift build, 2026-12-08: median live 66.83 vs static 59.75 MB (static spread 5.03 MB)."},
+        "cpu_idle_5min_pct_core": {"target": 0.5, "unit": "%", "status": "hypothesis", "evidence": "Estimate, not measured: one coalesced timer per 300/900 s; service CPU 66-111 µs per folder refresh (LiveFoldersBench)."},
+        "timers_when_dormant": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "--livefolders-test"},
+        "duplicate_concurrent_requests": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "--livefolders-test; LiveFoldersBench (before: 1,596 of 1,700)"},
+        "max_concurrent_requests": {"target": 4, "unit": "count", "status": "measured", "value": 4, "evidence": "LiveFoldersBench peak 4 (before: 100); unit tests"},
+        "requests_per_round_100_folders": {"target": 120, "unit": "count", "status": "measured", "value": 104, "evidence": "LiveFoldersBench cold round, all spaces shown (before: 1,700); 58 at +5 min; 45/25 with one space shown"},
+        "extra_renderers": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "Requests go through OACProfile.fetchURL (SimpleURLLoader); no page or WebView is created."}
+      }
+    },
+    {
+      "id": "agent-inspector-git",
+      "sources": ["App/Sources/OpenArch/UI/AgentChatView.swift", "App/Sources/OpenArch/Model/AgentWorkspace.swift"],
+      "lifecycle": ["dormant", "active"],
+      "resources": "Up to four short git processes every 10 s while an agent chat's inspector is on screen.",
+      "initializes": "When an agent chat's side panel is shown.",
+      "starts_work": "SwiftUI .task of the panel: after each run and every 10 s while it is shown.",
+      "stops_work": "The .task is cancelled when the panel disappears; each git process has a 10 s timeout.",
+      "memory": "The last AgentWorkspace (branch, changed files) of the shown chat.",
+      "disk": "None.",
+      "cancellation": "Task cancellation when the view goes; git processes time out after 10 s.",
+      "pressure": "None yet (residual for RF-003: event-driven refresh with FSEvents, back off when the app is inactive).",
+      "shared_infrastructure": "AgentEnvironment.run; not yet IntegrationLifecycle (RF-003).",
+      "essential_under_degradation": "The chat itself; the panel may show stale changes.",
+      "measurement": "Not measured in P001 (RF-003).",
+      "budgets": {
+        "persistent_processes_disabled": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: the polling task lives only while the panel is shown; not measured."},
+        "ram_incremental_disabled_mb": {"target": 5, "unit": "MB", "status": "hypothesis", "evidence": "Not measured (RF-003)."},
+        "extra_renderers": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "Native SwiftUI panel."}
+      }
+    },
+    {
+      "id": "tab-pictures",
+      "sources": ["App/Sources/OpenArch/Browser/TabSwitcher.swift"],
+      "lifecycle": ["dormant", "active"],
+      "resources": "Screenshots of open tabs through the DevTools protocol of pages that already exist (480 px JPEG, decoded in memory); no page is created or kept alive for a picture.",
+      "initializes": "Nothing at launch; the first capture is asked for by the ⌃Tab switcher, a tab preview, or a tab switch (the tab left).",
+      "starts_work": "When one of those asks for a tab's picture.",
+      "stops_work": "When its captures answer or expire (3 s). While tabs wait for a slot, one one-shot drain is scheduled at the oldest expiry; no repeating timer.",
+      "memory": "One picture per tab item (≈2.9 MB decoded at 480 px), replaced on the next capture, dropped when the tab goes to another site; requests: at most 8 in flight, at most 32 waiting (weak references).",
+      "disk": "None: pictures are never written or logged.",
+      "cancellation": "A request stops holding its slot when it expires or its tab closes, sleeps or navigates; a picture of an older visit is dropped; a tab asked again while its capture was lost gets one more try.",
+      "pressure": "None of its own; sleeping tabs (the resource governor) are never captured.",
+      "shared_infrastructure": "Its own small gate (TabSnapshots.Requests): RequestGate is async and has no expiry for DevTools callbacks that never answer. Moving to RequestGate with a timeout is a follow-up.",
+      "essential_under_degradation": "The switcher and previews work without pictures (icon and title).",
+      "measurement": "selftest.sh --ux-test (deduplication, late pictures, retry); full self-test (switcher pictures of 8 tabs); sydora/dev/ux-bench.sh (capture time and decoded size).",
+      "budgets": {
+        "duplicate_concurrent_requests": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "--ux-test: three requests for one tab make one capture."},
+        "max_concurrent_requests": {"target": 8, "unit": "count", "status": "hypothesis", "evidence": "Limit 8 in code (the switcher's cards); peak not measured."},
+        "timers_when_dormant": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: only a one-shot drain while tabs wait; not measured."},
+        "extra_renderers": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: captures use the tab's existing page; not measured."}
+      }
+    }
+  ]
+}

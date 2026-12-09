@@ -128,6 +128,9 @@
 "Als Standard festlegen" = "Définir par défaut";
 "Als Standardbrowser festlegen" = "Définir comme navigateur par défaut";
 "Als Tab öffnen" = "Ouvrir dans un onglet";
+"In eine Ecke verkleinern" = "Réduire dans un coin";
+"Normale Größe" = "Taille normale";
+"Fenster füllen" = "Remplir la fenêtre";
 "An die Leiste heften" = "Épingler à la barre";
 "Andere" = "Autres";
 "Andere ausblenden" = "Masquer les autres";
@@ -771,6 +774,7 @@
 "Schließen (⌘W)" = "Fermer (⌘W)";
 "Schläft" = "En veille";
 "Schläft: lädt neu, wenn du den Tab öffnest" = "En veille : se recharge quand vous ouvrez l’onglet";
+"Wacht auf …" = "Réveil en cours …";
 "Schlüssel von Arc" = "Clé d’Arc";
 "Schreib dem Agent …" = "Écrire à l’agent…";
 "Schreibt" = "Écrit";
@@ -1001,7 +1005,9 @@
 "Zurück zu %@" = "Revenir à %@";
 "Zurücksetzen" = "Réinitialiser";
 "Zwischenablage" = "Presse-papiers";
-"Zwölf Wege durch den Bogen; Tunnel ist OpenArchs eigenes. „Space-Farbe“ nimmt im Dock die Farbe des Space an, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag ein anderes. Im Finder bleibt es der Tunnel: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt." = "Douze chemins à travers l’arche ; Tunnel est celui d’OpenArch. « Couleur du Space » donne à l’icône du Dock la couleur du Space actuel, tandis que « Chaque jour » en choisit une autre chaque jour. Le Finder conserve l’icône Tunnel : l’application elle-même n’est jamais modifiée, pour que sa signature reste valide.";
+"Sechs Fassungen des Zeichens; Kinetic ist das Standardsymbol. „Space-Farbe“ zeigt es im Dock in der Farbe des Space, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag eine andere Fassung. Im Finder bleibt es Kinetic: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt." = "Six versions du symbole ; Kinetic est l’icône standard. « Couleur du Space » l’affiche dans le Dock dans la couleur du Space où vous êtes, et « Chaque jour » choisit une version différente chaque jour. Le Finder garde Kinetic : l’app elle-même n’est jamais modifiée, pour que sa signature reste valide.";
+"Space-Farbe" = "Couleur du Space";
+"Jeden Tag" = "Chaque jour";
 "aktuell gehalten" = "maintenu à jour";
 "an " = "sur ";
 "auf diesem Mac abgeschaltet" = "désactivé sur ce Mac";
@@ -1082,3 +1088,11 @@
 "Grün" = "Vert";
 "Blau" = "Bleu";
 "Schiefer" = "Ardoise";
+
+/* Sydora: security (SafeStorage, AI control) */
+"OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen." = "OpenArch n’a pas pu protéger tes données avec le trousseau.";
+"Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet OpenArch sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal." = "Tes mots de passe et identifiants doivent être chiffrés avec la clé « %@ » de ton trousseau de session. Cela n’a pas fonctionné (%@) ; tes données sont inchangées. Sans cette protection, OpenArch ne les ouvre pas. Vérifie qu’il reste assez d’espace disque et réessaie.";
+"Dieser Entwicklungsordner enthält Daten eines anderen Profils." = "Ce dossier de développement contient les données d’un autre profil.";
+"Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "Les données de %@ sont chiffrées avec une autre clé, par exemple une copie de ton profil quotidien. Les builds de développement ne les ouvrent pas, pour que ta clé quotidienne ne serve jamais hors de ton profil quotidien. Tu peux mettre le dossier de côté (il est renommé, pas supprimé) et démarrer à vide.";
+"Beiseitelegen und leer starten" = "Mettre de côté et démarrer à vide";
+"Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Se désactive d’elle-même à %@. D’autres programmes ne peuvent pas l’activer.";

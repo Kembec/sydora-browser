@@ -414,14 +414,15 @@ private struct MeetingSection: View {
     }
 }
 
-/// The Dock icon, like Arc's icon choice.
+/// The Dock icon: the six Kinetic themes, the space's color, or a new
+/// theme each day.
 struct AppIconSection: View {
     @State private var selection = AppIcons.style
 
     var body: some View {
         Section(title: "App-Symbol",
-                footer: "Zwölf Wege durch den Bogen; Tunnel ist OpenArchs eigenes. „Space-Farbe“ nimmt im Dock die Farbe des Space an, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag ein anderes. Im Finder bleibt es der Tunnel: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt.") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 10) {
+                footer: "Sechs Fassungen des Zeichens; Kinetic ist das Standardsymbol. „Space-Farbe“ zeigt es im Dock in der Farbe des Space, in dem du gerade bist, „Jeden Tag“ nimmt jeden Tag eine andere Fassung. Im Finder bleibt es Kinetic: Die App selbst wird nie verändert, damit ihre Signatur gültig bleibt.") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: AppIconStyle.allCases.count), spacing: 10) {
                 ForEach(AppIconStyle.allCases) { style in
                     Button {
                         selection = style
@@ -775,6 +776,12 @@ private struct AIPage: View {
                     .textFieldStyle(.roundedBorder).frame(width: 80)
                     .onChange(of: port) { AIControl.configuredPort = port }
             }
+        }
+        // Sydora: AI control is a sealed grant that ends by itself (AIControl).
+        if enabled, let until = AIControl.expiresAt {
+            Label(L("Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten.",
+                    until.formatted(date: .omitted, time: .shortened)), systemImage: "timer")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
         }
         if (enabled ? port : 0) != running {
             HStack {
