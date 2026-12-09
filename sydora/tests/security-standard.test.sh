@@ -50,6 +50,31 @@ expect "an unregistered Chromium switch fails" 1 "enable-unsafe-swiftshader"
 R="$(fresh)"; sed -i.bak 's/settings.extraSwitches += \["no-first-run", "no-default-browser-check"\]/settings.extraSwitches += ["no-first-run"]/' "$R/App/Sources/OpenArch/main.swift"
 expect "a registered switch that is gone fails" 1 "no longer sets it"
 
+M=App/Sources/OpenArch/main.swift
+R="$(fresh)"; echo 'settings.extraSwitches += ["log-net-log=" + arguments[0], "enable-unsafe-swiftshader"]' >> "$R/$M"
+expect "a switch after a subscript in the same list is seen" 1 "enable-unsafe-swiftshader"
+
+R="$(fresh)"; echo 'settings.extraSwitches.append("enable-unsafe-swiftshader")' >> "$R/$M"
+expect "a switch added with append() fails" 1 "not a literal list"
+
+R="$(fresh)"; echo 'settings.extraSwitches.insert("enable-unsafe-swiftshader", at: 0)' >> "$R/$M"
+expect "a switch added with insert() fails" 1 "not a literal list"
+
+R="$(fresh)"; printf 'let more = ["enable-unsafe-swiftshader"]\nsettings.extraSwitches += more\n' >> "$R/$M"
+expect "switches added from a variable fail" 1 "not a literal list"
+
+R="$(fresh)"; echo 'settings.extraSwitches = loadSwitches()' >> "$R/$M"
+expect "switches assigned from a call fail" 1 "not a literal list"
+
+R="$(fresh)"; echo 'settings.extraSwitches += ["no-first-run", flag]' >> "$R/$M"
+expect "a list element that is not a string literal fails" 1 "not a string literal"
+
+R="$(fresh)"; echo 'func f(_ s: OACEngineSettings) { s.extraSwitches += ["no-first-run"] }' > "$R/App/Sources/OpenArch/Evil.swift"
+expect "switches set outside main.swift fail" 1 "outside main.swift"
+
+R="$(fresh)"; echo '// settings.extraSwitches.append("x") would not be read' >> "$R/$M"
+expect "a comment about extraSwitches passes" 0 "0 failure(s)"
+
 R="$(fresh)"; echo 'let s = ["no-sandbox"]' >> "$R/App/Sources/OpenArch/main.swift"
 expect "a sandbox-disabling switch fails" 1 "'no-sandbox'"
 

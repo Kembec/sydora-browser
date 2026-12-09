@@ -115,20 +115,134 @@ def check_threats(check, controls):
         check.fail("threats", f"{threat} has no control")
 
 
-SWITCH_BLOCK = re.compile(r"extraSwitches\s*\+?=\s*\[(.*?)\]", re.S)
 STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
+SWITCHES = re.compile(r"\bextraSwitches\b")
+SWITCH_SOURCE = ("App", "Sources", "OpenArch", "main.swift")
 
 
-def switches_in(source):
-    found = []
-    for block in SWITCH_BLOCK.finditer(source):
-        found.extend(STRING.findall(block.group(1)))
+def swift_code(source):
+    """|source| with comments blanked (strings kept, offsets and lines unchanged)."""
+    out, i, n = list(source), 0, len(source)
+    while i < n:
+        if source.startswith("//", i):
+            j = source.find("\n", i)
+            j = n if j < 0 else j
+            out[i:j] = " " * (j - i)
+            i = j
+        elif source.startswith("/*", i):
+            j = source.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out[i:j] = [c if c == "\n" else " " for c in source[i:j]]
+            i = j
+        elif source[i] == '"':
+            i += 1
+            while i < n and source[i] not in '"\n':
+                i += 2 if source[i] == "\\" else 1
+            i += 1
+        else:
+            i += 1
+    return "".join(out)
+
+
+def literal_list(code, start):
+    """The body of the [...] that opens at code[start], and the index after it."""
+    depth, i = 0, start
+    while i < len(code):
+        c = code[i]
+        if c == '"':
+            i += 1
+            while i < len(code) and code[i] not in '"\n':
+                i += 2 if code[i] == "\\" else 1
+        elif c in "[(":
+            depth += 1
+        elif c in "])":
+            depth -= 1
+            if depth == 0:
+                return code[start + 1:i], i + 1
+        i += 1
+    return None, len(code)
+
+
+def top_level_items(body):
+    items, depth, current, i = [], 0, "", 0
+    while i < len(body):
+        c = body[i]
+        if c == '"':
+            j = i + 1
+            while j < len(body) and body[j] not in '"\n':
+                j += 2 if body[j] == "\\" else 1
+            current += body[i:j + 1]
+            i = j + 1
+            continue
+        if c in "[(":
+            depth += 1
+        elif c in "])":
+            depth -= 1
+        if c == "," and depth == 0:
+            items.append(current)
+            current = ""
+        else:
+            current += c
+        i += 1
+    if current.strip():
+        items.append(current)
+    return [item.strip() for item in items]
+
+
+ASSIGN = re.compile(r"\s*(\+?=)\s*")
+REMOVE_ALL = re.compile(r"\s*\.removeAll\(\s*\)")
+
+
+def switches_in(source, problems=None):
+    """Chromium switches main.swift sets. Every change to extraSwitches must be
+    `= [...]` or `+= [...]` of string literals (an element may go on with
+    `+ expression`, e.g. a path) or `.removeAll()`: anything else could add a
+    switch the registry never sees, and is reported in |problems|."""
+    problems = [] if problems is None else problems
+    code, found = swift_code(source), []
+    for match in SWITCHES.finditer(code):
+        line = code.count("\n", 0, match.start()) + 1
+        rest = match.end()
+        if REMOVE_ALL.match(code, rest):
+            continue
+        assign = ASSIGN.match(code, rest)
+        if not assign or not code.startswith("[", assign.end()):
+            problems.append(f"main.swift:{line} changes extraSwitches in a form the check cannot read "
+                            "(not a literal list: use = [...] or += [...] of strings)")
+            continue
+        body, _ = literal_list(code, assign.end())
+        if body is None:
+            problems.append(f"main.swift:{line}: unterminated extraSwitches list")
+            continue
+        for item in top_level_items(body):
+            if not item.startswith('"'):
+                problems.append(f"main.swift:{line}: extraSwitches element {item[:40]!r} is not a string literal")
+                continue
+            found.extend(STRING.findall(item))
     return found
 
 
+def switches_elsewhere(check):
+    """Swift files other than main.swift that touch extraSwitches."""
+    main = os.path.normpath(check.path(*SWITCH_SOURCE))
+    for file in source_files(check, ["App/Sources"]):
+        if not file.endswith(".swift") or os.path.normpath(file) == main:
+            continue
+        with open(file, encoding="utf-8", errors="ignore") as handle:
+            code = swift_code(handle.read())
+        for match in SWITCHES.finditer(code):
+            line = code.count("\n", 0, match.start()) + 1
+            yield f"{os.path.relpath(file, check.path())}:{line}"
+
+
 def check_exceptions(check, registry):
-    source = check.read("App", "Sources", "OpenArch", "main.swift")
-    used = switches_in(source)
+    source = check.read(*SWITCH_SOURCE)
+    problems = []
+    used = switches_in(source, problems)
+    for problem in problems:
+        check.fail("chromium-exceptions", problem)
+    for where in switches_elsewhere(check):
+        check.fail("chromium-exceptions", f"{where} sets Chromium switches outside main.swift, where the check reads them")
     registered = {entry["switch"]: entry for entry in registry.get("exceptions", [])}
     for entry in registered.values():
         for key in ("reason", "compensating", "scope"):
