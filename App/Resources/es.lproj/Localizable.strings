@@ -1105,3 +1105,4 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "Los datos de %@ están cifrados con otra clave, por ejemplo como copia de tu perfil diario. Las compilaciones de desarrollo no los abren, para que tu clave diaria nunca se use fuera de tu perfil diario. Puedes apartar la carpeta (se renombra, no se borra) y empezar vacío.";
 "Beiseitelegen und leer starten" = "Apartar y empezar vacío";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Se desactiva sola a las %@. Otros programas no pueden activarla.";
+"Sidebar anpassen …" = "Personalizar barra lateral …";
