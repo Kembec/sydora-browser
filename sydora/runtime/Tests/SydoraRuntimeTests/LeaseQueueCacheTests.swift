@@ -184,3 +184,27 @@ private let pageB = UUID(uuidString: "BBBBBBBB-0000-0000-0000-000000000000")!
         #expect(LatencyStats([1, 2, 3]).summary == "n=3 p50=2.0 p95=3.0 p99=3.0 max=3.0")
     }
 }
+
+@Suite struct LoadLimitsTests {
+    @Test func calmMacLoadsFour() {
+        #expect(LoadLimits.maxConcurrent(pressure: .normal, thermal: .nominal, lowPower: false) == 4)
+        #expect(LoadLimits.maxConcurrent(pressure: .normal, thermal: .fair, lowPower: false) == 4)
+    }
+
+    @Test func heatAndLowPowerNarrowLikePressure() {
+        #expect(LoadLimits.maxConcurrent(pressure: .normal, thermal: .serious, lowPower: false) == 2)
+        #expect(LoadLimits.maxConcurrent(pressure: .normal, thermal: .nominal, lowPower: true) == 2)
+        #expect(LoadLimits.maxConcurrent(pressure: .warning, thermal: .nominal, lowPower: false) == 2)
+    }
+
+    @Test func strictestSignalWins() {
+        #expect(LoadLimits.maxConcurrent(pressure: .normal, thermal: .critical, lowPower: false) == 1)
+        #expect(LoadLimits.maxConcurrent(pressure: .critical, thermal: .nominal, lowPower: true) == 1)
+        #expect(LoadLimits.maxConcurrent(pressure: .warning, thermal: .serious, lowPower: true) == 2)
+    }
+
+    @Test func agentsNeverExceedTheTotal() {
+        #expect(LoadLimits.maxAgentConcurrent(total: 4) == 2)
+        #expect(LoadLimits.maxAgentConcurrent(total: 1) == 1)
+    }
+}

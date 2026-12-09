@@ -83,13 +83,13 @@ extension SelfTest {
                             tabs.forEach { self.browser.close($0) }
                             self.freezing {
                                 self.raceAndIsolation {
-                                    self.loadQueueAndPictures {
+                                    self.loadQueueAndPictures { self.lowPowerNarrowsLoads { self.agentOverMCP {
                                         governor.configOverride = previous
                                         governor.releaseAll(owner: "agent:selftest")
                                         governor.interval = 30
                                         self.pressureReachesEveryone()
                                         done()
-                                    }
+                                    } } }
                                 }
                             }
                         }
@@ -189,8 +189,6 @@ extension SelfTest {
         }
     }
 
-    /// A folder of twelve loads a few tabs at a time; the tab switcher's
-    /// pictures stay within their byte budget.
     /// With the governor on, macOS's pressure events still reach the
     /// integrations (Live Folders), not only the governor. Last: it leaves
     /// both under pressure for a while.
@@ -203,6 +201,108 @@ extension SelfTest {
                "a critical pressure event reaches Live Folders and the governor (\(LiveFolders.shared.pressure), \(ResourceGovernor.shared.pressure.level))")
     }
 
+    /// An agent over MCP, end to end: the real server on 127.0.0.1, a
+    /// scripted client in place of a model. Reading a hibernated page loads
+    /// it and leases it; the lease keeps it across a space switch; closing
+    /// the chat releases it; a wrong token gets nothing.
+    private func agentOverMCP(then done: @escaping () -> Void) {
+        let governor = ResourceGovernor.shared
+        let marker = "agent-target-\(Int.random(in: 1000...9999))"
+        openLoaded([Self.page("<p>chat</p>", title: "Chat"), Self.page("<p>\(marker)</p>", title: "Target")]) { tabs in
+            let chat = tabs[0], target = tabs[1]
+            self.browser.sleep(target)
+            Task { @MainActor in
+                await BrowserTools.shared.start()
+                guard let config = BrowserTools.shared.mcpConfig(for: chat), let url = Self.mcpURL(config) else {
+                    self.expect(false, "the agent tools' server is up")
+                    return done()
+                }
+                let listed = await Self.mcpCall(url, "list_tabs", [:])
+                self.expect(listed.text.contains("asleep"), "an agent sees which tabs are asleep (list_tabs)")
+                let read = await Self.mcpCall(url, "read_page", ["tab": BrowserTools.shortID(target)])
+                self.expect(!read.isError && read.text.contains(marker) && !target.isAsleep,
+                            "an agent's read_page wakes a hibernated tab and reads it over MCP")
+                self.expect(governor.isHeld(target), "and the agent holds the page (lease)")
+                let spaces = self.library.spaces
+                let home = self.browser.state.space
+                if let other = spaces.first(where: { $0 !== home }) { self.browser.switchSpace(to: other) }
+                self.makeOld([target])
+                governor.round()
+                after(2.5) {
+                    self.expect(!target.isAsleep && target.pane != nil,
+                                "the agent's page stays awake after the user switches spaces")
+                    self.browser.switchSpace(to: home)
+                    BrowserTools.shared.revoke(chat)
+                    self.expect(!governor.isHeld(target), "closing the chat releases the agent's leases")
+                    Task { @MainActor in
+                        var wrong = url
+                        wrong.deleteLastPathComponent()
+                        wrong.appendPathComponent("0000")
+                        let status = await Self.mcpStatus(wrong)
+                        self.expect(status == 401, "an address without the chat's token gets nothing (\(status))")
+                        tabs.forEach { self.browser.close($0) }
+                        done()
+                    }
+                }
+            }
+        }
+    }
+
+    private static func mcpURL(_ config: String) -> URL? {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(config.utf8)) as? [String: Any],
+              let servers = object["mcpServers"] as? [String: Any],
+              let server = servers[BrowserTools.server] as? [String: Any],
+              let address = server["url"] as? String else { return nil }
+        return URL(string: address)
+    }
+
+    private static func mcpCall(_ url: URL, _ tool: String, _ arguments: [String: Any]) async -> (text: String, isError: Bool) {
+        let message: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                      "params": ["name": tool, "arguments": arguments]]
+        var request = URLRequest(url: url, timeoutInterval: 40)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: message)
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let result = answer["result"] as? [String: Any] else { return ("(no answer)", true) }
+        let text = (result["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? ""
+        return (text, result["isError"] as? Bool ?? false)
+    }
+
+    private static func mcpStatus(_ url: URL) async -> Int {
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.httpMethod = "POST"
+        request.httpBody = Data(#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#.utf8)
+        let response = try? await URLSession.shared.data(for: request).1
+        return (response as? HTTPURLResponse)?.statusCode ?? 0
+    }
+
+    /// Low Power Mode (here simulated) halves background loads; leaving it
+    /// gives them back.
+    private func lowPowerNarrowsLoads(then done: @escaping () -> Void) {
+        guard let space = library.spaces.first else { return done() }
+        let governor = ResourceGovernor.shared
+        governor.lowPowerOverride = true
+        governor.deviceStateChanged()
+        let children = (0..<6).map { ItemData(id: UUID(), kind: .tab, title: "L\($0)", url: Self.page("<p>l\($0)</p>", title: "L\($0)")) }
+        let folder = Item(data: ItemData(id: UUID(), kind: .folder, title: "Low power", children: children))
+        space.today.insert(folder, at: 0)
+        browser.loadInBackground(folder)
+        let atOnce = folder.children.filter { $0.pane != nil }.count
+        expect(atOnce > 0 && atOnce <= 2, "in Low Power Mode a folder loads at most two tabs at once (\(atOnce) started)")
+        eventually({ folder.children.allSatisfy { $0.pane?.isLoaded == true && !$0.isLoading } }, timeout: 15) { all in
+            self.expect(all, "and in Low Power Mode every tab still loads in the end")
+            governor.lowPowerOverride = nil
+            governor.deviceStateChanged()
+            folder.children.forEach { self.browser.close($0) }
+            folder.detach()
+            done()
+        }
+    }
+
+    /// A folder of twelve loads a few tabs at a time; the tab switcher's
+    /// pictures stay within their byte budget.
     private func loadQueueAndPictures(then done: @escaping () -> Void) {
         guard let space = library.spaces.first else { return done() }
         let children = (0..<12).map { ItemData(id: UUID(), kind: .tab, title: "Q\($0)", url: Self.page("<p>q\($0)</p>", title: "Q\($0)")) }

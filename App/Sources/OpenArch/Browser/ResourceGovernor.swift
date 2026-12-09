@@ -159,6 +159,13 @@ final class ResourceGovernor {
         }
         timer.tolerance = interval * 0.2
         self.timer = timer
+        // Heat and Low Power Mode narrow background loads (events, no polling).
+        for name in [ProcessInfo.thermalStateDidChangeNotification, Notification.Name.NSProcessInfoPowerStateDidChange] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { ResourceGovernor.shared.deviceStateChanged() }
+            }
+        }
+        applyLoadLimits()
         ResourceBenchHooks.frozenCount = { ResourceGovernor.shared.frozen.count }
         ResourceBenchHooks.governorState = { ResourceGovernor.shared.statusLine }
     }
@@ -183,7 +190,7 @@ final class ResourceGovernor {
     var statusLine: String {
         let footprint = lastFootprint.map { "\($0 >> 20)MB" } ?? "?"
         let budget = lastPlan.map { "\($0.budget)" } ?? "?"
-        return "governor=on pressure=\(pressure.level) footprint=\(footprint) outside=\(lastOutsideBytes >> 20)MB budget=[\(budget)] scale=\(timeScale) "
+        return "governor=on pressure=\(pressure.level) thermal=\(thermal) lowPower=\(lowPower) footprint=\(footprint) outside=\(lastOutsideBytes >> 20)MB budget=[\(budget)] scale=\(timeScale) "
             + "leases=\(leases.heldPages(now: Date()).count) loads=\(loads.running.count)+\(loads.pending.count) "
             + "pictures=\(pictures.totalBytes >> 20)MB/\(pictures.count)"
     }
@@ -471,12 +478,33 @@ final class ResourceGovernor {
         return true
     }
 
+    /// Fewer background loads at once under memory pressure, heat or Low
+    /// Power Mode (LoadLimits).
     private func applyLoadLimits() {
-        switch pressure.level {
-        case .normal: loads.maxConcurrent = 4
-        case .warning: loads.maxConcurrent = 2
-        case .critical: loads.maxConcurrent = 1
+        let total = LoadLimits.maxConcurrent(pressure: pressure.level, thermal: thermal, lowPower: lowPower)
+        loads.maxConcurrent = total
+        loads.maxAgentConcurrent = LoadLimits.maxAgentConcurrent(total: total)
+    }
+
+    /// The Mac's heat and power state; tests set them.
+    var thermalOverride: ThermalState?
+    var lowPowerOverride: Bool?
+    var thermal: ThermalState {
+        if let thermalOverride { return thermalOverride }
+        return switch ProcessInfo.processInfo.thermalState {
+        case .nominal: .nominal
+        case .fair: .fair
+        case .serious: .serious
+        case .critical: .critical
+        @unknown default: .nominal
         }
+    }
+    var lowPower: Bool { lowPowerOverride ?? ProcessInfo.processInfo.isLowPowerModeEnabled }
+
+    /// Heat or Low Power Mode changed (or a test changed them).
+    func deviceStateChanged() {
+        applyLoadLimits()
+        pumpLoads()
     }
 
     /// Ends the loads that finished and starts what fits.
