@@ -948,8 +948,6 @@ private struct SpaceTitleBar: View {
         let editing = Binding(
             get: { browser.state.editingSpaceID == space.id },
             set: { browser.state.editingSpaceID = $0 ? space.id : nil })
-        let stack = browser.state.downloadStack
-        let downloads = library.settings.downloadStack
         HStack(spacing: 2) {
             Menu {
                 ForEach(Array(library.spaces.enumerated()), id: \.element.id) { index, other in
@@ -1011,17 +1009,7 @@ private struct SpaceTitleBar: View {
                 SidebarExtensions(browser: browser, theme: theme)
                     .layoutPriority(-1)
             }
-            IconButton(symbol: "books.vertical", help: downloads ? "Letzte Downloads; Bibliothek mit ⌥⌘B oder Rechtsklick"
-                       : "Bibliothek: Medien, Downloads, Spaces, Archiv (⌥⌘B)", size: 12) {
-                if downloads { stack.toggle() } else { browser.toggleLibrary() }
-            }
-            .background(RoundedRectangle(cornerRadius: 6).fill(stack.isShown ? theme.tile : .clear))
-            .overlay { DownloadRing(theme: theme) }
-            .symbolEffect(.bounce, value: Downloads.shared.finished)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                if isDocked { browser.state.libraryButtonFrame = $0 }
-            }
-            .contextMenu { LibraryButtonMenu(browser: browser) }
+            DownloadsButton(browser: browser, theme: theme, isDocked: isDocked, size: 12)
             Menu {
                 Button("Neuer Space") { browser.addSpace() }
                 Button("Neuer Ordner") { browser.newFolder() }
@@ -1134,6 +1122,7 @@ private enum SpaceQuickMenu {
         menu.addItem(item("Neuer Ordner") { browser.newFolder() })
         menu.addItem(item("Neuer Space") { browser.addSpace() })
         menu.addItem(item("Spaces verwalten …") { browser.manageSpaces.show() })
+        menu.addItem(item("Bibliothek öffnen") { browser.showLibrary(browser.state.librarySection) })
         menu.addItem(.separator())
         let delete = item("Space löschen …") { browser.deleteSpace(space) }
         delete.isEnabled = library.spaces.count > 1
@@ -1824,21 +1813,8 @@ private struct SpaceBar: View {
     var isDocked = true
 
     var body: some View {
-        let stack = browser.state.downloadStack
-        let downloads = browser.library.settings.downloadStack
-        let help = downloads ? "Letzte Downloads; Bibliothek mit ⌥⌘B oder Rechtsklick"
-            : "Bibliothek: Medien, Downloads, Spaces, Archiv (⌥⌘B)"
         HStack(spacing: 4) {
-            IconButton(symbol: "books.vertical", help: help) {
-                if downloads { stack.toggle() } else { browser.toggleLibrary() }
-            }
-            .background(RoundedRectangle(cornerRadius: 6).fill(stack.isShown ? theme.tile : .clear))
-            .overlay { DownloadRing(theme: theme) }
-            .symbolEffect(.bounce, value: Downloads.shared.finished)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                if isDocked { browser.state.libraryButtonFrame = $0 }
-            }
-            .contextMenu { LibraryButtonMenu(browser: browser) }
+            DownloadsButton(browser: browser, theme: theme, isDocked: isDocked)
             ScrollView(.horizontal) {
                 HStack(spacing: 2) {
                     if browser.library.settings.agentChatsOn, !browser.isPrivate {
@@ -1883,6 +1859,35 @@ private struct SpaceBar: View {
 
 /// Around the library button while files download: how far they are, or a
 /// turning arc while their size is unknown.
+/// Downloads, only once there are some in this session: the progress ring,
+/// then the recent files (the download stack) or the library's downloads.
+/// The library itself opens with ⌥⌘B, from the menu bar or the Space's menu.
+private struct DownloadsButton: View {
+    let browser: BrowserWindowController
+    let theme: SpaceTheme
+    var isDocked = true
+    var size: CGFloat = 13
+
+    var body: some View {
+        let stack = browser.state.downloadStack
+        let downloads = Downloads.shared
+        if downloads.overall != nil || downloads.finished > 0 || stack.isShown {
+            let useStack = browser.library.settings.downloadStack
+            IconButton(symbol: "arrow.down.circle", help: "Downloads", size: size) {
+                if useStack { stack.toggle() } else { browser.showLibrary(.downloads) }
+            }
+            .background(RoundedRectangle(cornerRadius: 6).fill(stack.isShown ? theme.tile : .clear))
+            .overlay { DownloadRing(theme: theme) }
+            .symbolEffect(.bounce, value: downloads.finished)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                if isDocked { browser.state.libraryButtonFrame = $0 }
+            }
+            .onDisappear { if isDocked { browser.state.libraryButtonFrame = .zero } }
+            .contextMenu { LibraryButtonMenu(browser: browser) }
+        }
+    }
+}
+
 private struct DownloadRing: View {
     let theme: SpaceTheme
 
