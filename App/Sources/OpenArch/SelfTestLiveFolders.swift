@@ -177,7 +177,7 @@ extension SelfTest {
         let requestsAtStop = github.requests
         try? await Task.sleep(for: .seconds(1))
         expect(github.requests == requestsAtStop, "live folders: no request after going dormant")
-        live.useFetch { url, profile, headers in await ChromiumFetch.get(url, profile: profile, headers: headers) }
+        live.useFetch { url, profile, headers in await ChromiumFetch.authenticated(url, as: profile, headers: headers) }
     }
 
     private func waitUntil(timeout: Double = 15, _ condition: @MainActor () -> Bool) async {

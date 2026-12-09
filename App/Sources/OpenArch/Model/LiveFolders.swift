@@ -430,7 +430,7 @@ final class LiveFolders {
 final class WebSessionProvider: LiveFolderProvider {
     typealias Fetch = @MainActor (URL, OACProfile, [String: String]) async -> (Data?, Int)
 
-    var fetch: Fetch = { url, profile, headers in await ChromiumFetch.get(url, profile: profile, headers: headers) }
+    var fetch: Fetch = { url, profile, headers in await ChromiumFetch.authenticated(url, as: profile, headers: headers) }
     /// A request that has not answered by then counts as a network failure,
     /// so a lost callback never holds one of the service's few slots.
     var timeout: Duration = .seconds(30)

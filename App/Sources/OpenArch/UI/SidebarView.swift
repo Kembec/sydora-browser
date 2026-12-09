@@ -1113,7 +1113,7 @@ private struct SpaceHeader: View {
     private func hoverName(_ inside: Bool) {
         profileTimer?.cancel()
         if inside {
-            GoogleAccounts.shared.refresh(space.profileID)
+            // Local identity only: hovering never asks Google (PRIV-ID-1).
             profileTimer = Task {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled else { return }

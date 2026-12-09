@@ -500,7 +500,6 @@
 "JavaScript-Konsole" = "Consola de JavaScript";
 "Jeden Tag ein Ordner mit Library.json (Spaces, Tabs, Link-Regeln), Boosts und Einstellungen; die letzten %lld bleiben. Logins, Passwörter und Verlauf sind nicht dabei." = "Cada día, una carpeta con Library.json (Spaces, pestañas, reglas de enlaces), Boosts y ajustes; se conservan las últimas %lld. Los inicios de sesión, las contraseñas y el historial no se incluyen.";
 "Jeden Tag zur gewählten Zeit, oder beim ersten Start von OpenArch danach." = "Cada día a la hora elegida, o la primera vez que abras OpenArch después.";
-"Jedes Profil hat eigene Logins, Cookies und Extensions. Hier siehst du, welche Google-Konten in welchem Profil angemeldet sind." = "Cada perfil tiene sus propios inicios de sesión, cookies y extensiones. Aquí puedes ver qué cuentas de Google tienen la sesión iniciada en cada perfil.";
 "Jedes Profil hat eigene Logins, Cookies, Verlauf und Extensions. Spaces können sich ein Profil teilen." = "Cada perfil tiene sus propios inicios de sesión, cookies, historial y extensiones. Varios Spaces pueden compartir un perfil.";
 "Jedes Profil wird ein Profil in OpenArch und ein Space mit seinem Namen: die Lesezeichenleiste als angeheftete Tabs und Ordner, „Weitere Lesezeichen“ als eigener Ordner. Der Verlauf kommt in die Befehlsleiste. Ein zweiter Import legt nichts doppelt an. Die anderen Browser bleiben unverändert." = "Cada perfil se convierte en un perfil de OpenArch y en un Space con su nombre: la barra de marcadores, en pestañas fijadas y carpetas, y “Otros marcadores”, en una carpeta propia. El historial pasa a la barra de comandos. Una segunda importación no duplica nada. Los demás navegadores no se modifican.";
 "Jetzt aktualisieren" = "Actualizar ahora";
@@ -1017,7 +1016,6 @@
 "gestern" = "ayer";
 "github.com" = "github.com";
 "github.com/dpfaffenbauer/OpenArch" = "github.com/dpfaffenbauer/OpenArch";
-"https://accounts.google.com/ListAccounts?gpsia=1&source=ChromiumBrowser&json=standard" = "https://accounts.google.com/ListAccounts?gpsia=1&source=ChromiumBrowser&json=standard";
 "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmyaccount.google.com%2F" = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmyaccount.google.com%2F";
 "https://github.com/dpfaffenbauer/OpenArch" = "https://github.com/dpfaffenbauer/OpenArch";
 "https://openarch.app/s/#…" = "https://openarch.app/s/#…";
@@ -1087,3 +1085,10 @@
 "Grün" = "Verde";
 "Blau" = "Azul";
 "Schiefer" = "Pizarra";
+"Angemeldet" = "Sesión iniciada";
+"Fragt Google einmal mit den Cookies dieses Profils. Die Antwort bleibt nur bis zum Beenden auf diesem Mac." = "Pregunta a Google una vez, con las cookies de este perfil. La respuesta se queda en este Mac solo hasta que cierres la app.";
+"Google-Konto prüfen" = "Comprobar cuenta de Google";
+"Jedes Profil hat eigene Logins, Cookies und Extensions. Melde dich in jedem Profil bei Google an, das du brauchst. Sydora fragt Google nicht von sich aus, welches Konto wo angemeldet ist." = "Cada perfil tiene sus propios inicios de sesión, cookies y extensiones. Inicia sesión en Google en cada perfil donde lo necesites. Sydora nunca pregunta a Google por su cuenta qué cuenta tiene la sesión iniciada en cada sitio.";
+"Prüfen" = "Comprobar";
+"Sydora fragt Google nicht, welches Konto hier angemeldet ist." = "Sydora no pregunta a Google qué cuenta tiene la sesión iniciada aquí.";
+"Vergessen" = "Olvidar";

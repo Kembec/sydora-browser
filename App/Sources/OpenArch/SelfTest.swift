@@ -255,6 +255,17 @@ final class SelfTest {
             }
             return
         }
+        // --privacy-test: the privacy gate's scenarios (SelfTestPrivacy.swift),
+        // run by sydora/dev/privacy-gate.sh with a net log and a local server.
+        if CommandLine.arguments.contains("--privacy-test") {
+            after(0.5) {
+                self.privacy {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
         // --ai-test: only the AI features (SelfTestAI.swift), in a few seconds.
         if CommandLine.arguments.contains("--ai-test") {
             populate()
@@ -693,7 +704,7 @@ final class SelfTest {
         expect(browser.commandBar.model.results.contains { $0.badge == L("Zu Tab wechseln") }, "command bar offers 'Zu Tab wechseln'")
         after(2) {
             let searches = self.browser.commandBar.model.results.filter { $0.id.hasPrefix("search:") }
-            self.expect(searches.count > 1, "search suggestions arrive (\(searches.count - 1))")
+            self.expect(searches.count == 1, "no remote suggestions unless the user turned them on (PRIV-SEARCH-1)")
             self.expect(FaviconStore.shared.image(forURL: "https://www.iana.org/") != nil, "favicons load for pages that are not open")
             // A command's badge is its menu shortcut: the toolbar is ⇧⌘D, not
             // the library's ⇧⌘L.
