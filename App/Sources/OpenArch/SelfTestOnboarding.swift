@@ -13,8 +13,8 @@ extension SelfTest {
         guard let app = NSApp.delegate as? AppDelegate else { return expect(false, "the app delegate") }
         firstLaunchChecks()
         let arc = writeArcFixture()
-        let alex = GoogleAccount(name: "Alex", email: "alex@example.com", photoURL: nil)
-        OnboardingGoogleAccounts.testAnswer = { [library] id in id == library.settings.arcDefaultProfile ? [alex] : [] }
+        let alex = GoogleAccounts.Account(name: "Alex", email: "alex@example.com")
+        GoogleAccounts.shared.testAnswer = { [library] id in id == library.settings.arcDefaultProfile ? [alex] : [] }
 
         let onboarding = app.startOnboarding(mode: .firstRun, arc: arc, focus: false)
         let model = onboarding.model
@@ -40,11 +40,18 @@ extension SelfTest {
                         "the logins come over in the background, with a progress pill (\(model.progress?.label ?? "none"))")
             self.eventually({ model.progress == nil && model.sidebarImported }, timeout: 10) { imported in
                 self.checkImport(imported, model: model)
-                self.eventually({ model.accounts.count == 2 && !model.accounts.values.contains(.searching) }, timeout: 3) { _ in
+                // PRIV-ID-1: the step asks Google nothing by itself.
+                let profiles = onboarding.profilesInUse
+                self.expect(profiles.count == 2 && profiles.allSatisfy { GoogleAccounts.shared.state(for: $0.id) == nil },
+                            "the accounts step asks Google nothing until the user presses „Prüfen“")
+                for profile in profiles { onboarding.checkAccounts(profile) }
+                let accounts = GoogleAccounts.shared
+                self.eventually({ profiles.allSatisfy { accounts.state(for: $0.id).map { $0 != .checking } ?? false } }, timeout: 3) { _ in
                     let directory = self.library.settings.arcDefaultProfile ?? "-"
-                    let others = model.accounts.filter { $0.key != directory }.map(\.value)
-                    self.expect(model.accounts[directory] == .found([alex]) && others == [.found([])],
-                                "the accounts step shows each profile's Google accounts, and sign-in where there is none")
+                    let others = profiles.filter { $0.id != directory }.map { accounts.state(for: $0.id) }
+                    self.expect(accounts.state(for: directory) == .accounts([alex]) && others == [.accounts([])],
+                                "„Prüfen“ shows each profile's Google accounts, and sign-in where there is none")
+                    for profile in profiles { accounts.forget(profile.id) }
                     onboarding.next()
                     self.appearanceStep(onboarding) {
                         self.finishing(onboarding, app: app) {
@@ -129,7 +136,7 @@ extension SelfTest {
         again.window.cancelOperation(nil)
         expect(!again.window.isVisible && app.onboarding == nil && library.spaces.map(\.id) == spaces,
                "Esc on its first step leaves it and changes nothing")
-        OnboardingGoogleAccounts.testAnswer = nil
+        GoogleAccounts.shared.testAnswer = nil
         done()
     }
 
@@ -138,8 +145,8 @@ extension SelfTest {
     func onboardingShots() {
         guard let app = NSApp.delegate as? AppDelegate else { return }
         let onboarding = app.startOnboarding(mode: .firstRun, arc: writeArcFixture(), focus: false)
-        OnboardingGoogleAccounts.testAnswer = { [library] id in
-            id == library.settings.arcDefaultProfile ? [GoogleAccount(name: "Alex", email: "alex@example.com")] : []
+        GoogleAccounts.shared.testAnswer = { [library] id in
+            id == library.settings.arcDefaultProfile ? [GoogleAccounts.Account(name: "Alex", email: "alex@example.com")] : []
         }
         let number = onboarding.window.windowNumber
         let steps: [(Double, String, () -> Void)] = [

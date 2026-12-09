@@ -165,14 +165,14 @@ extension SelfTest {
         }
     }
 
-    /// The profile and its Google account over the space's name; a ring in
-    /// the profile's color around the space's icon.
+    /// The profile over the space's name (local name and color); Google's
+    /// accounts only after the user presses „Google-Konto prüfen“, read
+    /// without pictures, and forgotten on request (PRIV-ID-1).
     private func profileIndicatorTest() {
-        let answer = #")]}'\#n["gaia.l.a.r",[["gaia.l.a",1,"Erika Muster","erika@example.com","https://lh3.googleusercontent.com/a/photo",1,1,0,null,1,"1234",null,null,null,null,1],["gaia.l.a",1,"Alt","alt@example.com","",1,0,0,null,0,"5678"]]]"#
+        let answer = #")]}'\#n["gaia.l.a.r",[["gaia.l.a",1,"Erika Muster","erika@example.com","https://photos.example/a/photo",1,1,0,null,1,"1234",null,null,null,null,1],["gaia.l.a",1,"Alt","alt@example.com","",1,0,0,null,0,"5678"]]]"#
         let accounts = GoogleAccounts.accounts(fromListAccounts: answer)
-        expect(accounts == [GoogleAccounts.Account(name: "Erika Muster", email: "erika@example.com",
-                                                   photoURL: "https://lh3.googleusercontent.com/a/photo")],
-               "Google's list of accounts gives the signed-in one, with name, email and picture")
+        expect(accounts == [GoogleAccounts.Account(name: "Erika Muster", email: "erika@example.com")],
+               "Google's list of accounts gives the signed-in one, name and email only (no picture)")
         expect(GoogleAccounts.accounts(fromListAccounts: "[\"gaia.l.a.r\",[]]") == []
                && GoogleAccounts.accounts(fromListAccounts: "<html>Anmelden</html>") == nil,
                "nobody signed in, and a page that is not the list, are told apart")
@@ -180,12 +180,19 @@ extension SelfTest {
         expect(profiles.count > 1 && library.color(for: profiles[0]).hexString != library.color(for: profiles[1]).hexString,
                "each profile has a color of its own for the ring")
         let profileID = browser.state.space.profileID
-        GoogleAccounts.shared.refresh(profileID)
-        expect(GoogleAccounts.shared.state(for: profileID) == nil, "the self-test never asks Google")
-        GoogleAccounts.shared.setForTesting(.accounts(accounts ?? []), profileID: profileID)
-        expect(GoogleAccounts.shared.state(for: profileID) == .accounts(accounts ?? []),
-               "the card over the space's name shows the profile's Google account")
-        GoogleAccounts.shared.setForTesting(nil, profileID: profileID)
+        let google = GoogleAccounts.shared
+        let before = google.requests
+        expect(google.state(for: profileID) == nil && google.requests == before,
+               "nothing asks Google about a profile's accounts by itself")
+        google.testAnswer = { _ in accounts }
+        google.check(profileID)
+        eventually({ google.state(for: profileID) != .checking }, timeout: 2) { _ in
+            self.expect(google.state(for: profileID) == .accounts(accounts ?? []),
+                        "„Google-Konto prüfen“ shows the profile's Google account")
+            google.forget(profileID)
+            self.expect(google.state(for: profileID) == nil, "„Vergessen“ drops what the check learned")
+            google.testAnswer = nil
+        }
     }
 
     /// „Spaces verwalten“: a card over the page; sorting, and deleting with

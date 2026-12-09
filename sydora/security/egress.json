@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "about": "Sydora's egress registry: the machine-checked half of sydora/docs/PRIVACY-CONSTITUTION.md. 'rules' classify every host the browser contacts BY ITSELF (no page the user opened, no action the user took) in the privacy gate's scenarios (sydora/dev/privacy-gate.sh: clean install, start, idle, typing without confirming, space switches); a host that is not here fails the gate. Classes: security (needed to keep the user safe: revocation, network time for certificate checks, security updates), necessary (the feature cannot work without it), optional (only after the user turns it on; 'consent' names where), speculative (prediction; must name its purpose and the setting), forbidden (must never appear without a user action). 'code' holds the allowlists of sydora/tools/privacy_check.py, each entry with its purpose.",
+  "local": [
+    "127.0.0.1",
+    "localhost",
+    "[::1]"
+  ],
+  "rules": [
+    {
+      "id": "chromium-security-services",
+      "class": "security",
+      "hosts": [
+        "update.googleapis.com",
+        "clients2.google.com",
+        "*.gvt1.com",
+        "dl.google.com"
+      ],
+      "owner": "Chromium",
+      "purpose": "Chromium's component updater (certificate revocation lists, the Certificate Transparency log list and other components the engine ships) and network time (clients2.google.com/time, signed) used to judge certificate validity. No cookies (site_for_cookies null), no profile identity.",
+      "residual": "The component list is Chromium's default; some components are not security-related. Trimming it needs an engine build (sydora/docs/PRIVACY-CONSTITUTION.md, residual risks)."
+    },
+    {
+      "id": "google-account-lookups",
+      "class": "forbidden",
+      "hosts": [
+        "accounts.google.com"
+      ],
+      "purpose": "Measured before this registry: Chromium's own ListAccounts at every start, with each profile's Google cookies. Sydora asks only when the user presses 'Google-Konto pruefen' (PRIV-ID-1). Chromium itself still asks at start for a profile that holds Google cookies (signed in on Google's web pages); the gate's profiles hold none, so it does not see that case (PRIVACY-CONSTITUTION.md, residual risk 1)."
+    },
+    {
+      "id": "google-search-automatic",
+      "class": "forbidden",
+      "hosts": [
+        "www.google.com",
+        "google.com",
+        "suggestqueries.google.com",
+        "clients1.google.com"
+      ],
+      "purpose": "Measured before: omnibox AI Mode eligibility (/async/folae) at every start with cookies, and every keystroke of the command bar sent to Google's suggestions. Searches go to the engine the user picked, when the user confirms them (PRIV-SEARCH-1)."
+    },
+    {
+      "id": "google-other-services",
+      "class": "forbidden",
+      "hosts": [
+        "*.googleapis.com",
+        "*.google.com",
+        "*.gstatic.com",
+        "*.googleusercontent.com",
+        "*.doubleclick.net",
+        "*.google-analytics.com",
+        "*.googletagmanager.com"
+      ],
+      "purpose": "No other Google service by itself (sync, translation, spelling, optimization hints, account pictures, analytics). A new one must be registered with its purpose above this rule, or the gate fails."
+    },
+    {
+      "id": "search-suggestions-opt-in",
+      "class": "optional",
+      "hosts": [
+        "duckduckgo.com",
+        "ac.ecosia.org",
+        "api.bing.com",
+        "kagisuggest.com"
+      ],
+      "consent": "Settings > Suchen > Suchvorschlaege (off by default)",
+      "purpose": "Suggestions from the engine the user picked, only after the user turned them on; public request without any profile's cookies; QueryEgress keeps paths, commands, addresses, secrets and the user's own names local."
+    },
+    {
+      "id": "third-party-automatic",
+      "class": "forbidden",
+      "hosts": [
+        "claude.ai",
+        "chatgpt.com",
+        "*.anthropic.com",
+        "*.openai.com"
+      ],
+      "purpose": "Measured before: claude.ai/favicon.ico fetched while typing in the command bar (the 'ask' row). Icons of typed, unconfirmed rows come only from the local store."
+    }
+  ],
+  "code": {
+    "fetch_callers": {
+      "App/Sources/OpenArch/Model/ChromiumFetch.swift": "The one door to Chromium's fetch: names the identity of every request.",
+      "App/Sources/OpenArch/Browser/WebKitPage.swift": "The icon of a page open in a WebKit tab, fetched with that page's own profile, as a browser fetches a page's favicon."
+    },
+    "public_fetch_callers": {
+      "App/Sources/OpenArch/Model/FaviconStore.swift": "Icons of sites in the user's library whose page has not loaded yet (the site itself, /favicon.ico).",
+      "App/Sources/OpenArch/Model/ArtworkStore.swift": "The cover a playing page announces for the sidebar player.",
+      "App/Sources/OpenArch/Browser/SpotifyPlayer.swift": "Spotify's public oEmbed cover of the track playing.",
+      "App/Sources/OpenArch/UI/CommandBar.swift": "Opt-in search suggestions (off by default).",
+      "App/Sources/OpenArch/SelfTestPrivacy.swift": "The privacy gate's own check against its local server."
+    },
+    "authenticated_callers": {
+      "App/Sources/OpenArch/Model/LiveFolders.swift": "Live Folders the user created in a space, with that space's profile.",
+      "App/Sources/OpenArch/Model/GoogleAccounts.swift": "The explicit 'Google-Konto pruefen' check, with that profile's cookies.",
+      "App/Sources/OpenArch/SelfTestLiveFolders.swift": "Live Folders self-test (fake GitHub).",
+      "App/Sources/OpenArch/SelfTestPrivacy.swift": "The privacy gate's cross-profile cookie check (local server)."
+    },
+    "account_detection": {
+      "App/Sources/OpenArch/Model/GoogleAccounts.swift": "The single implementation of the explicit account check."
+    },
+    "account_detection_triggers": {
+      "App/Sources/OpenArch/UI/ProfileCard.swift": "The 'Google-Konto pruefen' button on the profile card.",
+      "App/Sources/OpenArch/Onboarding/OnboardingController.swift": "The 'Pruefen' button of the onboarding's accounts step.",
+      "App/Sources/OpenArch/SelfTestSidebar.swift": "Self-test (fake answer, no network).",
+      "App/Sources/OpenArch/Onboarding/OnboardingViews.swift": "The 'Pruefen' button of the onboarding's accounts step (calls the controller).",
+      "App/Sources/OpenArch/SelfTestOnboarding.swift": "Self-test (fake answer, no network)."
+    },
+    "google_hosts": {
+      "App/Sources/OpenArch/Model/Library.swift": [
+        "www.google.com"
+      ],
+      "App/Sources/OpenArch/UI/CommandBar.swift": [
+        "suggestqueries.google.com",
+        "chromewebstore.google.com"
+      ],
+      "App/Sources/OpenArch/Model/GoogleAccounts.swift": [
+        "accounts.google.com"
+      ],
+      "App/Sources/OpenArch/Onboarding/OnboardingGoogleAccounts.swift": [
+        "accounts.google.com",
+        "myaccount.google.com"
+      ],
+      "App/Sources/OpenArch/SelfTest.swift": [
+        "suggestqueries.google.com",
+        "www.google.com"
+      ]
+    },
+    "forbidden_switches": [
+      "variations-server-url",
+      "enable-crash-reporter",
+      "crash-server-url",
+      "enable-benchmarking",
+      "metrics-recording-only",
+      "force-fieldtrials",
+      "enable-features=Sync",
+      "url_keyed_anonymized_data_collection.enabled\", value: true",
+      "signin.allowed\", value: true"
+    ],
+    "chromium_preferences": [
+      "signin.allowed",
+      "signin.allowed_on_next_startup",
+      "omnibox.ai_mode_settings",
+      "search.suggest_enabled",
+      "privacy_sandbox.m1.topics_enabled",
+      "privacy_sandbox.m1.fledge_enabled",
+      "privacy_sandbox.m1.ad_measurement_enabled",
+      "url_keyed_anonymized_data_collection.enabled",
+      "spellcheck.use_spelling_service",
+      "alternate_error_pages.enabled"
+    ]
+  }
+}

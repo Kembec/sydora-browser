@@ -262,6 +262,8 @@ final class Library {
         if profiles.isEmpty {
             profiles = [Profile(id: "Default", name: L("Persönlich"))]
         }
+        // A profile that is gone takes what an account check learned with it.
+        GoogleAccounts.shared.keepOnly(Set(profiles.map(\.id)))
         settings = data.settings ?? Settings()
         // Before themes, grain was one setting for every space.
         spaces = data.spaces.map { Space(data: $0, legacyGrain: settings.grain) }
@@ -410,8 +412,18 @@ struct Settings: Codable, Equatable {
         }
     }
 
-    var searchEngine = SearchEngine.google
-    var searchSuggestions = true
+    /// Sydora: no search engine is a dependency of the browser; DuckDuckGo
+    /// needs no account. The user picks another in Settings › Suche.
+    var searchEngine = SearchEngine.duckDuckGo
+    /// Sydora: remote suggestions send unconfirmed typing to the search
+    /// engine, so they are off until the user turns them on
+    /// (sydora/docs/PRIVACY-CONSTITUTION.md, PRIV-SEARCH-1).
+    var searchSuggestions = false
+    /// Sydora: the privacy defaults this library has been moved to. A library
+    /// saved before them (0) had suggestions on by default, not by choice:
+    /// they are switched off once, and the user can turn them on again.
+    var privacyDefaults = Settings.currentPrivacyDefaults
+    static let currentPrivacyDefaults = 1
     /// Hours after which inactive today tabs are archived; 0 = never.
     var archiveAfterHours = 12
     /// Sydora: off by default, as in Arc; tabs of local development sites
@@ -538,6 +550,12 @@ struct Settings: Codable, Equatable {
         let defaults = Settings()
         searchEngine = try container.decodeIfPresent(SearchEngine.self, forKey: .searchEngine) ?? defaults.searchEngine
         searchSuggestions = try container.decodeIfPresent(Bool.self, forKey: .searchSuggestions) ?? defaults.searchSuggestions
+        privacyDefaults = try container.decodeIfPresent(Int.self, forKey: .privacyDefaults) ?? 0
+        if privacyDefaults < 1 {
+            // Fail closed: nobody chose remote suggestions before they were opt-in.
+            searchSuggestions = false
+            privacyDefaults = Settings.currentPrivacyDefaults
+        }
         archiveAfterHours = try container.decodeIfPresent(Int.self, forKey: .archiveAfterHours) ?? defaults.archiveAfterHours
         if try container.decodeIfPresent(Bool.self, forKey: .chromeToolbarOptIn) ?? false {
             showChromeToolbar = try container.decodeIfPresent(Bool.self, forKey: .showChromeToolbar) ?? defaults.showChromeToolbar
@@ -599,6 +617,7 @@ extension Settings {
 
     /// The settings that Chromium and every tab apply themselves.
     @MainActor func applyToChromium() {
+        ChromiumPrivacy.apply()
         OACProfile.setPreference("https_only_mode_enabled", value: httpsOnly)
         OACPane.devToolsDock = devToolsDock.dock
         ProtectedMedia.isEnabled = protectedMediaWebKit

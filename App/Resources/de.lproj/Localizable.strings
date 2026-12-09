@@ -500,7 +500,6 @@
 "JavaScript-Konsole" = "JavaScript-Konsole";
 "Jeden Tag ein Ordner mit Library.json (Spaces, Tabs, Link-Regeln), Boosts und Einstellungen; die letzten %lld bleiben. Logins, Passwörter und Verlauf sind nicht dabei." = "Jeden Tag ein Ordner mit Library.json (Spaces, Tabs, Link-Regeln), Boosts und Einstellungen; die letzten %lld bleiben. Logins, Passwörter und Verlauf sind nicht dabei.";
 "Jeden Tag zur gewählten Zeit, oder beim ersten Start von OpenArch danach." = "Jeden Tag zur gewählten Zeit, oder beim ersten Start von OpenArch danach.";
-"Jedes Profil hat eigene Logins, Cookies und Extensions. Hier siehst du, welche Google-Konten in welchem Profil angemeldet sind." = "Jedes Profil hat eigene Logins, Cookies und Extensions. Hier siehst du, welche Google-Konten in welchem Profil angemeldet sind.";
 "Jedes Profil hat eigene Logins, Cookies, Verlauf und Extensions. Spaces können sich ein Profil teilen." = "Jedes Profil hat eigene Logins, Cookies, Verlauf und Extensions. Spaces können sich ein Profil teilen.";
 "Jedes Profil wird ein Profil in OpenArch und ein Space mit seinem Namen: die Lesezeichenleiste als angeheftete Tabs und Ordner, „Weitere Lesezeichen“ als eigener Ordner. Der Verlauf kommt in die Befehlsleiste. Ein zweiter Import legt nichts doppelt an. Die anderen Browser bleiben unverändert." = "Jedes Profil wird ein Profil in OpenArch und ein Space mit seinem Namen: die Lesezeichenleiste als angeheftete Tabs und Ordner, „Weitere Lesezeichen“ als eigener Ordner. Der Verlauf kommt in die Befehlsleiste. Ein zweiter Import legt nichts doppelt an. Die anderen Browser bleiben unverändert.";
 "Jetzt aktualisieren" = "Jetzt aktualisieren";
@@ -1018,7 +1017,6 @@
 "gestern" = "gestern";
 "github.com" = "github.com";
 "github.com/dpfaffenbauer/OpenArch" = "github.com/dpfaffenbauer/OpenArch";
-"https://accounts.google.com/ListAccounts?gpsia=1&source=ChromiumBrowser&json=standard" = "https://accounts.google.com/ListAccounts?gpsia=1&source=ChromiumBrowser&json=standard";
 "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmyaccount.google.com%2F" = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmyaccount.google.com%2F";
 "https://github.com/dpfaffenbauer/OpenArch" = "https://github.com/dpfaffenbauer/OpenArch";
 "https://openarch.app/s/#…" = "https://openarch.app/s/#…";
@@ -1088,6 +1086,13 @@
 "Grün" = "Grün";
 "Blau" = "Blau";
 "Schiefer" = "Schiefer";
+"Angemeldet" = "Angemeldet";
+"Fragt Google einmal mit den Cookies dieses Profils. Die Antwort bleibt nur bis zum Beenden auf diesem Mac." = "Fragt Google einmal mit den Cookies dieses Profils. Die Antwort bleibt nur bis zum Beenden auf diesem Mac.";
+"Google-Konto prüfen" = "Google-Konto prüfen";
+"Jedes Profil hat eigene Logins, Cookies und Extensions. Melde dich in jedem Profil bei Google an, das du brauchst. Sydora fragt Google nicht von sich aus, welches Konto wo angemeldet ist." = "Jedes Profil hat eigene Logins, Cookies und Extensions. Melde dich in jedem Profil bei Google an, das du brauchst. Sydora fragt Google nicht von sich aus, welches Konto wo angemeldet ist.";
+"Prüfen" = "Prüfen";
+"Sydora fragt Google nicht, welches Konto hier angemeldet ist." = "Sydora fragt Google nicht, welches Konto hier angemeldet ist.";
+"Vergessen" = "Vergessen";
 
 /* Sydora: security (SafeStorage, AI control) */
 "OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen." = "OpenArch konnte deine Daten nicht mit dem Schlüsselbund schützen.";

@@ -24,8 +24,22 @@ final class FaviconStore {
     }()
 
     func image(forURL url: String) -> NSImage? {
-        _ = version
         guard let host = URL(string: url)?.host(), !host.isEmpty else { return nil }
+        if let image = storedImage(host: host) { return image }
+        fetch(host: host)
+        return nil
+    }
+
+    /// Only what is already on this Mac: never a request. For icons of
+    /// things the user is still typing (the command bar), so an address
+    /// nobody confirmed reaches no server (PRIV-SEARCH-1).
+    func localImage(forURL url: String) -> NSImage? {
+        guard let host = URL(string: url)?.host(), !host.isEmpty else { return nil }
+        return storedImage(host: host)
+    }
+
+    private func storedImage(host: String) -> NSImage? {
+        _ = version
         if let image = images[host] {
             return image
         }
@@ -37,7 +51,6 @@ final class FaviconStore {
             }
             missing.insert(host)
         }
-        fetch(host: host)
         return nil
     }
 
@@ -74,7 +87,7 @@ final class FaviconStore {
         Task {
             for candidate in candidates {
                 guard let url = URL(string: candidate) else { continue }
-                let (data, status) = await ChromiumFetch.get(url)
+                let (data, status) = await ChromiumFetch.publicResource(url)
                 guard status == 200, let data, let image = NSImage(data: data), image.isValid, image.size.width > 0
                 else { continue }
                 images[host] = image

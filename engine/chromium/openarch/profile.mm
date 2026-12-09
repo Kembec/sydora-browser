@@ -3,6 +3,7 @@
 
 #include "openarch/internal.h"
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <string>
@@ -10,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -23,6 +25,7 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
+#include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -41,17 +44,46 @@ NSMutableDictionary<NSString*, id>* g_preferences = nil;
 constexpr net::NetworkTrafficAnnotationTag kFetchAnnotation =
     net::DefineNetworkTrafficAnnotation("openarch_fetch", R"(
       semantics {
-        sender: "OpenArch"
-        description: "Downloads a resource OpenArch's own UI asked for."
-        trigger: "OpenArch's UI."
-        data: "None."
+        sender: "Sydora"
+        description:
+          "An integration the user turned on downloads data with this "
+          "profile's identity (e.g. a Live Folder reading the user's "
+          "pull requests). Never used for public resources."
+        trigger: "A user action or an integration the user enabled."
+        data: "The profile's cookies for the requested site."
         destination: OTHER
       }
       policy {
         cookies_allowed: YES
+        cookies_store: "The profile's own cookie store."
+        setting: "Each integration has its own setting."
+        policy_exception_justification: "Embedder fetch."
+      })");
+
+// Sydora: a public resource (an icon, a cover, opt-in search suggestions).
+// No cookies are sent or stored, no HTTP cache is read or written (no ETag
+// or cache identifiers), so the server learns nothing it could tie to a
+// profile (sydora/docs/PRIVACY-CONSTITUTION.md).
+constexpr net::NetworkTrafficAnnotationTag kPublicFetchAnnotation =
+    net::DefineNetworkTrafficAnnotation("sydora_public_fetch", R"(
+      semantics {
+        sender: "Sydora"
+        description: "Downloads a public resource Sydora's own UI shows."
+        trigger: "Sydora's UI."
+        data: "The requested address only."
+        destination: OTHER
+      }
+      policy {
+        cookies_allowed: NO
         setting: "None."
         policy_exception_justification: "Embedder fetch."
       })");
+
+// Bounds for every fetch Sydora's UI makes: an answer larger than this is
+// dropped instead of filling memory, and a server that never answers can't
+// hold a request (and its continuation) forever.
+constexpr size_t kMaxFetchBytes = 8 * 1024 * 1024;
+constexpr base::TimeDelta kFetchTimeout = base::Seconds(30);
 
 ContentSettingsType ContentType(OACSitePermission permission) {
   switch (permission) {
@@ -255,23 +287,60 @@ void ApplyPreference(Profile* profile, NSString* name, id value) {
 - (void)fetchURL:(NSString*)url
          headers:(NSDictionary<NSString*, NSString*>*)headers
       completion:(void (^)(NSData*, NSInteger))completion {
+  [self fetchURL:url
+          headers:headers
+      credentials:YES
+         maxBytes:kMaxFetchBytes
+       completion:completion];
+}
+
+- (void)fetchPublicURL:(NSString*)url
+               headers:(NSDictionary<NSString*, NSString*>*)headers
+              maxBytes:(NSInteger)maxBytes
+            completion:(void (^)(NSData*, NSInteger))completion {
+  size_t limit = maxBytes > 0 ? std::min(static_cast<size_t>(maxBytes), kMaxFetchBytes)
+                              : kMaxFetchBytes;
+  [self fetchURL:url headers:headers credentials:NO maxBytes:limit completion:completion];
+}
+
+- (void)fetchURL:(NSString*)url
+         headers:(NSDictionary<NSString*, NSString*>*)headers
+     credentials:(BOOL)credentials
+        maxBytes:(size_t)maxBytes
+      completion:(void (^)(NSData*, NSInteger))completion {
   void (^done)(NSData*, NSInteger) = [completion copy];
+  GURL target(openarch::ToStdString(url));
+  // Only http(s): no file:, data: or internal addresses through this door.
+  if (!target.is_valid() || !target.SchemeIsHTTPOrHTTPS()) {
+    done(nil, 0);
+    return;
+  }
   [self withChromeProfile:^(Profile* profile) {
     if (!profile) {
       done(nil, 0);
       return;
     }
     auto request = std::make_unique<network::ResourceRequest>();
-    request->url = GURL(openarch::ToStdString(url));
-    request->credentials_mode = network::mojom::CredentialsMode::kInclude;
+    request->url = target;
+    if (credentials) {
+      request->credentials_mode = network::mojom::CredentialsMode::kInclude;
+    } else {
+      request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+      request->load_flags = net::LOAD_DISABLE_CACHE;
+      // A redirect could lead a public fetch to plain http or to another
+      // party; it fails instead (fail closed, PRIV-NET-1).
+      request->redirect_mode = network::mojom::RedirectMode::kError;
+    }
     for (NSString* name in headers) {
       request->headers.SetHeader(openarch::ToStdString(name),
                                  openarch::ToStdString(headers[name]));
     }
-    auto loader = network::SimpleURLLoader::Create(std::move(request), kFetchAnnotation);
+    auto loader = network::SimpleURLLoader::Create(
+        std::move(request), credentials ? kFetchAnnotation : kPublicFetchAnnotation);
+    loader->SetTimeoutDuration(kFetchTimeout);
     network::SimpleURLLoader* raw = loader.get();
     auto factory = profile->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
-    raw->DownloadToStringOfUnboundedSizeUntilCrashAndDie(
+    raw->DownloadToString(
         factory.get(),
         base::BindOnce(
             ^(std::unique_ptr<network::SimpleURLLoader> owned, std::optional<std::string> body) {
@@ -279,9 +348,12 @@ void ApplyPreference(Profile* profile, NSString* name, id value) {
               if (owned->ResponseInfo() && owned->ResponseInfo()->headers) {
                 status = owned->ResponseInfo()->headers->response_code();
               }
+              // Too large, timed out or failed: no body (status says why
+              // when the server answered).
               done(body ? [NSData dataWithBytes:body->data() length:body->size()] : nil, status);
             },
-            std::move(loader)));
+            std::move(loader)),
+        maxBytes);
   }];
 }
 

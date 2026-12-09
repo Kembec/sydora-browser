@@ -212,6 +212,27 @@ measured per-refresh cost, not a measured idle average.
 Not measured: energy, wakeups (one coalesced timer per 5/15 min by
 construction), a 24-h session.
 
+## Privacy defaults and the privacy gate (2026-12-08)
+
+[PRIVACY-CONSTITUTION.md](PRIVACY-CONSTITUTION.md). Debug build, Apple
+silicon Mac under load from other builds (indicative, not a reference-Mac
+benchmark), `--privacy-test` via `sydora/dev/privacy-gate.sh`, two runs
+(clean install, restart):
+
+| Measure | Value |
+|---|---|
+| Footprint of the first public fetch (creates the anonymous off-the-record context on engines without `fetchPublicURL`) | +0.3 MB / +1.9 MB (two runs) |
+| First public fetch, local server | 12 ms / 5 ms |
+| `QueryEgress` per keystroke, 202 local names (only with suggestions turned on) | ~97 µs |
+| Timers added | 0 (one 30 s deadline per fetch, gone with the fetch) |
+| Requests per keystroke with suggestions off (default) | 0 (was 1 to Google) |
+| Requests at start removed | ListAccounts per profile without Google cookies, AI Mode eligibility |
+| Extra renderers | 0 |
+
+Integrations that are off cost nothing new: the anonymous context is made
+on the first public fetch only, and the account check exists only as a
+button.
+
 ## Open items, by expected impact
 
 1. The Swift layer ships unoptimised because of the Swift 6.2 crash

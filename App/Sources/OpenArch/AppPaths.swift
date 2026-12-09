@@ -31,15 +31,60 @@ enum AppPaths {
             try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             return url
         }
-        let url = base.appendingPathComponent(isSelfTest ? Brand.name + " SelfTest" : Brand.name, isDirectory: true)
+        var url = base.appendingPathComponent(isSelfTest ? Brand.name + " SelfTest" : Brand.name, isDirectory: true)
+        // SYDORA_SELFTEST_DATA: a self-test folder of its own (the privacy
+        // gate), so another session's self-test on the shared folder can't
+        // mix its library into the run. Never the everyday folder.
+        if isSelfTest, let custom = ProcessInfo.processInfo.environment["SYDORA_SELFTEST_DATA"], !custom.isEmpty {
+            let folder = URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
+            if let safe = selfTestFolder(folder, outside: base) {
+                url = safe
+            } else {
+                log("SYDORA_SELFTEST_DATA refused (inside or above Application Support, or a folder that is not a self-test's): using \(url.path)")
+            }
+        }
         // A fresh folder per test run; --keep-data starts a second instance on
         // the running test's data (the second-launch test).
         if isSelfTest && !CommandLine.arguments.contains("--keep-data") {
             try? FileManager.default.removeItem(at: url)
         }
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        if isSelfTest { FileManager.default.createFile(atPath: url.appendingPathComponent(selfTestMarker).path, contents: nil) }
         return url
     }()
+
+    /// Marks a folder a self-test made, so a self-test only ever deletes its own.
+    private static let selfTestMarker = ".sydora-selftest"
+
+    /// A self-test data folder from SYDORA_SELFTEST_DATA, or nil when it could
+    /// be someone's data: anything inside or above Application Support (the
+    /// everyday folder, other apps' data, the home folder), after resolving
+    /// symbolic links and ignoring case (APFS), or an existing folder with
+    /// content that no self-test made.
+    static func selfTestFolder(_ folder: URL, outside support: URL) -> URL? {
+        let files = FileManager.default
+        func resolved(_ url: URL) -> [String] {
+            var existing = url.standardizedFileURL
+            var rest: [String] = []
+            while !files.fileExists(atPath: existing.path), existing.pathComponents.count > 1 {
+                rest.insert(existing.lastPathComponent, at: 0)
+                existing.deleteLastPathComponent()
+            }
+            let real = existing.resolvingSymlinksInPath()
+            return (real.pathComponents + rest).filter { $0 != "/" }.map { $0.lowercased() }
+        }
+        let candidate = resolved(folder)
+        let protected = resolved(support)
+        guard !candidate.isEmpty else { return nil }
+        let inside = candidate.starts(with: protected)
+        let above = protected.starts(with: candidate)
+        if inside || above { return nil }
+        if let content = try? files.contentsOfDirectory(atPath: folder.path), !content.isEmpty,
+           !content.contains(selfTestMarker) {
+            return nil
+        }
+        return folder
+    }
 
     /// Chromium's user data directory; profiles live directly below it.
     static var chromiumData: URL {

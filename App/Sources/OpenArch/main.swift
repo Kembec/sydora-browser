@@ -121,6 +121,11 @@ if AppPaths.isSelfTest {
     if arguments.contains("--call-test") {
         settings.extraSwitches += ["use-fake-device-for-media-stream", "use-fake-ui-for-media-stream"]
     }
+    // The privacy gate (sydora/dev/privacy-gate.sh): Chromium's net log of
+    // the run. Default capture mode: no cookies, credentials or bodies.
+    if let index = arguments.firstIndex(of: "--netlog"), index + 1 < arguments.count {
+        settings.extraSwitches += ["log-net-log=" + arguments[index + 1], "net-log-capture-mode=Default"]
+    }
     if let vmodule = arguments.firstIndex(of: "--chromium-vmodule").map({ arguments[$0 + 1] }) {
         settings.extraSwitches += ["enable-logging=stderr", "vmodule=" + vmodule]
     }
@@ -151,6 +156,18 @@ settings.extraSwitches += ["disable-features=KeychainKeyProviderUserDataDirProte
 // dialog, Chrome shows the same question as a full-page warning in the page,
 // which works in OpenArch's window.
 settings.extraSwitches += ["disable-features=HttpsFirstDialogUi"]
+// Privacy (sydora/docs/PRIVACY-CONSTITUTION.md, PRIV-CHR-1), measured with
+// the privacy gate's net log (sydora/dev/privacy-gate.sh), before and after:
+// - AimEnabled off: Chromium's omnibox "AI Mode" asked www.google.com
+//   (/async/folae) at every profile start, with the profile's Google cookies.
+//   Sydora has no Chromium omnibox; Google Search's own pages are untouched.
+// - ListAccounts only when there are Google cookies: Chromium asked
+//   accounts.google.com which accounts a profile holds at every profile start,
+//   even a profile nobody signed in to Google with. A profile signed in on
+//   Google's web pages still is asked (needs an engine change; constitution,
+//   residual risks).
+settings.extraSwitches += ["disable-features=AimEnabled"]
+settings.extraSwitches += ["enable-features=SkipListAccountsWithoutGaiaCookies,AvoidAutoTriggerListAccountsOnStale"]
 // Sydora: `--remote-debugging-port` from the command line only outside the
 // everyday folder; there, only Settings › KI-Steuerung's sealed grant.
 settings.remoteDebuggingPort = LaunchPolicy.remoteDebuggingPort(
