@@ -1,4 +1,4 @@
-# OpenArch for iPhone and iPad: the shared package's tests and the app's
+# Sydora for iPhone and iPad: the shared package's tests and the app's
 # self-test in the simulator on every push. Once both pass, an archive with
 # automatic (cloud) signing goes to TestFlight: a nightly on every such push to
 # main, a release on a tag ios-v<version> (git tag ios-v1.0.2 && git push
@@ -69,7 +69,7 @@ jobs:
       - name: Test the shared package
         run: swift test --package-path Shared
 
-  # OpenArch for iPhone and iPad, built for the simulator (no signing) and
+  # Sydora for iPhone and iPad, built for the simulator (no signing) and
   # put through its self-test there.
   app:
     runs-on: xcode-27
@@ -82,7 +82,7 @@ jobs:
       - name: Build
         run: |
           xcodebuild -version
-          if ! xcodebuild -project iOS/OpenArch.xcodeproj -scheme OpenArch \
+          if ! xcodebuild -project iOS/Sydora.xcodeproj -scheme Sydora \
               -destination 'generic/platform=iOS Simulator' -configuration Debug \
               -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build > build.log 2>&1; then
             grep -E "error:|fatal" build.log | sort -u | head -100
@@ -101,7 +101,7 @@ jobs:
           echo "Simulator: $(xcrun simctl list devices | grep "$udid")"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b > /dev/null
-          xcrun simctl install "$udid" build/ios/Build/Products/Debug-iphonesimulator/OpenArch.app
+          xcrun simctl install "$udid" build/ios/Build/Products/Debug-iphonesimulator/Sydora.app
           echo "Booted and installed after ${SECONDS}s"
           # relay.js on a plain server: wrangler dev stalled requests here now and then.
           node relay/test/serve.mjs 8787 > relay.log 2>&1 &
@@ -115,9 +115,9 @@ jobs:
           # selftest.log) and its process decide when it is done.
           started=$SECONDS
           xcrun simctl launch --stdout="$PWD/selftest.log" --stderr="$PWD/selftest-stderr.log" \
-            "$udid" at.pfaffenbauer.openarch -selftest -relay http://localhost:8787
-          applog="$(xcrun simctl get_app_container "$udid" at.pfaffenbauer.openarch data)/Documents/selftest/selftest.log"
-          app="Devices/$udid/.*/OpenArch.app/OpenArch"
+            "$udid" dev.sydora.kembec.ios -selftest -relay http://localhost:8787
+          applog="$(xcrun simctl get_app_container "$udid" dev.sydora.kembec.ios data)/Documents/selftest/selftest.log"
+          app="Devices/$udid/.*/Sydora.app/Sydora"
           for i in $(seq 1 480); do
             grep -q "DONE failures=" "$applog" 2>/dev/null && break
             # Give the app a moment to start before taking its absence as the end.
@@ -129,7 +129,7 @@ jobs:
           if pgrep -f "$app" > /dev/null; then
             grep -q "DONE failures=" "$applog" 2>/dev/null ||
               echo "::warning::The self-test did not finish in 480s and was stopped"
-            xcrun simctl terminate "$udid" at.pfaffenbauer.openarch || true
+            xcrun simctl terminate "$udid" dev.sydora.kembec.ios || true
           fi
           echo "Self-test ran $((SECONDS - started))s"
           cat "$applog" 2>/dev/null || echo "No self-test log"
@@ -141,7 +141,7 @@ jobs:
               echo "The app ended without finishing. Its stderr:"
               tail -20 selftest-stderr.log 2>/dev/null || true
               # A crash leaves a report on the host.
-              crash="$(find ~/Library/Logs/DiagnosticReports -name 'OpenArch*.ips' -newer relay.log 2>/dev/null | head -1)"
+              crash="$(find ~/Library/Logs/DiagnosticReports -name 'Sydora*.ips' -newer relay.log 2>/dev/null | head -1)"
               if [[ -n "$crash" ]]; then
                 echo "Crash report $crash:"
                 head -c 20000 "$crash"
@@ -201,7 +201,7 @@ jobs:
           elif [ -n "$INPUT_VERSION" ]; then
             version="$INPUT_VERSION"
           else
-            project="$(grep -m1 -oE 'MARKETING_VERSION = [^;]+' iOS/OpenArch.xcodeproj/project.pbxproj | cut -d' ' -f3)"
+            project="$(grep -m1 -oE 'MARKETING_VERSION = [^;]+' iOS/Sydora.xcodeproj/project.pbxproj | cut -d' ' -f3)"
             released="$(git ls-remote --tags --refs origin 'ios-v*' | sed 's|.*refs/tags/ios-v||' | grep -E '^[0-9]+(\.[0-9]+){0,2}$' | sort -V | tail -1)"
             version="$project"
             if [ -n "$released" ]; then
@@ -214,7 +214,7 @@ jobs:
           # App Store Connect takes up to three numbers: 1.0.2, not 1.0.2-beta.
           [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "::error::'$version' is not a version like 1.0.2" >&2; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "OpenArch $version (${{ github.run_number }})"
+          echo "Sydora $version (${{ github.run_number }})"
       - name: App Store Connect key
         env:
           ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
@@ -245,15 +245,15 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild archive \
-            -project iOS/OpenArch.xcodeproj -scheme OpenArch -configuration Release \
-            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/OpenArch.xcarchive" \
+            -project iOS/Sydora.xcodeproj -scheme Sydora -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Sydora.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "${{ secrets.ASC_API_KEY_ID }}" \
             -authenticationKeyIssuerID "${{ secrets.ASC_API_ISSUER_ID }}" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -n 200
-          sdk="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$RUNNER_TEMP"/OpenArch.xcarchive/Products/Applications/OpenArch.app/Info.plist)"
+          sdk="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$RUNNER_TEMP"/Sydora.xcarchive/Products/Applications/Sydora.app/Info.plist)"
           echo "Built with the $sdk SDK"
           # Below iOS 27.1 the iPhone Duo layout would be left out silently.
           [[ "$sdk" =~ ^iphoneos(2[89]|[3-9][0-9]|27\.[1-9]) ]] || { echo "::error::$sdk is older than iOS 27.1: the iPhone Duo layout would be missing" >&2; exit 1; }
@@ -273,14 +273,14 @@ jobs:
           PLIST
           set -o pipefail
           xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/OpenArch.xcarchive" \
+            -archivePath "$RUNNER_TEMP/Sydora.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "${{ secrets.ASC_API_KEY_ID }}" \
             -authenticationKeyIssuerID "${{ secrets.ASC_API_ISSUER_ID }}" | tail -n 100
-          echo "::notice::OpenArch $(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/OpenArch.xcarchive/Info.plist") (${{ github.run_number }}) uploaded to TestFlight"
+          echo "::notice::Sydora $(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/Sydora.xcarchive/Info.plist") (${{ github.run_number }}) uploaded to TestFlight"
       - name: Clean up
         if: always()
         run: |

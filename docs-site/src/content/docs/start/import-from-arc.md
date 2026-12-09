@@ -1,9 +1,9 @@
 ---
 title: "Move over from Arc"
-description: "Bring Arc's spaces, favorites, pinned folders and tabs into OpenArch, and with them, if you like, Arc's logins, passwords, history and extensions."
+description: "Bring Arc's spaces, favorites, pinned folders and tabs into Sydora, and with them, if you like, Arc's logins, passwords, history and extensions."
 ---
 
-OpenArch can take over your Arc sidebar: spaces, favorites, pinned folders,
+Sydora can take over your Arc sidebar: spaces, favorites, pinned folders,
 today tabs and split views. With **Alles übernehmen** (take over everything)
 it also brings Arc's logins and cookies, saved passwords, history, website
 data and installed extensions, so you carry on where you left off in Arc.
@@ -11,10 +11,10 @@ Arc's own data is only read, never changed.
 
 ## Start the import
 
-On its first launch, if Arc is on the Mac, OpenArch offers the import as
+On its first launch, if Arc is on the Mac, Sydora offers the import as
 the second of its [first-launch steps](/start/install/#the-first-launch),
 with a picture of your Arc sidebar. There, **Alles übernehmen** needs no
-restart: Arc's logins go into a profile of their own that OpenArch's
+restart: Arc's logins go into a profile of their own that Sydora's
 Chromium has not opened yet, while you go on with the next steps (see
 below). Later, start the import from any of these:
 
@@ -28,13 +28,13 @@ spaces, favorites, pinned tabs, folders and open tabs. Then choose:
 
 | Button | What happens |
 | --- | --- |
-| **Alles übernehmen** | Takes the sidebar, then restarts OpenArch and copies Arc's browser data. |
-| **Nur Sidebar** | Takes the sidebar only. OpenArch's logins and other browser data stay as they are. |
+| **Alles übernehmen** | Takes the sidebar, then restarts Sydora and copies Arc's browser data. |
+| **Nur Sidebar** | Takes the sidebar only. Sydora's logins and other browser data stay as they are. |
 | **Abbrechen** | Nothing changes. |
 
 :::caution
-The import replaces OpenArch's sidebar. Spaces, favorites, pinned and today
-tabs you made in OpenArch before are gone afterwards. Your settings stay.
+The import replaces Sydora's sidebar. Spaces, favorites, pinned and today
+tabs you made in Sydora before are gone afterwards. Your settings stay.
 :::
 
 ## What comes over from the sidebar
@@ -44,7 +44,7 @@ Both choices read Arc's sidebar file (`StorableSidebar.json`) and take:
 - **Spaces** with their name, icon and color. Emoji stay as they are; Arc's
   own icons become the matching SF Symbol where there is one, otherwise a
   dot. The color is the middle tone of the space's Arc theme.
-- **Favorites.** Arc keeps them per profile, and so does OpenArch.
+- **Favorites.** Arc keeps them per profile, and so does Sydora.
 - **Pinned tabs and folders**, with subfolders, folder icons and the names
   you gave tabs. Folders arrive closed.
 - **Today tabs.** They count as just used, so they are not
@@ -70,19 +70,19 @@ On top of the sidebar, **Alles übernehmen** brings:
 
 This is what happens:
 
-1. **Arc has to be closed.** If it is running, OpenArch asks **Arc beenden?**
+1. **Arc has to be closed.** If it is running, Sydora asks **Arc beenden?**
    and quits it for you; your tabs in Arc stay. If Arc does not quit within
    15 seconds, quit it yourself and start the import again.
-2. OpenArch takes the sidebar and restarts.
-3. **macOS asks once** whether OpenArch may read "Arc Safe Storage" from your
+2. Sydora takes the sidebar and restarts.
+3. **macOS asks once** whether Sydora may read "Arc Safe Storage" from your
    keychain. That is the key Arc encrypts logins and passwords with. Allow
    it; without it, the full import stops with a message and you can start
    it again.
-4. Before its Chromium starts, OpenArch copies Arc's profile, leaving out
+4. Before its Chromium starts, Sydora copies Arc's profile, leaving out
    caches and Arc's open windows. The copy is an APFS clone: it is quick and
    takes no extra disk space until files change. Values Chromium encrypts
    (cookies, passwords, payment cards) are decrypted with Arc's key and
-   encrypted again with OpenArch's own key, **OpenArch Safe Storage** in your
+   encrypted again with Sydora's own key, **Sydora Safe Storage** in your
    keychain (see [Data and privacy](/reference/data-and-privacy/#the-key-to-your-passwords-and-cookies)).
 5. The message **Import aus Arc** says how many cookies, passwords, history
    entries and extensions came over, and how many values could not be
@@ -101,10 +101,10 @@ the window. The last step shows the same counts.
   same one). Spaces that used Arc's
   default profile are signed in; spaces from other Arc profiles get a
   profile of their own, but start signed out.
-- **Nothing of OpenArch's is deleted.** The browser data OpenArch had in its
+- **Nothing of Sydora's is deleted.** The browser data Sydora had in its
   first profile moves to a folder named `Default (vor Arc-Import …)` with
-  the date and time, in `~/Library/Application Support/OpenArch/Chromium`.
-- **Arc stays as it was.** OpenArch reads Arc's sidebar file, reads its
+  the date and time, in `~/Library/Application Support/Sydora/Chromium`.
+- **Arc stays as it was.** Sydora reads Arc's sidebar file, reads its
   favicons from a copy and clones its profile. It writes nothing into Arc's
   folders, so you can keep using Arc alongside.
 
@@ -123,7 +123,7 @@ your Documents folder. See [Move over from another browser](/start/import/#back-
 
 If you would rather install Arc's extensions again than copy them, use
 **Extensions › Extensions aus Arc …** or **Settings › Import › Extensions aus
-Arc › Ordner anlegen**. OpenArch then puts a pinned folder **Extensions aus
+Arc › Ordner anlegen**. Sydora then puts a pinned folder **Extensions aus
 Arc** at the top of the current space, with one Chrome Web Store link for each
 extension installed in any of Arc's profiles (extensions from the Web Store
 only). Open each link and add the extension again. More in

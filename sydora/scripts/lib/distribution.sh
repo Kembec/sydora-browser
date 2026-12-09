@@ -191,9 +191,9 @@ sydora_artifact_guard() {
   [[ "$(wc -c < "$f" | tr -d ' ')" == "$size" ]] || { sydora_refuse "size of $f is not the signed manifest's"; return 1; }
 }
 
-# Channel an app was built for (Info.plist OpenArchChannel; "" when unset).
+# Channel an app was built for (Info.plist SydoraChannel; "" when unset).
 sydora_app_channel() {  # <app>
-  python3 -I -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1], "rb")).get("OpenArchChannel", ""))' \
+  python3 -I -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1], "rb")).get("SydoraChannel", ""))' \
     "$1/Contents/Info.plist" 2>/dev/null
 }
 

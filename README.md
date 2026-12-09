@@ -14,7 +14,7 @@ who spend the day in GitHub, docs, dashboards, localhost and an AI agent.
 
 Sydora builds and maintains its own Chromium engine, ships through a
 reproducible, signed release pipeline, and does not phone home. It started
-from [OpenArch](https://github.com/dpfaffenbauer/OpenArch)'s code (MIT).
+from MIT-licensed code; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 > Status: early, used daily. Apple silicon, macOS 15 or later.
 
@@ -80,7 +80,7 @@ repository's changes into it, is described in
 | `sydora/dev/check-public.sh` | Scans the tree for secrets and personal data before a push (also in CI). |
 | `sydora/dev/install-hooks.sh` | Installs the pre-push hook that runs `check-public.sh`. |
 | `sydora/dev/resource-bench.sh` | Resource benchmark in everyday conditions: scenarios of 50–500 tabs in 3–20 spaces; footprint per process type, CPU, swap, latencies (p50/p95/p99) of tab and space switches and restores ([BENCHMARKS.md](sydora/docs/BENCHMARKS.md)). |
-| `scripts/memory-bench.sh` | Memory benchmark over a list of sites (OpenArch's; background throttling off). |
+| `scripts/memory-bench.sh` | Memory benchmark over a list of sites (Sydora's; background throttling off). |
 | `scripts/cdp.py` | Talk to a running Sydora over the DevTools protocol. |
 | `sydora/scripts/update.sh` | Install, verify, update and roll back signed releases. |
 | `sydora/scripts/check-chromium-security.sh` | Security fixes the pinned engine lacks against Chrome stable for Mac, and their deadlines. |
@@ -105,6 +105,5 @@ Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT: see [LICENSE](LICENSE) and [NOTICE](NOTICE), which keep the copyright
-and notices of the code Sydora started from (OpenArch) and the projects it
-adapts. Sydora is not affiliated with The Browser Company or with
-OpenArch's authors.
+and notices of the code Sydora started from and of the projects it
+adapts. Sydora is not affiliated with The Browser Company.

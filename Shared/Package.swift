@@ -1,16 +1,16 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// What OpenArch for Mac and OpenArch for iPhone and iPad have in common:
+// What Sydora for Mac and Sydora for iPhone and iPad have in common:
 // sharing bookmarks as encrypted links (see docs/sharing.md).
 let package = Package(
-    name: "OpenArchShared",
+    name: "SydoraShared",
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
-        .library(name: "OpenArchShared", targets: ["OpenArchShared"]),
+        .library(name: "SydoraShared", targets: ["SydoraShared"]),
     ],
     targets: [
-        .target(name: "OpenArchShared"),
-        .testTarget(name: "OpenArchSharedTests", dependencies: ["OpenArchShared"]),
+        .target(name: "SydoraShared"),
+        .testTarget(name: "SydoraSharedTests", dependencies: ["SydoraShared"]),
     ]
 )

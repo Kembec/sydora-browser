@@ -15,7 +15,7 @@ Numbers: [BENCHMARKS.md](BENCHMARKS.md).
 | Piece | Where | What |
 |---|---|---|
 | Policy | `sydora/runtime/` (Swift package `SydoraRuntime`, Foundation only, unit-tested) | Page residency model, memory budget with hysteresis, the deterministic plan, leases, the background-load queue, a byte-bounded LRU, latency percentiles. Same input → same plan; time is always passed in. |
-| Governor | `App/Sources/OpenArch/Browser/ResourceGovernor.swift` | Measures the footprint, builds page snapshots from the tabs, runs the policy every 30 s on one coalesced timer (and at once on memory-pressure events); its contract is the `resource-governor` entry of `sydora/perf/budgets.json`, applies the plan, owns leases, the load queue and the picture budget. |
+| Governor | `App/Sources/Sydora/Browser/ResourceGovernor.swift` | Measures the footprint, builds page snapshots from the tabs, runs the policy every 30 s on one coalesced timer (and at once on memory-pressure events); its contract is the `resource-governor` entry of `sydora/perf/budgets.json`, applies the plan, owns leases, the load queue and the picture budget. |
 | Hooks | `// Sydora:` lines in `BrowserWindowController`, `AppDelegate`, `BrowserTools`, `TabSwitcher`, `CommandBar` | Show → thaw and count; close → release; space switch → timing and cancellation; background loads → queue; DevTools → lease; agent tools → lease. |
 | Tests | `swift test --package-path sydora/runtime`; `sydora/dev/selftest.sh --governor-test` | Policy and data structures; the governor in the real browser (leases, unsaved input, freezing, races, profile isolation, load queue, picture budget). |
 | Benchmark | `sydora/dev/resource-bench.sh` + `--resource-bench` | Scenarios developer/power/ai/stress; see BENCHMARKS.md. |
@@ -67,7 +67,7 @@ holder (backpressure), never longer than an hour without renewal.
 
 | Holder | Lease |
 |---|---|
-| Agent tools (`openarch_tabs` MCP server, page chats) | Every tool call holds the page it works on for 90 s, renewed by each call; released when the chat closes; a crashed or cancelled run's leases simply expire. A frozen page is thawed before the agent reads it (also when the lease is refused), and an agent's use counts as use for the page's recency. The agent's background loads wait their turn in the queue (at most 2 agent loads at once); a tool waits up to 30 s for its page. |
+| Agent tools (`sydora_tabs` MCP server, page chats) | Every tool call holds the page it works on for 90 s, renewed by each call; released when the chat closes; a crashed or cancelled run's leases simply expire. A frozen page is thawed before the agent reads it (also when the lease is refused), and an agent's use counts as use for the page's recency. The agent's background loads wait their turn in the queue (at most 2 agent loads at once); a tool waits up to 30 s for its page. |
 | DevTools opened from Sydora (Developer menu: DevTools, JavaScript console, Inspect element; command bar) | 30 min. Opening DevTools from Chrome's own toolbar menu or the page's context menu is not observed yet. |
 | Self-test, benchmark | as needed |
 
@@ -156,4 +156,4 @@ privacy cost in the benchmark first.
 |---|---|
 | **Existed before** | Lazy tab loading, sleeping tabs by age, memory-pressure sleeping, back/forward history across sleep (`PageSession`), keep-awake sites, profiles per space, agent tools (MCP), AI control (CDP). All kept. |
 | **Delivered here** | The policy package and its tests; the governor (budget from measured footprint, frozen state, leases, unsaved-work probe, load queue, picture budget, pressure hysteresis); agent and DevTools leases; residency in `list_tabs`; the everyday-mode benchmark with scenarios and percentiles; the `--governor-test` suite. |
-| **Next** | Move LoadQueue and ByteBudgetLRU into `sydora/integrations` next to RequestGate and BoundedCache (one queue and one cache type, [PERFORMANCE-CONSTITUTION.md](PERFORMANCE-CONSTITUTION.md) rule 9); Observe DevTools opened from Chrome's own menu; a Pulse panel in the UI; Chromium-level discarding (`WebContents::Discard`, keeps more state than closing) if OpenArch's layer exposes it; adaptive prewarm once measured; per-tab cost from the renderer process instead of the average; a 24 h soak run. |
+| **Next** | Move LoadQueue and ByteBudgetLRU into `sydora/integrations` next to RequestGate and BoundedCache (one queue and one cache type, [PERFORMANCE-CONSTITUTION.md](PERFORMANCE-CONSTITUTION.md) rule 9); Observe DevTools opened from Chrome's own menu; a Pulse panel in the UI; Chromium-level discarding (`WebContents::Discard`, keeps more state than closing) if Sydora's layer exposes it; adaptive prewarm once measured; per-tab cost from the renderer process instead of the average; a 24 h soak run. |

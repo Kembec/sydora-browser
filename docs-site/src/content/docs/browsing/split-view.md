@@ -17,9 +17,9 @@ There are several ways, all with the tab you want to keep in front:
 - **Right-click a tab** under the line and choose **Split View mit aktuellem Tab**.
 - In [Peek](/browsing/peek/), the button **Neben dem Tab öffnen**.
 
-If you drag the tab that is in front onto its own page, OpenArch pairs it with the tab you used before it.
+If you drag the tab that is in front onto its own page, Sydora pairs it with the tab you used before it.
 
-Favorites and pinned tabs you drag keep their place. Drag one into a split with a tab under the line, and OpenArch opens a copy of it under the line for the split. Two pinned tabs can form a split among the pinned tabs.
+Favorites and pinned tabs you drag keep their place. Drag one into a split with a tab under the line, and Sydora opens a copy of it under the line for the split. Two pinned tabs can form a split among the pinned tabs.
 
 While a split view is in front, the same ways add a third and a fourth tab to it. With four, the menu item **Split View** is greyed out.
 
@@ -40,7 +40,7 @@ In the sidebar, the split's row shows each of its tabs. Click one to go to that 
 
 **Side by side or stacked.** A split starts side by side. **Übereinander anzeigen** (in the **Split View** menu, or in the right-click menu of a side in the sidebar) puts the tabs one above the other; **Nebeneinander anzeigen** puts them back. This has no shortcut of its own; you can give it one under **Settings › Tastatur**.
 
-**Dividers.** Drag the gap between two sides to make one larger. A side stays at least 240 points wide, or 160 points high when stacked. OpenArch keeps the sizes with the split. Adding a tab or switching between side by side and stacked starts again from equal sizes.
+**Dividers.** Drag the gap between two sides to make one larger. A side stays at least 240 points wide, or 160 points high when stacked. Sydora keeps the sizes with the split. Adding a tab or switching between side by side and stacked starts again from equal sizes.
 
 **Swapping.** <kbd>⌃⇧S</kbd> (**Seiten tauschen**) swaps left and right, or top and bottom. With three or four tabs it reverses their order.
 

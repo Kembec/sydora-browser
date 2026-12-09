@@ -2,7 +2,7 @@
 
 Sydora is its own browser for developers, with its own name, data
 folders, signing, update channel and Chromium engine. It started from
-OpenArch's code (MIT; see `LICENSE` and `NOTICE`) and does not track it.
+MIT-licensed code (see `LICENSE` and `NOTICE`) and does not track it.
 This folder holds Sydora's tooling and docs; the root
 [README](../README.md) is the user-facing one.
 
@@ -18,10 +18,11 @@ This folder holds Sydora's tooling and docs; the root
 
 Notes on the code:
 
-- Source folders and symbols still carry the original names
-  (`App/Sources/OpenArch`, `OAC*`, `OPENARCH_*` variables); renaming them is
-  pending and changes no behaviour.
-- `App/Sources/OpenArch/Brand.swift` reads the product's identity from
+- Source folders, symbols and variables carry Sydora's names
+  (`App/Sources/Sydora`, `SYDORA_*`). The bridge's Objective-C classes keep
+  the `OAC*` prefix the pinned engine exports; renaming them needs a new
+  engine build.
+- `App/Sources/Sydora/Brand.swift` reads the product's identity from
   Info.plist (data folder, keychain item, notifications, drag types, menus,
   About, crash reports, URLs).
 - `App/build.sh` takes the identity as variables (`sydora/brand.env`, which
@@ -52,8 +53,7 @@ Turned off in Sydora (Info.plist keys from `brand.env`): the inherited remote
 feature switches (`SydoraFeatureSwitchesURL=off`) and in-app updater
 (`SydoraUpdates=external`). No telemetry. Still used, by choice: Chromium's
 component updater (Safe Browsing lists, CRLSets, Widevine), and the
-link-sharing relay `share.openarch.app` (a third-party service, run by the
-project Sydora started from) only when you share a link from the app
+link-sharing relay `shtrl.ink` (Kembec's link shortener) only when you share a link from the app
 ([KNOWN-ISSUES](docs/KNOWN-ISSUES.md)).
 
 ## Build

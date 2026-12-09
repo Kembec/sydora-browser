@@ -7,7 +7,7 @@ import Foundation
 public enum LaunchKind: String, Sendable, Equatable {
     /// The everyday data folder of an installed build.
     case production
-    /// A data folder of its own (`OPENARCH_DATA_DIR`, sydora/dev/run.sh).
+    /// A data folder of its own (`SYDORA_DATA_DIR`, sydora/dev/run.sh).
     case development
     /// The self-test's own folder (`--selftest`).
     case selfTest
@@ -37,7 +37,7 @@ public enum LaunchPolicy {
     /// Facts about this launch, gathered before anything else runs.
     public struct Facts: Sendable, Equatable {
         public var isSelfTest: Bool
-        /// `OPENARCH_DATA_DIR`, when set.
+        /// `SYDORA_DATA_DIR`, when set.
         public var customDataDirectory: String?
         /// Where the everyday data folder of this build lives.
         public var defaultDataDirectory: String
@@ -52,7 +52,7 @@ public enum LaunchPolicy {
     public static func kind(_ facts: Facts) -> LaunchKind {
         if facts.isSelfTest { return .selfTest }
         guard let custom = facts.customDataDirectory, !custom.isEmpty else { return .production }
-        // OPENARCH_DATA_DIR pointing at the everyday folder (or a path that
+        // SYDORA_DATA_DIR pointing at the everyday folder (or a path that
         // resolves to it) is the everyday folder: production rules apply.
         return sameFolder(custom, facts.defaultDataDirectory) ? .production : .development
     }
