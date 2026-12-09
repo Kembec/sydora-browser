@@ -1,6 +1,7 @@
 import AppKit
 import Network
 import OpenArchCore
+import SydoraRuntime
 import SydoraSecurity
 
 /// OpenArch's own browser tools for page chats (⌘E): a small MCP server
@@ -86,6 +87,7 @@ final class BrowserTools {
 
     /// The chat of |tab| is gone: its address stops working.
     func revoke(_ tab: Item) {
+        ResourceGovernor.shared.releaseAll(owner: Self.leaseOwner(tab))  // Sydora: and its leases end
         grants = grants.filter { $0.value.item != nil && $0.value.item !== tab }
         try? FileManager.default.removeItem(at: Self.configFolder.appendingPathComponent(Self.shortID(tab) + ".json"))
     }
@@ -317,19 +319,23 @@ final class BrowserTools {
             }
             tab = other
         }
+        // Sydora: every tool but the list works on |tab|: held from here.
+        if name != "list_tabs" { ResourceGovernor.shared.hold(tab, owner: Self.leaseOwner(chatTab), reason: .agent, for: 90) }
         switch name {
         case "list_tabs":
             let lines = Self.tabs(of: space).map { item in
                 var line = "\(Self.shortID(item)) · \(item.displayTitle) · \(item.currentURL)"
                 if item === chatTab { line += " · this chat's page" }
-                if item.pane == nil { line += " · not loaded" }
+                // Sydora: the page's residency, so an agent knows what a read costs.
+                if item.pane == nil { line += item.isAsleep ? " · asleep (loads again when read)" : " · not loaded" }
+                else if ResourceGovernor.shared.isFrozen(item) { line += " · frozen (runs again when read)" }
                 return line
             }
             // Sydora: titles and addresses are written by the pages.
             return (lines.isEmpty ? "The space has no tabs."
                         : AgentPolicy.untrustedPageContent(lines.joined(separator: "\n"), source: "tab titles and addresses"), false)
         case "read_page":
-            guard let pane = await loadedPane(of: tab, in: browser) else { return ("The tab's page did not load.", true) }
+            guard let pane = await loadedPane(of: tab, in: browser, for: chatTab) else { return ("The tab's page did not load.", true) }
             guard let json = await Self.evaluate(Self.snapshotScript, in: pane),
                   let page = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else {
                 return ("The page did not answer.", true)
@@ -349,19 +355,20 @@ final class BrowserTools {
             guard let url = arguments["url"] as? String, !url.isEmpty else { return ("An address is missing.", true) }
             if name == "open_tab" {
                 tab = browser.openInNewTab(url, after: chatTab, select: false)
-                browser.loadInBackground(tab)
+                ResourceGovernor.shared.hold(tab, owner: Self.leaseOwner(chatTab), reason: .agent, for: 90)  // Sydora
+                browser.loadInBackground(tab, priority: .agent)
             } else if let pane = tab.pane {
                 pane.loadURL(InternalURL.resolve(url))
             } else {
                 tab.liveURL = InternalURL.resolve(url)
-                browser.loadInBackground(tab)
+                browser.loadInBackground(tab, priority: .agent)
             }
             try? await Task.sleep(for: .milliseconds(400))
-            _ = await loadedPane(of: tab, in: browser)
+            _ = await loadedPane(of: tab, in: browser, for: chatTab)
             return ("Opened. \(Self.describe(tab))", false)
         case "click", "type":
             guard let element = arguments["element"] as? Int else { return ("The element's number is missing.", true) }
-            guard let pane = await loadedPane(of: tab, in: browser) else { return ("The tab's page did not load.", true) }
+            guard let pane = await loadedPane(of: tab, in: browser, for: chatTab) else { return ("The tab's page did not load.", true) }
             let text = arguments["text"] as? String ?? ""
             let script = name == "click" ? Self.locateScript(element) : Self.focusScript(element, text: text)
             guard let json = await Self.evaluate(script, in: pane),
@@ -400,11 +407,11 @@ final class BrowserTools {
                 }
             }
             try? await Task.sleep(for: .milliseconds(600))
-            _ = await loadedPane(of: tab, in: browser)
+            _ = await loadedPane(of: tab, in: browser, for: chatTab)
             let what = label.isEmpty ? "element \(element)" : "„\(label)“"
             return ("\(name == "click" ? "Clicked" : "Typed into") \(what). \(Self.describe(tab))", false)
         case "scroll":
-            guard let pane = await loadedPane(of: tab, in: browser) else { return ("The tab's page did not load.", true) }
+            guard let pane = await loadedPane(of: tab, in: browser, for: chatTab) else { return ("The tab's page did not load.", true) }
             let direction = arguments["direction"] as? String ?? "down"
             if let element = arguments["element"] as? Int {
                 guard let json = await Self.evaluate(Self.locateScript(element, click: false), in: pane),
@@ -429,7 +436,7 @@ final class BrowserTools {
             guard let pane = tab.pane else { return ("The tab has no page.", true) }
             pane.goBack()
             try? await Task.sleep(for: .milliseconds(400))
-            _ = await loadedPane(of: tab, in: browser)
+            _ = await loadedPane(of: tab, in: browser, for: chatTab)
             return ("Went back. \(Self.describe(tab))", false)
         default:
             return ("No tool \(name).", true)
@@ -448,7 +455,7 @@ final class BrowserTools {
             }
             tab = other
         }
-        guard let pane = await loadedPane(of: tab, in: browser) else { return text("The tab's page did not load.") }
+        guard let pane = await loadedPane(of: tab, in: browser, for: chatTab) else { return text("The tab's page did not load.") }
         let shot = await Self.devTools("Page.captureScreenshot", ["format": "jpeg", "quality": 80], in: pane, timeout: 8)
         guard let data = shot?["data"] as? String, let image = Self.shrunk(data) else {
             return text("The tab gave no picture. A tab that is not on screen may not draw; read_page reads it anyway.")
@@ -475,10 +482,16 @@ final class BrowserTools {
     }
 
     /// |tab|'s page, loaded in the background first if it has none, and
-    /// waited for while it loads (up to 15 seconds).
-    private func loadedPane(of tab: Item, in browser: BrowserWindowController) async -> (any OACPage)? {
-        if tab.pane == nil { browser.loadInBackground(tab) }
-        for _ in 0..<60 {
+    /// waited for while it loads (up to 30 seconds).
+    /// Sydora: the chat holds a lease on the page while it works with it
+    /// (renewed by every call, expiring 90 s after the last), so the page is
+    /// neither frozen nor put to sleep under the agent, whichever space the
+    /// user goes to; its load waits its turn among the agents' loads.
+    private func loadedPane(of tab: Item, in browser: BrowserWindowController, for chatTab: Item) async -> (any OACPage)? {
+        ResourceGovernor.shared.hold(tab, owner: Self.leaseOwner(chatTab), reason: .agent, for: 90)
+        if tab.pane == nil { browser.loadInBackground(tab, priority: .agent) }
+        // Sydora: up to 30 s, as the load may wait its turn in the queue.
+        for _ in 0..<120 {
             if let pane = tab.pane, pane.isLoaded, !tab.isLoading { return pane }
             try? await Task.sleep(for: .milliseconds(250))
         }
@@ -488,6 +501,9 @@ final class BrowserTools {
     private static func describe(_ tab: Item) -> String {
         "The tab now shows: \(tab.displayTitle) — \(tab.currentURL)"
     }
+
+    /// Sydora: who holds the leases a chat's tools take.
+    static func leaseOwner(_ chatTab: Item) -> String { "agent:" + shortID(chatTab) }
 
     /// A tab's id for the tools: the start of its UUID.
     static func shortID(_ item: Item) -> String {

@@ -112,7 +112,8 @@ enum TabSnapshots {
     static let width = 480.0
 
     static func capture(_ item: Item) {
-        guard let pane = item.pane, !item.isAsleep else { return }
+        // Sydora: a frozen page draws nothing new; its last picture stays.
+        guard let pane = item.pane, !item.isAsleep, !ResourceGovernor.shared.isFrozen(item) else { return }
         // Sydora: one request per tab and page visit at a time, a few at
         // once; more wait their turn (Requests).
         guard let request = Requests.begin(item, pane: pane) else { return }
@@ -135,6 +136,7 @@ enum TabSnapshots {
                         return Requests.end(item, request, delivered: false)
                     }
                     item.snapshot = image
+                    ResourceGovernor.shared.pictureTaken(image, for: item)  // Sydora: byte budget
                     Requests.end(item, request, delivered: true)
                 }
             }

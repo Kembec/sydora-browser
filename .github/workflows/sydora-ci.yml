@@ -72,6 +72,8 @@ jobs:
         # Deterministic: lifecycle, concurrency limits, cancellation,
         # deduplication, cache bounds, identity isolation, backoff.
         run: swift test --package-path sydora/integrations
+      - name: Resource runtime unit tests (sydora/runtime)
+        run: swift test --package-path sydora/runtime
       - name: Build Sydora.app (ad hoc)
         env:
           SIGN_IDENTITY: "-"

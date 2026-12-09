@@ -75,7 +75,7 @@
       "initializes": "Nothing at launch; the first capture is asked for by the ⌃Tab switcher, a tab preview, or a tab switch (the tab left).",
       "starts_work": "When one of those asks for a tab's picture.",
       "stops_work": "When its captures answer or expire (3 s). While tabs wait for a slot, one one-shot drain is scheduled at the oldest expiry; no repeating timer.",
-      "memory": "One picture per tab item (≈2.9 MB decoded at 480 px), replaced on the next capture, dropped when the tab goes to another site; requests: at most 8 in flight, at most 32 waiting (weak references).",
+      "memory": "One picture per tab item, all of them within the resource governor's 128 MB budget of decoded pixels (least recently taken dropped first; before, unbounded) (≈2.9 MB decoded at 480 px), replaced on the next capture, dropped when the tab goes to another site; requests: at most 8 in flight, at most 32 waiting (weak references).",
       "disk": "None: pictures are never written or logged.",
       "cancellation": "A request stops holding its slot when it expires or its tab closes, sleeps or navigates; a picture of an older visit is dropped; a tab asked again while its capture was lost gets one more try.",
       "pressure": "None of its own; sleeping tabs (the resource governor) are never captured.",
@@ -87,6 +87,29 @@
         "max_concurrent_requests": {"target": 8, "unit": "count", "status": "hypothesis", "evidence": "Limit 8 in code (the switcher's cards); peak not measured."},
         "timers_when_dormant": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: only a one-shot drain while tabs wait; not measured."},
         "extra_renderers": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: captures use the tab's existing page; not measured."}
+      }
+    },
+    {
+      "id": "resource-governor",
+      "sources": ["App/Sources/OpenArch/Browser/ResourceGovernor.swift", "sydora/runtime/Sources/SydoraRuntime/GovernorPolicy.swift", "sydora/runtime/Sources/SydoraRuntime/MemoryBudget.swift", "sydora/runtime/Sources/SydoraRuntime/LeaseRegistry.swift", "sydora/runtime/Sources/SydoraRuntime/LoadQueue.swift", "sydora/runtime/Sources/SydoraRuntime/ByteBudgetLRU.swift"],
+      "lifecycle": ["background", "active"],
+      "resources": "CPU for one policy round (measures the footprint of Sydora's processes with proc_pid_rusage, builds a snapshot per tab, plans); DevTools calls to freeze, thaw and probe pages; no process, renderer, network or disk of its own.",
+      "initializes": "At launch after the library loads, unless turned off (SYDORA_GOVERNOR=off or the SydoraResourceGovernor default).",
+      "starts_work": "A round every 30 s on one coalesced timer (20 % tolerance), at once on a memory-pressure event, and 10 s after a round that left the footprint over budget; loads are pumped only while some are queued or running.",
+      "stops_work": "Never while the app runs (it is the memory policy); turned off, nothing of it runs and Sydora's previous sleep timer and pressure handler run instead.",
+      "memory": "Per tab: a few timestamps and counters (pruned to existing tabs every round); leases (at most 32 per holder, at most 1 h); an event log of 300 entries; the load queue; the tab switcher's pictures bounded to 128 MB of decoded pixels.",
+      "disk": "None. Decisions are logged to the app's console log only (tab id, action, reason; no URLs or titles).",
+      "cancellation": "Queued loads are cancelled when the tab is shown, closed, or its space is left (speculative ones); a load that never finishes is released after 10 s; leases expire; every DevTools call has a deadline (3–5 s) and silence keeps the page.",
+      "pressure": "Is the pressure policy: warning lowers the budget to 20 % of RAM, shortens the age rule to 15 min and narrows loads to 2; critical to 10 %, 1 min and 1 load. Falls back one level after 2 min of calm. Thermal state and Low Power Mode are not used yet.",
+      "shared_infrastructure": "The app's single memory-pressure source (AppDelegate.memoryPressureEvent, which also tells Live Folders); Sydora's sleep (PageSession) for hibernation; Chromium's page lifecycle for freezing. Its own LoadQueue and ByteBudgetLRU (sydora/runtime): RequestGate is async with network backoff and BoundedCache counts entries; tab loads need synchronous deduplication, priority upgrade and cancel-by-space, pictures need a byte bound. Merging them into sydora/integrations is a follow-up.",
+      "essential_under_degradation": "Protected pages stay as they are: visible, audible, media, calls, screen sharing, keep-awake sites, leases (agents, DevTools), loading pages, unsaved work. The shown space's page is restored first.",
+      "measurement": "swift test --package-path sydora/runtime (policy, leases, queue, byte bound); selftest.sh --governor-test (26 checks: protections, races, freezing, isolation, load limit, picture budget, pressure reaching Live Folders); sydora/dev/resource-bench.sh (memory, CPU, latencies; sydora/docs/BENCHMARKS.md).",
+      "budgets": {
+        "duplicate_concurrent_requests": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "LoadQueue merges a second request for a queued or running page (unit tests)."},
+        "max_concurrent_requests": {"target": 4, "unit": "count", "status": "measured", "value": 4, "evidence": "--governor-test: a folder of 12 tabs starts 4 loads at once."},
+        "extra_renderers": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: it only freezes, thaws, probes and sleeps existing pages."},
+        "warm_workspace_switch_p95_ms": {"target": 50, "unit": "ms", "status": "hypothesis", "evidence": "Interface p95 in single runs (resource-bench, 2026-12-08): 22.0 developer, 53.8 power (under a real pressure warning), 18.2 ai; a control run of the same build with the governor off: 28.2. Not yet measured by the regression gate (>= 3 samples each, perf-compare.py)."},
+        "cpu_idle_5min_pct_core": {"target": 0.5, "unit": "%", "status": "hypothesis", "evidence": "One round every 30 s; its cost has not been measured on its own."}
       }
     }
   ]

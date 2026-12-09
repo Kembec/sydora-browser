@@ -90,7 +90,10 @@ if AppPaths.isSelfTest {
     // The probe extension checks extension APIs. The self-test window sits
     // behind other windows, so Chromium must not treat it as hidden, and its
     // (muted) test audio must start without a click.
-    if !arguments.contains("--marketing") && !arguments.contains("--show") {
+    // Sydora: the resource benchmark runs as in everyday use: no probe
+    // extension, and Chromium's own background throttling stays on.
+    let resourceBench = arguments.contains("--resource-bench")
+    if !arguments.contains("--marketing") && !arguments.contains("--show") && !resourceBench {
         settings.extensionPaths += AppPaths.bundledExtensions("Extensions")
     }
     // --extension <dir>: more unpacked extensions; --pin-extension <id>: show
@@ -112,7 +115,7 @@ if AppPaths.isSelfTest {
         let state: [String: Any] = ["profile": ["last_used": "Profile 2"]]
         try? JSONSerialization.data(withJSONObject: state).write(to: localState)
     }
-    settings.extraSwitches = [
+    settings.extraSwitches = resourceBench ? [] : [
         "disable-backgrounding-occluded-windows", "disable-renderer-backgrounding",
         "disable-background-timer-throttling", "autoplay-policy=no-user-gesture-required",
     ]
