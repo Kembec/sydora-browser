@@ -245,7 +245,7 @@ private struct MediaCard: View {
                         Text(media.title.isEmpty ? (tab?.displayTitle ?? "Spotify") : media.title)
                             .font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
                         Text(subtitle(media))
-                            .font(.system(size: 11)).opacity(0.65).lineLimit(1)
+                            .font(.system(size: 11)).foregroundStyle(theme.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -560,7 +560,7 @@ private struct ScreenShareCard: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(what).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
                         Text("an " + (URL(string: sharer.currentURL)?.host() ?? sharer.displayTitle))
-                            .font(.system(size: 11)).opacity(0.65).lineLimit(1)
+                            .font(.system(size: 11)).foregroundStyle(theme.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -601,7 +601,7 @@ private struct MeetingCard: View {
                 .background(RoundedRectangle(cornerRadius: 6).fill(startsSoon ? Color.accentColor : Color.gray))
             VStack(alignment: .leading, spacing: 1) {
                 Text(meeting.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                Text(meetings.countdown(for: meeting)).font(.system(size: 11)).opacity(0.65).lineLimit(1)
+                Text(meetings.countdown(for: meeting)).font(.system(size: 11)).foregroundStyle(theme.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
             if meeting.joinURL != nil {
@@ -859,7 +859,7 @@ private struct FavoritesGrid: View {
             if favorites.items.isEmpty {
                 Text("Tabs hierher ziehen, um sie als Favoriten oben zu halten")
                     .font(.system(size: 11))
-                    .opacity(0.5)
+                    .foregroundStyle(theme.secondary)
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .background(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.tile, style: StrokeStyle(lineWidth: 1, dash: [4])))
             } else {
@@ -1278,7 +1278,7 @@ private struct PinnedSection: View {
             Color.clear.frame(height: space.pinned.items.isEmpty ? 30 : 4)
                 .overlay {
                     if space.pinned.items.isEmpty {
-                        Text("Tabs hierher ziehen zum Anheften").font(.system(size: 11)).opacity(0.45)
+                        Text("Tabs hierher ziehen zum Anheften").font(.system(size: 11)).foregroundStyle(theme.secondary)
                     }
                 }
                 .background(RoundedRectangle(cornerRadius: 8).fill(dropTargeted ? theme.hover : .clear))
@@ -1428,7 +1428,7 @@ private struct LiveFolderStatus: View {
             if folder.children.isEmpty {
                 Text(L(folder.live?.kind == .issues ? "Keine offenen Issues" : "Keine offenen Pull Requests"))
                     .font(.system(size: 12.5))
-                    .opacity(0.5)
+                    .foregroundStyle(theme.secondary)
                     .padding(.leading, 10 + CGFloat(depth) * 16)
                     .frame(height: 28)
             }
@@ -1441,7 +1441,7 @@ private struct LiveFolderStatus: View {
             Text(L(text)).font(.system(size: 13))
             Spacer(minLength: 2)
         }
-        .opacity(0.75)
+        .foregroundStyle(theme.secondary)
         .rowStyle(depth: depth, isActive: false, hovering: hovering, theme: theme, dropZone: nil)
         .onTapGesture(perform: action)
         .onHover { hovering = $0 }
@@ -1802,7 +1802,7 @@ private struct NewTabRow: View {
             Text("Neuer Tab").font(.system(size: 14))
             Spacer()
             if hovering {
-                Text("⌘T").font(.system(size: 11)).opacity(0.6)
+                Text("⌘T").font(.system(size: 11)).foregroundStyle(theme.secondary)
                 if browser.library.settings.agentChatsOn, !browser.isStandalone {
                     SmallButton(symbol: "sparkles", help: "Neuer Agent-Chat") { browser.newAgentChat() }
                 }

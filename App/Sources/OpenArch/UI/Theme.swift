@@ -245,6 +245,9 @@ struct SpaceTheme: Equatable {
     /// How strongly the colors cover the underlay; lowered from
     /// 0.2 + 0.55 × intensity only where text would no longer read.
     let layerOpacity: Double
+    /// Secondary text (section labels, hints): the sidebar text at this
+    /// opacity, at least 0.62 and as much more as 4.5:1 needs.
+    let secondaryOpacity: Double
     private let stops: [OKLab]
     /// The background's average color, for plain fills.
     let average: RGB
@@ -300,18 +303,26 @@ struct SpaceTheme: Equatable {
         let ink: RGB = dark ? .white : RGB(0.1, 0.1, 0.1)
 
         // Wash the colors out where the text would not read on them (navy
-        // with dark text, lemon with white text): the theme gives way.
+        // with dark text, lemon with white text, a middle gray with either):
+        // the theme gives way until titles reach 7:1, so that secondary
+        // text can reach 4.5:1 and still look secondary.
         var opacity = 0.2 + 0.55 * data.intensity
         let samples = Self.samplePoints.map { Self.layerColor(stops: stops, t: $0.0, y: $0.1) }
         func worst(_ opacity: Double) -> Double {
             samples.map { ink.contrast(with: $0.over(dark ? .black : .white, alpha: opacity)) }.min() ?? 21
         }
-        while opacity > 0.05, worst(opacity) < 4.6 {
+        while opacity > 0.05, worst(opacity) < 7 {
             opacity -= 0.02
         }
         let layerOpacity = max(0, opacity)
         self.layerOpacity = layerOpacity
-        let composited = samples.map { OKLab($0.over(dark ? .black : .white, alpha: layerOpacity)) }
+        let grounds = samples.map { $0.over(dark ? .black : .white, alpha: layerOpacity) }
+        var secondary = 0.62
+        while secondary < 1, grounds.contains(where: { ink.over($0, alpha: secondary).contrast(with: $0) < 4.5 }) {
+            secondary += 0.02
+        }
+        secondaryOpacity = min(secondary, 1)
+        let composited = grounds.map { OKLab($0) }
         let mean = composited.reduce(OKLab(l: 0, a: 0, b: 0)) { OKLab(l: $0.l + $1.l, a: $0.a + $1.a, b: $0.b + $1.b) }
         let count = Double(max(1, composited.count))
         let meanLab = OKLab(l: mean.l / count, a: mean.a / count, b: mean.b / count)
@@ -415,7 +426,7 @@ struct SpaceTheme: Equatable {
     }
     /// Sidebar text.
     var foreground: Color { isDark ? .white : Color(white: 0.1) }
-    var secondary: Color { foreground.opacity(0.62) }
+    var secondary: Color { foreground.opacity(secondaryOpacity) }
     var tile: Color { isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.06) }
     var tileHover: Color { isDark ? Color.white.opacity(0.22) : Color.black.opacity(0.09) }
     var hover: Color { isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.05) }
