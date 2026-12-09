@@ -8,10 +8,13 @@ import SwiftUI
 struct SettingsView: View {
     let app: AppDelegate
     @State private var page: SettingsPage
+    /// A section to scroll to when the window opens (`SettingsSection`).
+    private let section: String?
 
-    init(app: AppDelegate, page: SettingsPage = .general) {
+    init(app: AppDelegate, page: SettingsPage = .general, section: String? = nil) {
         self.app = app
         _page = State(initialValue: page)
+        self.section = section
     }
 
     var body: some View {
@@ -26,6 +29,7 @@ struct SettingsView: View {
             .padding(.top, 38)
             .padding(.bottom, 12)
             Divider().opacity(0.5)
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     switch page {
@@ -42,11 +46,20 @@ struct SettingsView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .onAppear {
+                if let section { proxy.scrollTo(section, anchor: .top) }
+            }
+            }
         }
         .ignoresSafeArea(.container, edges: .top)
         .frame(width: 640, height: 580)
         .background(.background)
     }
+}
+
+/// Sections the settings can open at (SettingsView's `section`).
+enum SettingsSection {
+    static let sidebar = "sidebar"
 }
 
 enum SettingsPage: String, CaseIterable, Identifiable {
@@ -357,6 +370,7 @@ private struct GeneralPage: View {
                 Toggle("", isOn: $library.settings.tabPreviews).labelsHidden().toggleStyle(.switch)
             }
         }
+        .id(SettingsSection.sidebar)
         .onChange(of: library.settings.glass) { app.browsers.forEach { $0.applyTheme() } }
         .onChange(of: library.settings.glassTint) { app.browsers.forEach { $0.applyTheme() } }
         .onChange(of: library.settings.sidebarOnRight) { app.browsers.forEach { $0.sidebarSideChanged() } }

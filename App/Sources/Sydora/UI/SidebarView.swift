@@ -161,6 +161,13 @@ private struct SpaceScroll: View {
         .scrollIndicators(.never)
         // The free space under the tabs takes drops too: they go last.
         .contentShape(Rectangle())
+        // Sydora: a right-click where no row has a menu of its own opens the
+        // sidebar's settings.
+        .contextMenu {
+            Button("Sidebar anpassen …") {
+                (NSApp.delegate as? AppDelegate)?.showSettings(page: .general, section: SettingsSection.sidebar)
+            }
+        }
         .onDrop(of: UTType.sidebarDrops, isTargeted: nil) { providers in
             browser.handleDrop(providers, target: .end(space.today))
         }

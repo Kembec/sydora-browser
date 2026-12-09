@@ -1101,3 +1101,4 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "The data in %@ is encrypted with another key, for example as a copy of your everyday profile. Development builds do not open it, so that your everyday key is never used outside your everyday profile. You can set the folder aside (it is renamed, not deleted) and start empty.";
 "Beiseitelegen und leer starten" = "Set Aside and Start Empty";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Turns itself off at %@. Other programs cannot turn it on.";
+"Sidebar anpassen …" = "Customize Sidebar …";

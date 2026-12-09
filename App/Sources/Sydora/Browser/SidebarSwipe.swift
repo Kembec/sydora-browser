@@ -99,6 +99,14 @@ final class SidebarSwipe {
         }
     }
 
+    /// A space switch without the fingers (a click, a shortcut): the new
+    /// space's sidebar comes in from |direction|'s side (1: the right, the
+    /// next space; -1: the left), a shorter way than a swipe's.
+    func enter(from direction: Int) {
+        guard !active else { return }
+        settle(from: CGFloat(direction) * 36)
+    }
+
     private func rubberBand(_ x: CGFloat) -> CGFloat {
         x / (1 + abs(x) / 280) * 0.7
     }

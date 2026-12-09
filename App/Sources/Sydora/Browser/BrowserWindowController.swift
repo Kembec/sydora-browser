@@ -31,6 +31,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     private(set) var visibleTabs: [Item] = []
     private var itemsByPane: [ObjectIdentifier: Item] = [:]
     private let rootView = BrowserRootView()
+    /// Sydora: pages fade in on a space switch; a waking tab shows its picture.
+    private(set) lazy var reveal = PageReveal(root: rootView)
     /// The space's theme behind the sidebar and around the pages: the
     /// window's blur, white or black, the colors and the grain.
     let background = SpaceBackgroundView()
@@ -119,6 +121,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         emptyHost = NSHostingView(rootView: EmptyContentView(browser: self))
         emptyHost.sizingOptions = []
         rootView.addSubview(emptyHost)
+        reveal.floor = emptyHost  // Sydora: waking tabs' pictures lie above it
         agentHost = NSHostingView(rootView: AgentContentView(browser: self))
         agentHost.sizingOptions = []
         agentHost.safeAreaRegions = []  // its top runs under the title bar, like a page
@@ -407,6 +410,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             } else {
                 pane.show(in: window, frame: frame)
             }
+            reveal.place(tab, frame: frame)
         }
         layoutDividers(frames: frames, content: content)
         // The page now reaches the window's edge: the strip that brings the
@@ -922,10 +926,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
 
         // An agent chat shows instead of any page.
         let tabs = item.kind == .agent ? [] : (item.split?.children ?? [item])
+        let wasVisible = visibleTabs
         for old in visibleTabs where !tabs.contains(where: { $0 === old }) {
             if ResourceGovernor.shared.shouldPicture(old) { TabSnapshots.capture(old) }  // Sydora: not for a glance
             pictureInPictureOnLeaving(old)
-            old.pane?.hide()
+            reveal.forget(old)
+            // Sydora: on a space switch it stays under the arriving page.
+            if !reveal.hideAfterSwitch(old, arriving: !tabs.isEmpty, isShown: { [weak self, weak old] in
+                self?.visibleTabs.contains { $0 === old } == true
+            }) {
+                old.pane?.hide()
+            }
         }
         for tab in tabs {
             ResourceGovernor.shared.willShow(tab)  // Sydora: thawed, counted as used
@@ -940,6 +951,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             agentSession(for: item).isUnread = false
         }
         layoutContent()
+        let shown = zip(visibleTabs, paneFrames(in: contentRect)).filter { tab, _ in !wasVisible.contains { $0 === tab } }
+        reveal.didShow(shown.map { (tab: $0.0, frame: $0.1) }, cornerRadius: pageCornerRadius)
         // A page may have changed its colors while in the background.
         if !state.sidebarVisible {
             samplePageColor(item)
@@ -991,7 +1004,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// Clears the content area (no tab selected).
     func showNothing() {
         for tab in visibleTabs {
-            tab.pane?.hide()
+            reveal.forget(tab)
+            if !reveal.hideAfterSwitch(tab, arriving: false, isShown: { [weak self, weak tab] in
+                self?.visibleTabs.contains { $0 === tab } == true
+            }) {
+                tab.pane?.hide()
+            }
         }
         visibleTabs = []
         state.activeItem = nil
@@ -1013,6 +1031,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         guard let pane = tab.pane else { return }
         itemsByPane[ObjectIdentifier(pane)] = nil
         guard visibleTabs.contains(where: { $0 === tab }) else { return }
+        reveal.forget(tab)
         pane.hide()
         if state.activeItem === tab || visibleTabs.count == 1 {
             showNothing()
@@ -1098,6 +1117,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if let owner = tab.pane?.delegate as? BrowserWindowController, owner !== self {
             owner.release(tab)
         }
+        reveal.forget(tab)
         if let pane = tab.pane {
             ResourceGovernor.shared.pageClosed(tab, pane: pane)  // Sydora
             itemsByPane[ObjectIdentifier(pane)] = nil
@@ -1131,6 +1151,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         let started = Date(), left = state.space
         defer { ResourceGovernor.shared.spaceChanged(from: left, duration: Date().timeIntervalSince(started)) }
         clearSelection()
+        reveal.spaceWillChange()
+        // Sydora: the sidebar comes in from the side of the space it shows:
+        // the next one from the right, the one before from the left.
+        let spaces = library.spaces
+        if let from = spaces.firstIndex(where: { $0 === left }), let to = spaces.firstIndex(where: { $0 === space }) {
+            sidebarSwipe?.enter(from: to > from ? 1 : -1)
+        }
         state.space = space
         library.selectedSpaceID = space.id
         library.setNeedsSave()
@@ -2001,7 +2028,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         guard let item = item(for: pane) else { return }
         // A new load starts from nothing, not from the last one's 100 %.
         if isLoading, !item.isLoading { item.loadingProgress = 0 }
-        if !isLoading, item.isLoading { item.isWaking = false }  // Sydora: awake now
+        if !isLoading, item.isLoading {
+            item.isWaking = false  // Sydora: awake now
+            reveal.reveal(item)
+        }
         item.isLoading = isLoading
         item.canGoBack = canGoBack
         item.canGoForward = canGoForward

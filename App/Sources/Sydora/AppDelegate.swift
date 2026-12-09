@@ -584,10 +584,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The settings, open on |page|.
-    func showSettings(page: SettingsPage) {
+    /// The settings, open on |page|, scrolled to |section| if given.
+    func showSettings(page: SettingsPage, section: String? = nil) {
         showSettings(nil)
-        settingsWindow?.contentView = NSHostingView(rootView: SettingsView(app: self, page: page))
+        settingsWindow?.contentView = NSHostingView(rootView: SettingsView(app: self, page: page, section: section))
     }
 
     @objc func importFromArc(_ sender: Any?) {

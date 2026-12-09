@@ -13,14 +13,45 @@ extension SelfTest {
             return done()
         }
         browser.switchSpace(to: spaces[0])
+        browser.switchSpace(to: spaces[1])
+        expect(browser.reveal.isFadingSpace, "a space switch fades the window from one space to the next, no cut (\(browser.reveal.diagnosis))")
+        browser.switchSpace(to: spaces[0])
         swipeChecks(spaces)
         let tabs = rapidSwitchChecks(spaces)
         rowStateChecks(tabs)
         motionChecks()
-        wakeChecks(tabs) {
+        crossfadeChecks(tabs, spaces) {
+        self.wakeChecks(tabs) {
             self.snapshotChecks(tabs) {
                 for tab in tabs { self.browser.close(tab) }
                 done()
+            }
+        }
+        }
+    }
+
+    /// A space switch never shows an empty area: the page it leaves stays
+    /// under the arriving one until the fade is over, then hides; switching
+    /// back mid-fade leaves it shown and opaque.
+    private func crossfadeChecks(_ tabs: [Item], _ spaces: [Space], then next: @escaping () -> Void) {
+        let tab = tabs[2]
+        browser.select(tab)
+        eventually({ tab.pane?.isVisible == true }, timeout: 8) { _ in
+            self.browser.switchSpace(to: spaces[1])
+            self.expect(tab.pane?.isVisible == true, "the page a space switch leaves stays until the switch has faded")
+            after(0.5) {
+                // A hidden page may give its window up; one it keeps is opaque.
+                self.expect(tab.pane?.isVisible != true && (tab.pane?.window?.alphaValue ?? 1) == 1,
+                            "then it is hidden, and opaque again for when it shows next")
+                self.browser.switchSpace(to: spaces[0])
+                self.browser.switchSpace(to: spaces[1])
+                self.browser.switchSpace(to: spaces[0])
+                after(0.5) {
+                    self.expect(self.browser.state.activeItem === tab && tab.pane?.isVisible == true
+                                && (tab.pane?.window?.alphaValue ?? 0) == 1,
+                                "switching back mid-fade leaves the page shown and opaque")
+                    next()
+                }
             }
         }
     }
@@ -127,10 +158,18 @@ extension SelfTest {
             self.browser.select(tabs[0])
             self.browser.sleep(tab)
             self.expect(tab.isAsleep && tab.pane == nil && !tab.isWaking, "a slept tab keeps no page")
+            tab.snapshot = NSImage(size: NSSize(width: 48, height: 32), flipped: false) { rect in
+                NSColor.systemTeal.setFill()
+                rect.fill()
+                return true
+            }
             self.browser.select(tab)
             self.expect(tab.isWaking && !tab.isAsleep, "a tab woken from sleep is marked waking while its page loads")
+            self.expect(self.browser.reveal.isCovering(tab) && tab.pane?.window?.alphaValue == 0,
+                        "a waking tab shows its last picture at once, its live page hidden until it has loaded")
             self.eventually({ !tab.isWaking }, timeout: 8) { ok in
                 self.expect(ok && tab.pane != nil, "the waking mark goes once the page has loaded")
+                self.expect(!self.browser.reveal.isCovering(tab), "and the live page takes its picture's place")
                 self.browser.unload(tab)
                 self.expect(!tab.isWaking, "an unloaded tab is not waking")
                 next()

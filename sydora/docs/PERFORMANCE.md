@@ -268,6 +268,26 @@ measurement on the main thread slowing switches; fixed (off the main
 thread, the round's main-thread part 1.4 ms p50) and verified by a second
 round. Details: [BENCHMARKS.md](BENCHMARKS.md#regression-gate-same-day-later).
 
+## Space switch: fades and waking pictures (2026-12-09)
+
+The window fades between spaces, the sidebar slides in 36 pt by direction,
+the page left stays under the arriving one, and a waking tab shows its
+last picture (sydora/docs/EXPERIENCE.md). `sydora/dev/ux-bench.sh`, 100
+tabs, debug, M3 Pro 120 Hz, a busy Mac (load 8–12, a soak running), before
+(85e8f01) and after alternating, two pairs:
+
+| 100 tabs | Before p50 / p95 | After p50 / p95 | Sync p95 |
+|---|---|---|---|
+| Space switch, run 1 | 67.3 / 70.7 ms | 58.7 / 66.9 ms | 4.2 → 3.5 ms |
+| Space switch, run 2 | 46.0 / 69.6 ms | 68.9 / 72.8 ms | 3.3 → 3.7 ms |
+| Wake sleeping tab, run 1 | 26.0 / 42.2 ms | 21.1 / 24.3 ms | 12.0 → 11.4 ms |
+| Wake sleeping tab, run 2 | 22.9 / 41.5 ms | 26.9 / 44.8 ms | 12.2 → 18.1 ms |
+
+No change beyond the noise of a loaded Mac: the fades run in the render
+server, and the main thread's part of a switch stays at 3–4 ms. The
+waking picture is one layer with the tab's existing JPEG (no capture, no
+encoding); a one-shot delayed call per waking tab caps it at 1.2 s.
+
 ## Open items, by expected impact
 
 1. The Swift layer ships unoptimised because of the Swift 6.2 crash

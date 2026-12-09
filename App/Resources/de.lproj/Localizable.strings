@@ -1101,3 +1101,4 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten.";
 "Beiseitelegen und leer starten" = "Beiseitelegen und leer starten";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten.";
+"Sidebar anpassen …" = "Sidebar anpassen …";
