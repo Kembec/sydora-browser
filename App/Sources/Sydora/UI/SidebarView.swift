@@ -2335,32 +2335,35 @@ var copyPasteboard: NSPasteboard {
 /// A click with the middle button (the wheel) on a row closes it, as in Arc
 /// and other browsers: a tab under the line closes, a pinned tab or a
 /// favorite unloads. SwiftUI has no gesture for that button, so the row
-/// watches for it while the pointer is over it.
+/// watches for it while the pointer is over it (MiddleClickWatcher), and
+/// takes only clicks that land on it. The watcher and its anchor view are
+/// made on the first hover, and the anchor exists only while the row is
+/// hovered: one at a time, not one per row.
 private struct MiddleClick: ViewModifier {
     let action: () -> Void
-    @State private var monitor: Any?
+    @State private var watcher: MiddleClickWatcher?
+    @State private var hovering = false
 
     func body(content: Content) -> some View {
         content
-            .onHover { inside in
-                if inside { start() } else { stop() }
+            .background {
+                if hovering, let watcher { MiddleClickAnchor(watcher: watcher) }
             }
-            .onDisappear { stop() }
-    }
-
-    private func start() {
-        guard monitor == nil else { return }
-        let action = action
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .otherMouseUp) { event in
-            guard event.buttonNumber == 2 else { return event }
-            MainActor.assumeIsolated { action() }
-            return nil
-        }
-    }
-
-    private func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
+            .onHover { inside in
+                if inside {
+                    let watcher = self.watcher ?? MiddleClickWatcher()
+                    self.watcher = watcher
+                    watcher.action = action
+                    watcher.start()
+                } else {
+                    watcher?.stop()
+                }
+                hovering = inside
+            }
+            .onDisappear {
+                hovering = false
+                watcher?.stop()
+            }
     }
 }
 
