@@ -966,6 +966,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         tab.session = nil
         configure(pane)
         tab.pane = pane
+        tab.isWaking = tab.isAsleep  // Sydora: until its page has loaded
         tab.isAsleep = false
         tab.loadedAt = Date()
         itemsByPane[ObjectIdentifier(pane)] = tab
@@ -1051,6 +1052,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         tab.mediaAccess = MediaAccess()
         tab.call = nil
         tab.isAsleep = false
+        tab.isWaking = false
         tab.session = nil
         visibleTabs.removeAll { $0 === tab }
     }
@@ -1828,12 +1830,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         floatingSidebar.hide()
         state.downloadStack.dismiss()
         layoutContent()
-        if window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if window?.isVisible == true, !Motion.reduceMotion {
             sidebarHost.alphaValue = 0
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.22
-                sidebarHost.animator().alphaValue = 1
-            }
+            Motion.run(.sidebar) { [sidebarHost] _ in sidebarHost.animator().alphaValue = 1 }  // Sydora: motion tokens
         }
     }
 
@@ -1909,6 +1908,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if item.liveURL.map({ URL(string: $0)?.host() != URL(string: url)?.host() }) ?? false {
             item.media = nil  // Another site; its player reports anew.
         }
+        // Sydora: another page under the tab's picture (TabSnapshots).
+        TabSnapshots.pageChanged(item, from: item.liveURL, to: url)
         item.liveURL = url
         pane.toolbarVisible = toolbarShown(for: item)
         if !isPrivate { history.recordVisit(url: url, title: nil) }
@@ -1925,6 +1926,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         guard let item = item(for: pane) else { return }
         // A new load starts from nothing, not from the last one's 100 %.
         if isLoading, !item.isLoading { item.loadingProgress = 0 }
+        if !isLoading, item.isLoading { item.isWaking = false }  // Sydora: awake now
         item.isLoading = isLoading
         item.canGoBack = canGoBack
         item.canGoForward = canGoForward

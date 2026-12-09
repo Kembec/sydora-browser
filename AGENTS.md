@@ -61,6 +61,10 @@ does not track). Anyone can read and build it. Read `README.md`,
 - Chromium updates: only through the protocol in `sydora/docs/ENGINE.md`
   (detect, classify, branch, build, fix the layer, publish, pin, verify,
   release). Never pin an engine that is not in this repository's releases.
+- Experience: follow `sydora/docs/EXPERIENCE.md` (principles, motion tokens
+  in `UI/Motion.swift`, budgets). UI changes keep `sydora/dev/selftest.sh
+  --ux-test` passing and compare `sydora/dev/ux-bench.sh` before and after;
+  no permanent animation, timer or display link without a budget.
 - UI strings are German source strings with translations in
   `App/Resources/*.lproj/Localizable.strings` (the inherited convention);
   add every new string to all five.

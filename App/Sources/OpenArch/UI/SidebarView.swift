@@ -11,7 +11,7 @@ struct SidebarView: View {
     var floating = false
 
     var body: some View {
-        let offset = browser.state.swipeOffset
+        let _ = RenderProbe.hit("SidebarView")  // Sydora: counted by --ux-bench only
         Group {
             if browser.state.libraryVisible {
                 LibraryView(browser: browser)
@@ -23,9 +23,10 @@ struct SidebarView: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
             if !floating { browser.state.sidebarFrame = $0 }
         }
-        // Follows the fingers during a swipe between spaces.
-        .offset(x: offset)
-        .opacity(1 - min(CGFloat(0.6), abs(CGFloat(offset)) / CGFloat(220)))
+        // Follows the fingers during a swipe between spaces. Sydora: read in
+        // a modifier of its own, so a frame of the swipe re-evaluates only
+        // that, not the sidebar's body.
+        .modifier(SwipeFollow(state: browser.state))
         // Clip the swipe to the sidebar, but up into the transparent title
         // bar: plain .clipped() cut off the top row next to the window buttons.
         .mask { Rectangle().ignoresSafeArea() }
@@ -77,25 +78,10 @@ struct SidebarView: View {
                 AgentsList(browser: browser, theme: theme)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else {
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if browser.isPrivate {
-                            PrivateHeader(theme: theme)
-                        } else if !browser.isSeparate {
-                            // A separate window has only tabs, no bookmarks.
-                            FavoritesGrid(browser: browser, theme: theme)
-                            PinnedSection(browser: browser, space: space, theme: theme)
-                        }
-                        TodaySection(browser: browser, space: space, theme: theme)
-                    }
-                    .padding(.bottom, 12)
-                }
-                .scrollIndicators(.never)
-                // The free space under the tabs takes drops too: they go last.
-                .contentShape(Rectangle())
-                .onDrop(of: UTType.sidebarDrops, isTargeted: nil) { providers in
-                    browser.handleDrop(providers, target: .end(space.today))
-                }
+                // Sydora: one scroll view per space, which keeps its own
+                // position (SpaceScroll).
+                SpaceScroll(browser: browser, space: space, theme: theme)
+                    .id(space.id)
             }
             if browser.library.settings.meetingBar || Meetings.shared.testMeeting != nil,
                !browser.isStandalone, let meeting = Meetings.shared.current {
@@ -110,6 +96,73 @@ struct SidebarView: View {
             if case .ready = Updater.shared.phase {
                 UpdateBanner(theme: theme)
             }
+        }
+    }
+}
+
+/// Sydora: the sidebar's offset and fade while a swipe moves it.
+private struct SwipeFollow: ViewModifier {
+    let state: BrowserState
+
+    func body(content: Content) -> some View {
+        let offset = state.swipeOffset
+        content
+            .offset(x: offset)
+            .opacity(1 - min(CGFloat(0.6), abs(CGFloat(offset)) / CGFloat(220)))
+    }
+}
+
+/// Sydora: a space's favorites, pinned and today tabs. Lazy stacks, so the
+/// cost of a render follows the rows on screen, not the library's size; and
+/// each space keeps its scroll position (it used to carry over to the next
+/// space). sydora/docs/EXPERIENCE.md, PERFORMANCE.md "Experience".
+private struct SpaceScroll: View {
+    let browser: BrowserWindowController
+    let space: Space
+    let theme: SpaceTheme
+    @State private var position: ScrollPosition
+
+    init(browser: BrowserWindowController, space: Space, theme: SpaceTheme) {
+        self.browser = browser
+        self.space = space
+        self.theme = theme
+        _position = State(initialValue: ScrollPosition(y: browser.state.sidebarScroll[space.id] ?? 0))
+    }
+
+    var body: some View {
+        let browser = browser, id = space.id
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    if browser.isPrivate {
+                        PrivateHeader(theme: theme)
+                    } else if !browser.isSeparate {
+                        // A separate window has only tabs, no bookmarks.
+                        FavoritesGrid(browser: browser, theme: theme)
+                        PinnedSection(browser: browser, space: space, theme: theme)
+                    }
+                    TodaySection(browser: browser, space: space, theme: theme)
+                }
+                .padding(.bottom, 12)
+            }
+            .scrollPosition($position)
+            // Saved only when the user scrolled: a lazy stack's estimated
+            // height may clamp a restored offset, which is not saved back.
+            .onScrollPhaseChange { _, phase, context in
+                if phase == .idle { browser.state.sidebarScroll[id] = context.geometry.contentOffset.y }
+            }
+            // A row being renamed (a new folder at the top of Pinned) may not
+            // exist in a lazy stack: bring it into view, the least distance.
+            .onChange(of: browser.state.renamingItemID) { _, renaming in
+                guard let renaming else { return }
+                withAnimation(Motion.animation(.sidebar)) { proxy.scrollTo(renaming) }
+            }
+        }
+        .scrollIndicators(.never)
+        // The free space under the tabs takes drops too: they go last.
+        .contentShape(Rectangle())
+        .onDrop(of: UTType.sidebarDrops, isTargeted: nil) { providers in
+            browser.handleDrop(providers, target: .end(space.today))
         }
     }
 }
@@ -287,13 +340,13 @@ private struct MediaCard: View {
     private func hover(_ inside: Bool) {
         collapsing?.cancel()
         if inside {
-            withAnimation(.spring(duration: 0.3)) { expanded = true }
+            Motion.perform(.popover) { expanded = true }
         } else {
             // A moment's grace, so the controls stay when the pointer slips off.
             collapsing = Task {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
-                withAnimation(.spring(duration: 0.3)) { expanded = false }
+                Motion.perform(.popover) { expanded = false }
             }
         }
     }
@@ -433,7 +486,7 @@ private struct MediaProgress: View {
                 }
                 .frame(height: 14)
                 .onHover { hovering = $0 }
-                .animation(.easeOut(duration: 0.12), value: hovering || dragging)
+                .animation(Motion.animation(.hover), value: hovering || dragging)
                 HStack {
                     Text(Self.format(position))
                     Spacer()
@@ -643,6 +696,7 @@ private struct SidebarTopBar: View {
     private static let antennaWidth: CGFloat = 20
 
     var body: some View {
+        let _ = RenderProbe.hit("SidebarTopBar")  // Sydora: counted by --ux-bench only
         let active = browser.state.activeItem
         let remote = OACEngine.remoteDebuggingPort > 0
         let remoteHelp = "KI-Steuerung aktiv: Chrome DevTools Protocol auf 127.0.0.1:\(OACEngine.remoteDebuggingPort)"
@@ -797,6 +851,7 @@ private struct FavoritesGrid: View {
     @State private var dropTargeted = false
 
     var body: some View {
+        let _ = RenderProbe.hit("FavoritesGrid")  // Sydora: counted by --ux-bench only
         let favorites = browser.library.profile(id: browser.state.space.profileID).favorites
                 // As Arc: the tiles share the width, up to four a row.
         let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: max(1, min(4, favorites.items.count)))
@@ -829,7 +884,7 @@ private struct FavoriteTile: View {
     @State private var hovering = false
 
     var body: some View {
-        let isActive = browser.state.activeItem === item
+        let isActive = browser.state.rows.state(for: item).isActive  // Sydora: SidebarRowStates
         ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 10)
                 .fill(isActive ? theme.selection : (hovering ? theme.tileHover : theme.tile))
@@ -888,6 +943,7 @@ private struct SpaceTitleBar: View {
     @State private var hovering = false
 
     var body: some View {
+        let _ = RenderProbe.hit("SpaceTitleBar")  // Sydora: counted by --ux-bench only
         let library = browser.library
         let editing = Binding(
             get: { browser.state.editingSpaceID == space.id },
@@ -1200,6 +1256,7 @@ private struct PinnedSection: View {
     // header like Today's and sit together on a tile (like the favorites),
     // Today stays flat: favorites › pinned › today.
     var body: some View {
+        let _ = RenderProbe.hit("PinnedSection")  // Sydora: counted by --ux-bench only
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text("Angeheftet")
@@ -1210,7 +1267,8 @@ private struct PinnedSection: View {
             .frame(height: 24)
             .padding(.leading, 10)
             .padding(.trailing, 4)
-            VStack(alignment: .leading, spacing: 2) {
+            // Sydora: lazy, rows are made as they scroll into view.
+            LazyVStack(alignment: .leading, spacing: 2) {
                 ForEach(space.pinned.items) { item in
                     SidebarNode(browser: browser, item: item, theme: theme, depth: 0)
                 }
@@ -1239,6 +1297,7 @@ private struct SidebarNode: View {
     let depth: Int
 
     var body: some View {
+        let _ = RenderProbe.hit("SidebarNode")  // Sydora: counted by --ux-bench only
         switch item.kind {
         case .folder:
             FolderRow(browser: browser, item: item, theme: theme, depth: depth)
@@ -1269,6 +1328,7 @@ private struct FolderRow: View {
     @State private var dropZone: DropZone?
 
     var body: some View {
+        let _ = RenderProbe.hit("FolderRow")  // Sydora: counted by --ux-bench only
         HStack(spacing: 8) {
             FolderIcon(icon: item.icon, isOpen: item.isExpanded)
             RenamableTitle(browser: browser, item: item)
@@ -1287,10 +1347,16 @@ private struct FolderRow: View {
             }
         }
         .rowStyle(depth: depth, isActive: false, hovering: hovering, theme: theme, dropZone: dropZone,
-                  isSelected: browser.isSelected(item))
+                  isSelected: browser.state.rows.state(for: item).isSelected)
         .onTapGesture {
             browser.state.folderPreviewID = nil
-            withAnimation(.easeOut(duration: 0.15)) { browser.click(item) }
+            // Sydora: the folder opening is the only thing animated (and not
+            // with Reduce Motion), not everything a click may change.
+            if item.kind == .folder, NSEvent.modifierFlags.intersection([.command, .shift]).isEmpty {
+                Motion.perform(.sidebar) { browser.click(item) }
+            } else {
+                browser.click(item)
+            }
         }
         .onHover {
             hovering = $0
@@ -1393,11 +1459,17 @@ private struct TabRow: View {
     @State private var frame: CGRect = .zero
 
     var body: some View {
-        let isActive = browser.state.activeItem === item
+        let _ = RenderProbe.hit("TabRow")  // Sydora: counted by --ux-bench only
+        // Sydora: the row's own state, not the window's (SidebarRowStates):
+        // a tab switch re-renders the rows that changed, not all of them.
+        let row = browser.state.rows.state(for: item)
+        let isActive = row.isActive
         HStack(spacing: 8) {
+            // Sydora: a tab waking up still looks asleep until its page is
+            // there (progressive readiness), with the spinner beside it.
             FaviconView(item: item, size: 16)
-                .opacity(item.isAsleep ? 0.5 : 1)
-                .help(L(item.isAsleep ? "Schläft: lädt neu, wenn du den Tab öffnest" : ""))
+                .opacity(item.isAsleep || item.isWaking ? 0.5 : 1)
+                .help(L(item.isAsleep ? "Schläft: lädt neu, wenn du den Tab öffnest" : item.isWaking ? "Wacht auf …" : ""))
             AudioButton(browser: browser, item: item)
             ScreenShareMark(browser: browser, item: item)
             if item.hasNavigatedAway {
@@ -1429,7 +1501,7 @@ private struct TabRow: View {
             }
         }
         .rowStyle(depth: depth, isActive: isActive, hovering: hovering, theme: theme, dropZone: dropZone,
-                  isSelected: browser.isSelected(item))
+                  isSelected: row.isSelected)
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame = $0 }
         .onTapGesture {
             browser.tabPreview.hide()
@@ -1472,7 +1544,10 @@ private struct AgentRow: View {
     @State private var dropZone: DropZone?
 
     var body: some View {
-        let isActive = browser.state.activeItem === item
+        // Sydora: the row's own state, not the window's (SidebarRowStates):
+        // a tab switch re-renders the rows that changed, not all of them.
+        let row = browser.state.rows.state(for: item)
+        let isActive = row.isActive
         let session = item.agentSession
         HStack(spacing: 10) {
             Image(systemName: "sparkles")
@@ -1494,7 +1569,7 @@ private struct AgentRow: View {
             }
         }
         .rowStyle(depth: depth, isActive: isActive, hovering: hovering, theme: theme, dropZone: dropZone,
-                  isSelected: browser.isSelected(item))
+                  isSelected: row.isSelected)
         .onTapGesture { browser.click(item) }
         .onHover { hovering = $0 }
         .onDrag { browser.dragProvider(for: item) }
@@ -1530,10 +1605,12 @@ private struct SplitRow: View {
     @State private var dropZone: DropZone?
 
     var body: some View {
-        let isShown = browser.state.shownItem === item
+        // Sydora: the rows' own states (SidebarRowStates), not the window's.
+        let rows = browser.state.rows
+        let isShown = item.children.contains { rows.state(for: $0).isActive }
         HStack(spacing: 4) {
             ForEach(item.children) { child in
-                let isActive = browser.state.activeItem === child
+                let isActive = rows.state(for: child).isActive
                 HStack(spacing: 7) {
                     FaviconView(item: child, size: 15)
                     AudioButton(browser: browser, item: child, size: 10)
@@ -1555,7 +1632,7 @@ private struct SplitRow: View {
             }
         }
         .rowStyle(depth: depth, isActive: isShown, hovering: hovering, theme: theme, dropZone: dropZone, horizontalPadding: 3,
-                  isSelected: browser.isSelected(item))
+                  isSelected: rows.state(for: item).isSelected)
         .onHover { hovering = $0 }
         .onDrag { browser.dragProvider(for: item) }
         .onDrop(of: UTType.sidebarDrops, delegate: RowDropDelegate(browser: browser, item: item, acceptsInto: false, splits: true, zone: $dropZone))
@@ -1675,6 +1752,7 @@ private struct TodaySection: View {
     @State private var dropTargeted = false
 
     var body: some View {
+        let _ = RenderProbe.hit("TodaySection")  // Sydora: counted by --ux-bench only
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text("Heute")
@@ -1701,7 +1779,8 @@ private struct TodaySection: View {
                 browser.handleDrop(providers, target: space.today.items.first.map { .before($0) } ?? .end(space.today))
             }
             // Inset like the pinned tile's rows, so the icons line up.
-            VStack(alignment: .leading, spacing: 2) {
+            // Sydora: lazy, rows are made as they scroll into view.
+            LazyVStack(alignment: .leading, spacing: 2) {
                 ForEach(space.today.items) { item in
                     SidebarNode(browser: browser, item: item, theme: theme, depth: 0)
                 }
@@ -2021,6 +2100,10 @@ private struct RenamableTitle: View {
                 }
                 .onSubmit { browser.rename(item, to: text) }
                 .onExitCommand { browser.state.renamingItemID = nil }
+                // Sydora: a lazy row scrolled away keeps what was typed.
+                .onDisappear {
+                    if browser.state.renamingItemID == item.id, !text.isEmpty { browser.rename(item, to: text) }
+                }
                 .onChange(of: focused) { _, isFocused in
                     if !isFocused, browser.state.renamingItemID == item.id { browser.rename(item, to: text) }
                 }
@@ -2192,7 +2275,7 @@ private struct SpaceDropDelegate: DropDelegate {
 
     func dropEntered(info: DropInfo) {
         guard info.hasItemsConforming(to: [.openArchSpace]), let dragged = draggedSpace, dragged !== space else { return }
-        withAnimation(.snappy(duration: 0.2)) { browser.library.moveSpace(dragged, to: space) }
+        Motion.perform(.sidebar) { browser.library.moveSpace(dragged, to: space) }
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
