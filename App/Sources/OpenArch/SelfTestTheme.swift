@@ -145,6 +145,15 @@ extension SelfTest {
         let navyGround = navy.backgroundColor(x: 0.5, y: 0.5)
         expect(navy.layerOpacity < alpha && RGB(0.1, 0.1, 0.1).contrast(with: navyGround) >= 4.5,
                "a dark color in a light theme washes out until the text reads (\(String(format: "%.2f", navy.layerOpacity)))")
+        // A middle gray: titles reach 7:1 and secondary text (section labels,
+        // hints) 4.5:1, while staying lighter than the titles.
+        let gray = SpaceTheme(ThemeData(colors: ["#5A5A5A"], intensity: 1, appearance: .light), systemDark: false)
+        let ink = RGB(0.1, 0.1, 0.1)
+        let grounds = stride(from: 0.0, through: 1.0, by: 0.25).map { gray.backgroundColor(x: $0, y: $0) }
+        let titles = grounds.map { ink.contrast(with: $0) }.min() ?? 0
+        let labels = grounds.map { ink.over($0, alpha: gray.secondaryOpacity).contrast(with: $0) }.min() ?? 0
+        expect(titles >= 6.9 && labels >= 4.45 && gray.secondaryOpacity < 0.9,
+               "on a middle gray, titles read at 7:1 and labels at 4.5:1 (\(String(format: "%.1f / %.1f, secondary %.2f", titles, labels, gray.secondaryOpacity)))")
         expect(SpaceTheme.rendersDark(ThemeData(colors: ["#F0EAE5"]), systemDark: true) == false
                && SpaceTheme.rendersDark(ThemeData(colors: ["#101850"]), systemDark: false) == true
                && SpaceTheme.rendersDark(ThemeData(colors: ["#7B6CF6"]), systemDark: true) == true

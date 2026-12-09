@@ -245,7 +245,7 @@ private struct MediaCard: View {
                         Text(media.title.isEmpty ? (tab?.displayTitle ?? "Spotify") : media.title)
                             .font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
                         Text(subtitle(media))
-                            .font(.system(size: 11)).opacity(0.65).lineLimit(1)
+                            .font(.system(size: 11)).foregroundStyle(theme.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -560,7 +560,7 @@ private struct ScreenShareCard: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(what).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
                         Text("an " + (URL(string: sharer.currentURL)?.host() ?? sharer.displayTitle))
-                            .font(.system(size: 11)).opacity(0.65).lineLimit(1)
+                            .font(.system(size: 11)).foregroundStyle(theme.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -601,7 +601,7 @@ private struct MeetingCard: View {
                 .background(RoundedRectangle(cornerRadius: 6).fill(startsSoon ? Color.accentColor : Color.gray))
             VStack(alignment: .leading, spacing: 1) {
                 Text(meeting.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                Text(meetings.countdown(for: meeting)).font(.system(size: 11)).opacity(0.65).lineLimit(1)
+                Text(meetings.countdown(for: meeting)).font(.system(size: 11)).foregroundStyle(theme.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
             if meeting.joinURL != nil {
@@ -859,7 +859,7 @@ private struct FavoritesGrid: View {
             if favorites.items.isEmpty {
                 Text("Tabs hierher ziehen, um sie als Favoriten oben zu halten")
                     .font(.system(size: 11))
-                    .opacity(0.5)
+                    .foregroundStyle(theme.secondary)
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .background(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.tile, style: StrokeStyle(lineWidth: 1, dash: [4])))
             } else {
@@ -948,8 +948,6 @@ private struct SpaceTitleBar: View {
         let editing = Binding(
             get: { browser.state.editingSpaceID == space.id },
             set: { browser.state.editingSpaceID = $0 ? space.id : nil })
-        let stack = browser.state.downloadStack
-        let downloads = library.settings.downloadStack
         HStack(spacing: 2) {
             Menu {
                 ForEach(Array(library.spaces.enumerated()), id: \.element.id) { index, other in
@@ -1011,17 +1009,7 @@ private struct SpaceTitleBar: View {
                 SidebarExtensions(browser: browser, theme: theme)
                     .layoutPriority(-1)
             }
-            IconButton(symbol: "books.vertical", help: downloads ? "Letzte Downloads; Bibliothek mit ⌥⌘B oder Rechtsklick"
-                       : "Bibliothek: Medien, Downloads, Spaces, Archiv (⌥⌘B)", size: 12) {
-                if downloads { stack.toggle() } else { browser.toggleLibrary() }
-            }
-            .background(RoundedRectangle(cornerRadius: 6).fill(stack.isShown ? theme.tile : .clear))
-            .overlay { DownloadRing(theme: theme) }
-            .symbolEffect(.bounce, value: Downloads.shared.finished)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                if isDocked { browser.state.libraryButtonFrame = $0 }
-            }
-            .contextMenu { LibraryButtonMenu(browser: browser) }
+            DownloadsButton(browser: browser, theme: theme, isDocked: isDocked, size: 12)
             Menu {
                 Button("Neuer Space") { browser.addSpace() }
                 Button("Neuer Ordner") { browser.newFolder() }
@@ -1134,6 +1122,7 @@ private enum SpaceQuickMenu {
         menu.addItem(item("Neuer Ordner") { browser.newFolder() })
         menu.addItem(item("Neuer Space") { browser.addSpace() })
         menu.addItem(item("Spaces verwalten …") { browser.manageSpaces.show() })
+        menu.addItem(item("Bibliothek öffnen") { browser.showLibrary(browser.state.librarySection) })
         menu.addItem(.separator())
         let delete = item("Space löschen …") { browser.deleteSpace(space) }
         delete.isEnabled = library.spaces.count > 1
@@ -1278,7 +1267,7 @@ private struct PinnedSection: View {
             Color.clear.frame(height: space.pinned.items.isEmpty ? 30 : 4)
                 .overlay {
                     if space.pinned.items.isEmpty {
-                        Text("Tabs hierher ziehen zum Anheften").font(.system(size: 11)).opacity(0.45)
+                        Text("Tabs hierher ziehen zum Anheften").font(.system(size: 11)).foregroundStyle(theme.secondary)
                     }
                 }
                 .background(RoundedRectangle(cornerRadius: 8).fill(dropTargeted ? theme.hover : .clear))
@@ -1428,7 +1417,7 @@ private struct LiveFolderStatus: View {
             if folder.children.isEmpty {
                 Text(L(folder.live?.kind == .issues ? "Keine offenen Issues" : "Keine offenen Pull Requests"))
                     .font(.system(size: 12.5))
-                    .opacity(0.5)
+                    .foregroundStyle(theme.secondary)
                     .padding(.leading, 10 + CGFloat(depth) * 16)
                     .frame(height: 28)
             }
@@ -1441,7 +1430,7 @@ private struct LiveFolderStatus: View {
             Text(L(text)).font(.system(size: 13))
             Spacer(minLength: 2)
         }
-        .opacity(0.75)
+        .foregroundStyle(theme.secondary)
         .rowStyle(depth: depth, isActive: false, hovering: hovering, theme: theme, dropZone: nil)
         .onTapGesture(perform: action)
         .onHover { hovering = $0 }
@@ -1802,7 +1791,7 @@ private struct NewTabRow: View {
             Text("Neuer Tab").font(.system(size: 14))
             Spacer()
             if hovering {
-                Text("⌘T").font(.system(size: 11)).opacity(0.6)
+                Text("⌘T").font(.system(size: 11)).foregroundStyle(theme.secondary)
                 if browser.library.settings.agentChatsOn, !browser.isStandalone {
                     SmallButton(symbol: "sparkles", help: "Neuer Agent-Chat") { browser.newAgentChat() }
                 }
@@ -1824,21 +1813,8 @@ private struct SpaceBar: View {
     var isDocked = true
 
     var body: some View {
-        let stack = browser.state.downloadStack
-        let downloads = browser.library.settings.downloadStack
-        let help = downloads ? "Letzte Downloads; Bibliothek mit ⌥⌘B oder Rechtsklick"
-            : "Bibliothek: Medien, Downloads, Spaces, Archiv (⌥⌘B)"
         HStack(spacing: 4) {
-            IconButton(symbol: "books.vertical", help: help) {
-                if downloads { stack.toggle() } else { browser.toggleLibrary() }
-            }
-            .background(RoundedRectangle(cornerRadius: 6).fill(stack.isShown ? theme.tile : .clear))
-            .overlay { DownloadRing(theme: theme) }
-            .symbolEffect(.bounce, value: Downloads.shared.finished)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                if isDocked { browser.state.libraryButtonFrame = $0 }
-            }
-            .contextMenu { LibraryButtonMenu(browser: browser) }
+            DownloadsButton(browser: browser, theme: theme, isDocked: isDocked)
             ScrollView(.horizontal) {
                 HStack(spacing: 2) {
                     if browser.library.settings.agentChatsOn, !browser.isPrivate {
@@ -1883,6 +1859,35 @@ private struct SpaceBar: View {
 
 /// Around the library button while files download: how far they are, or a
 /// turning arc while their size is unknown.
+/// Downloads, only once there are some in this session: the progress ring,
+/// then the recent files (the download stack) or the library's downloads.
+/// The library itself opens with ⌥⌘B, from the menu bar or the Space's menu.
+private struct DownloadsButton: View {
+    let browser: BrowserWindowController
+    let theme: SpaceTheme
+    var isDocked = true
+    var size: CGFloat = 13
+
+    var body: some View {
+        let stack = browser.state.downloadStack
+        let downloads = Downloads.shared
+        if downloads.overall != nil || downloads.finished > 0 || stack.isShown {
+            let useStack = browser.library.settings.downloadStack
+            IconButton(symbol: "arrow.down.circle", help: "Downloads", size: size) {
+                if useStack { stack.toggle() } else { browser.showLibrary(.downloads) }
+            }
+            .background(RoundedRectangle(cornerRadius: 6).fill(stack.isShown ? theme.tile : .clear))
+            .overlay { DownloadRing(theme: theme) }
+            .symbolEffect(.bounce, value: downloads.finished)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                if isDocked { browser.state.libraryButtonFrame = $0 }
+            }
+            .onDisappear { if isDocked { browser.state.libraryButtonFrame = .zero } }
+            .contextMenu { LibraryButtonMenu(browser: browser) }
+        }
+    }
+}
+
 private struct DownloadRing: View {
     let theme: SpaceTheme
 
