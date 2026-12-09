@@ -115,10 +115,13 @@ if AppPaths.isSelfTest {
         let state: [String: Any] = ["profile": ["last_used": "Profile 2"]]
         try? JSONSerialization.data(withJSONObject: state).write(to: localState)
     }
-    settings.extraSwitches = resourceBench ? [] : [
+    settings.extraSwitches = [
         "disable-backgrounding-occluded-windows", "disable-renderer-backgrounding",
         "disable-background-timer-throttling", "autoplay-policy=no-user-gesture-required",
     ]
+    // Sydora: the resource benchmark measures with Chromium's own
+    // background throttling, as in everyday use.
+    if resourceBench { settings.extraSwitches.removeAll() }
     // The call test: Chromium's fake camera and microphone, without asking
     // (nor macOS).
     if arguments.contains("--call-test") {
