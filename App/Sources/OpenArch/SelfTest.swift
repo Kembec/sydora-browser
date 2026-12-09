@@ -78,6 +78,17 @@ final class SelfTest {
             }
             return
         }
+        // Sydora: --livefolders-test: Live Folders' lifecycle, sharing and
+        // limits with a fake github.com (SelfTestLiveFolders.swift).
+        if CommandLine.arguments.contains("--livefolders-test") {
+            after(1) {
+                self.liveFoldersPerformance {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
         // --dia-test: only the features from Dia (SelfTestDia.swift), in a few seconds.
         if CommandLine.arguments.contains("--dia-test") {
             populate()
@@ -2739,11 +2750,45 @@ final class SelfTest {
                 try? bitmap.representation(using: .png, properties: [:])?.write(to: AppPaths.support.appendingPathComponent("app-icons.png"))
             }
             expect(AppIconStyle.allCases.allSatisfy { AppIcons.image(for: $0, size: 64).isValid }, "every Dock icon style renders")
-            let unreadable = AppIconStyle.allCases.filter { $0.design != nil && $0.design?.glyphImage?.isValid != true }
-            expect(unreadable.isEmpty, "every icon design's SVG reads (\(unreadable.map(\.name)))")
-            expect(AppIcons.design(for: Date()).design != nil
+            // The six Kinetic themes come from the bundle, every size from
+            // 16 to 512 px (Kinetic is the app's own AppIcon.icns).
+            let thin = AppIconStyle.themes.filter { style in
+                let widths = Set(AppIcons.themeImage(style)?.representations.map(\.pixelsWide) ?? [])
+                return !Set([16, 32, 64, 128, 256, 512]).isSubset(of: widths)
+            }
+            expect(thin.isEmpty, "every icon theme is in the bundle at 16–512 px (\(thin.map(\.rawValue)))")
+            expect(AppIconStyle.themes.contains(AppIcons.design(for: Date()))
                    && AppIcons.design(for: Date()) != AppIcons.design(for: Date().addingTimeInterval(86_400)),
-                   "„Jeden Tag“ picks another design tomorrow")
+                   "„Jeden Tag“ picks another theme tomorrow")
+            // Earlier choices become the nearest theme; nothing is lost.
+            let earlier = ["dusk", "neon", "bands", "tunnel", "bauhaus", "sidebar", "moonGate", "pixel", "origami",
+                           "orbit", "candy", "keystone"]
+            expect(earlier.allSatisfy { AppIcons.migrated(from: $0).isTheme }
+                   && AppIcons.migrated(from: "space") == .space && AppIcons.migrated(from: "daily") == .daily
+                   && AppIcons.migrated(from: "standard") == .standard && AppIcons.migrated(from: nil) == .standard
+                   && AppIcons.migrated(from: "prism") == .prism,
+                   "an earlier app icon choice becomes the nearest Kinetic theme")
+            // "Space-Farbe": the Kinetic geometry on the space's hue, the
+            // mark's light folds at least 3:1 against the tile, drawn only
+            // for a new color and kept for the last few.
+            let hues = ["#FF0000", "#FFFF00", "#00FF00", "#FFFFFF", "#000000", "#7B6CF6", "#3A0007", "#D9DC3A", "#7DD6D9"]
+            let weak = hues.filter { AppIcons.contrast(AppIcons.spaceTile(hex: $0).top, AppIcons.markLightest) < 3 }
+            expect(weak.isEmpty, "the space-colored icon keeps the mark readable on every hue (\(weak))")
+            let first = AppIcons.spaceImage(hex: hues[0])
+            hues.forEach { _ = AppIcons.spaceImage(hex: $0) }
+            expect(AppIcons.spaceIconCount <= AppIcons.spaceIconLimit
+                   && AppIcons.spaceImage(hex: hues.last!) === AppIcons.spaceImage(hex: hues.last!)
+                   && AppIcons.spaceImage(hex: hues[0]) !== first,
+                   "space-colored icons are drawn once per color and only the last \(AppIcons.spaceIconLimit) are kept")
+            if let space = AppIcons.spaceImage(hex: "#7B6CF6").representations.first as? NSBitmapImageRep {
+                let corner = space.colorAt(x: 20, y: 20)?.alphaComponent ?? 1
+                let tile = space.colorAt(x: 60, y: 256)?.alphaComponent ?? 0
+                let mark = space.colorAt(x: 256, y: 256)
+                expect(corner == 0 && tile == 1 && mark != nil,
+                       "the space-colored icon has the Kinetic tile's transparent corners and opaque tile")
+            } else {
+                expect(false, "the space-colored icon is a bitmap")
+            }
             // The closed app keeps the chosen icon through the Dock's plug-in,
             // and the bundle stays as signed (the setting is the user's,
             // shared with OpenArch, and only read here).
@@ -2757,7 +2802,7 @@ final class SelfTest {
             expect(dailyFiles.count == AppIcons.dailyDesigns.count
                    && AppIcons.dailyDesigns[day % max(1, dailyFiles.count)] == AppIcons.design(for: Date())
                    && !FileManager.default.fileExists(atPath: AppIcons.dockIconFile.path),
-                   "„Jeden Tag“ leaves the Dock every design, to show the day's own while OpenArch is closed (\(dailyFiles.count))")
+                   "„Jeden Tag“ leaves the Dock every theme, to show the day's own while OpenArch is closed (\(dailyFiles.count))")
             AppIcons.saveForDock()
             let saved = FileManager.default.fileExists(atPath: (AppIcons.style == .daily ? AppIcons.dailyDockIcons : AppIcons.dockIconFile).path)
             let bundle = Bundle.main.bundlePath
@@ -2766,6 +2811,14 @@ final class SelfTest {
             let plugin = FileManager.default.fileExists(atPath: bundle + "/Contents/PlugIns/OpenArchDockTile.docktileplugin/Contents/MacOS/OpenArchDockTile")
             expect(saved == (AppIcons.style != .standard) && untouched && plugin,
                    "the Dock keeps the chosen icon (\(AppIcons.style.name)) through its plug-in, the bundle stays as signed")
+            // Sydora bench (info): the cost of changing the Dock icon.
+            do {
+                let previous = AppIcons.style
+                let clock = ContinuousClock()
+                let elapsed = clock.measure { for style in AppIconStyle.allCases { AppIcons.choose(style) } }
+                AppIcons.choose(previous)
+                Swift.print("[selftest] info app icon: choosing all \(AppIconStyle.allCases.count) icons took \(elapsed)")
+            }
             let picker = NSHostingView(rootView: AppIconSection().padding(24).frame(width: 640))
             picker.frame = NSRect(origin: .zero, size: picker.fittingSize)
             picker.layoutSubtreeIfNeeded()

@@ -4,15 +4,14 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
 
 ## Security: the engine lags Chrome stable
 
-- Sydora runs OpenArch's engine **Chrome 158.0.8127.88**
-  (`sydora/engine.lock`). Chrome stable for Mac is **159.0.8154.59**; per
-  the Chrome Releases blog (`scripts/chrome-cves.py 158.0.8127.88
-  159.0.8154.59`) 159 fixes **229 CVEs: 21 Critical, 182 High**, 21 Medium,
-  5 Low. OpenArch has no 159 engine yet.
-- Same exposure as OpenArch itself. `sydora-watch.yml` opens an issue daily
-  until it is closed; when OpenArch publishes a 159 engine, re-pin
-  (`sydora/README.md`, "New engine"). Building it yourself needs ~80 GB
-  free: [ENGINE.md](ENGINE.md).
+- Sydora runs **Chrome 158.0.8127.91** (`sydora/engine.lock`). Chrome
+  stable for Mac is **159.0.8154.59**; per the Chrome Releases blog
+  (`scripts/chrome-cves.py 158.0.8127.88 159.0.8154.59`) 159 fixes
+  **229 CVEs: 21 Critical, 182 High**, 21 Medium, 5 Low.
+- Lifted by building Sydora's own 159 engine: a major version with
+  Critical fixes, so 48 hours (24 if one is exploited) under the
+  [Chromium update protocol](ENGINE.md). `sydora-chromium-watch.yml` keeps
+  the "Chromium update" issue open until it is pinned.
 
 ## Swift 6.2.3 (Xcode 26.2) and the release configuration
 
@@ -33,9 +32,31 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
   flags.
 - Tried 2026-12-08: the debug configuration with `-Xswiftc -O` crashes the
   same way (trap right after the inline-completion step). So it is the
-  Swift optimiser on this code, not SwiftPM's release settings. Next
-  steps: `-sanitize=address` in debug to look for real memory corruption,
-  then bisect by file with `@_optimize(none)`.
+  Swift optimiser on this code, not SwiftPM's release settings.
+- Evidence, 2026-12-08 (M3 Pro, Swift 6.2.3, engine 158.0.8127.91):
+  - `-Xswiftc -O`, full self-test: 116 checks pass, then `EXC_BREAKPOINT`
+    inside Chromium's allocator (PartitionAlloc, reached through
+    `ChromeMain`'s malloc shim). The Swift side of the stack is
+    `swift_slowAllocTyped` ← `_StringGuts.append` ←
+    `CommandBarModel.rebuild()` ← `query.didSet`. The allocator detects a
+    corrupted heap when the string grows: the corruption happened earlier
+    (an over-release, a double free or a race), so the trapping line is a
+    witness, not the cause. It is not a codegen trap in that function.
+  - `--sanitize=address`: the app spins at ~100% CPU with no output for
+    7 minutes and was stopped. ASan and Chromium's malloc shim
+    (PartitionAlloc) do not work in one process, so ASan cannot be used
+    with the prebuilt engine.
+  - Ruled out by reading: the SQLite bindings (all text and blobs bound
+    with `SQLITE_TRANSIENT`), `#if DEBUG`-only code paths, the
+    `@convention(c)` cast of the one IMP the app calls.
+  - Not discriminating, so not run: `-enforce-exclusivity=checked`
+    (already the default under `-O`).
+- Next steps, each needs an engine build: an engine without the
+  PartitionAlloc malloc shim (`use_partition_alloc_as_malloc=false`) so
+  ASan or `MallocScribble`/Guard Malloc can see the first bad write; or
+  bisect by file with `@_optimize(none)` starting with the command bar,
+  the history store and the Objective-C bridges that hand objects across
+  the engine boundary (`Unmanaged`, `takeRetainedValue`).
 - Fix: a newer Xcode, then delete the block in `brand.env` and run
   `release.sh --dry-run`.
 

@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import OpenArchCore
+import SydoraIntegrations
 
 /// What fills a live folder: a GitHub search for pull requests or issues.
 struct LiveSource: Codable, Equatable {
@@ -21,6 +23,10 @@ struct LiveSource: Codable, Equatable {
                                  URLQueryItem(name: "type", value: kind == .pullRequests ? "pullrequests" : "issues")]
         return components.url!
     }
+
+    var liveQuery: LiveQuery {
+        LiveQuery(kind: kind == .pullRequests ? .pullRequests : .issues, query: query)
+    }
 }
 
 /// A pull request's CI checks, as GitHub sums them up.
@@ -32,6 +38,20 @@ struct Checks: Equatable {
     var state: State
     /// GitHub's words, e.g. "9 / 15 checks OK".
     var label: String
+
+    init(state: State, label: String) {
+        self.state = state
+        self.label = label
+    }
+
+    init(_ summary: CheckSummary) {
+        state = switch summary.state {
+        case .success: .success
+        case .failure: .failure
+        case .pending: .pending
+        }
+        label = summary.label
+    }
 }
 
 /// How the last refresh of a live folder went.
@@ -42,78 +62,260 @@ enum LiveStatus: Equatable {
 /// GitHub live folders, like Arc's: pinned folders that fill themselves with
 /// open pull requests or issues. GitHub is asked with the space's own login
 /// (its cookies), so no token is needed; signed out, the folder says so.
+///
+/// Sydora: Live Folders is the first integration under the performance
+/// constitution (sydora/docs/PERFORMANCE-CONSTITUTION.md,
+/// sydora/docs/LIVE-FOLDERS.md). An `IntegrationLifecycle` decides how much
+/// it may do: no timer without live folders; only the spaces shown in a
+/// window are refreshed on a timer; hidden spaces refresh when shown; memory
+/// pressure, heat and Low Power Mode stop background work. Requests go
+/// through `LiveFolderService`: equivalent searches and pull-request checks
+/// of one profile are fetched once, at most 4 at a time, with backoff.
 @MainActor
 final class LiveFolders {
     static let shared = LiveFolders()
-    private weak var library: Library?
-    private var timer: Timer?
 
-    /// Refreshes every live folder now and then every five minutes.
+    nonisolated static let policy = IntegrationPolicy(
+        activeInterval: 300, backgroundInterval: 900, demoteAfter: 120, recoverAfter: 120,
+        activeConcurrency: 4, backgroundConcurrency: 2)
+
+    private weak var library: Library?
+    /// Ids of the spaces shown in a window right now (set by AppDelegate).
+    var visibleSpaceIDs: () -> Set<UUID> = { [] }
+    private(set) var lifecycle = IntegrationLifecycle(id: "live-folders", policy: LiveFolders.policy)
+    private let provider = WebSessionProvider()
+    private(set) lazy var service = LiveFolderService(provider: provider,
+                                                      gate: RequestGate(maxConcurrent: Self.policy.activeConcurrency))
+    private var timer: Timer?
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+    private var generations: [UUID: Int] = [:]
+    /// Never reused, even after a stop: a generation names one refresh.
+    private var lastGeneration = 0
+    /// When each folder was last refreshed (attempted), and for which
+    /// profile, this run only. A space moved to another profile is due at once.
+    private var refreshedAt: [UUID: (date: Date, identity: String)] = [:]
+    private var explicitOperations = 0
+    private var pressure = PressureLevel.normal
+    private var pressureAt = Date.distantPast
+    private var observing = false
+
+    var hasTimer: Bool { timer != nil }
+    var runningTasks: Int { tasks.count }
+
+    /// Starts watching the library. Does no work until there is a live folder.
     func start(_ library: Library) {
         self.library = library
-        refreshAll()
-        timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in
-            MainActor.assumeIsolated { LiveFolders.shared.refreshAll() }
+        provider.profile = { [weak library] identity in
+            library?.profiles.first { $0.id == identity }?.chromium
         }
+        observe()
+        reevaluate()
+    }
+
+    /// The self-test's fake GitHub (SelfTestLiveFolders.swift).
+    func useFetch(_ fetch: @escaping WebSessionProvider.Fetch) {
+        provider.fetch = fetch
+        service.reset()
+        refreshedAt.removeAll()
+    }
+
+    /// macOS reported memory pressure (AppDelegate's source).
+    func memoryPressure(critical: Bool) {
+        pressure = critical ? .critical : .warning
+        pressureAt = Date()
+        reevaluate()
+    }
+
+    /// A window shows another space, opened or closed: hidden spaces' folders
+    /// that are out of date refresh now.
+    func visibilityChanged() {
+        reevaluate()
     }
 
     func refreshAll() {
-        guard let library else { return }
-        for space in library.spaces {
-            for folder in space.pinned.allItems where folder.live != nil {
-                refresh(folder)
+        reevaluate()
+    }
+
+    // MARK: Lifecycle
+
+    private func observe() {
+        guard !observing else { return }
+        observing = true
+        let center = NotificationCenter.default
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification,
+                     ProcessInfo.thermalStateDidChangeNotification, Notification.Name.NSProcessInfoPowerStateDidChange] {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { LiveFolders.shared.reevaluate() }
             }
         }
     }
 
-    func refresh(_ folder: Item) {
+    private var liveFolders: [(folder: Item, space: Space)] {
+        guard let library else { return [] }
+        return library.spaces.flatMap { space in
+            (space.pinned.allItems + space.today.allItems).filter { $0.live != nil }.map { ($0, space) }
+        }
+    }
+
+    private func signals(_ folders: [(folder: Item, space: Space)], visible: Set<UUID>) -> IntegrationSignals {
+        // macOS reports pressure once; it counts until a minute without a new event.
+        if pressure != .normal, Date().timeIntervalSince(pressureAt) > 60 { pressure = .normal }
+        let thermal: ThermalLevel = switch ProcessInfo.processInfo.thermalState {
+        case .nominal: .nominal
+        case .fair: .fair
+        case .serious: .serious
+        case .critical: .critical
+        @unknown default: .nominal
+        }
+        return IntegrationSignals(enabled: true, hasWork: !folders.isEmpty,
+                                  visible: folders.contains { visible.contains($0.space.id) },
+                                  appActive: NSApp.isActive, explicitOperations: explicitOperations,
+                                  pressure: pressure, thermal: thermal,
+                                  lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
+
+    /// Decides the state and applies its limits; dormant releases everything.
+    @discardableResult
+    private func updateState() -> (folders: [(folder: Item, space: Space)], visible: Set<UUID>) {
+        let folders = liveFolders
+        let visible = visibleSpaceIDs()
+        let before = lifecycle.state
+        let state = lifecycle.update(signals(folders, visible: visible), now: Date().timeIntervalSinceReferenceDate)
+        if state != before {
+            log("live folders: \(before) → \(state) (\(folders.count) folders, \(visible.count) spaces shown)")
+        }
+        service.gate.maxConcurrent = lifecycle.schedule.maxConcurrency
+        if state == .dormant {
+            timer?.invalidate()
+            timer = nil
+            stopAll()
+        }
+        return (folders, visible)
+    }
+
+    /// Decides the state, refreshes what is due in the spaces shown and sets
+    /// the one timer for the next due folder.
+    func reevaluate() {
+        let (folders, visible) = updateState()
+        timer?.invalidate()
+        timer = nil
+        let schedule = lifecycle.schedule
+        guard schedule.state != .dormant else { return }
+        // Shown spaces: due after the state's interval; when nothing is
+        // periodic (cached), a space being shown still refreshes what is
+        // older than the active interval.
+        let interval = schedule.refreshInterval ?? (Self.policy.activeInterval ?? 300)
+        let now = Date()
+        var next: Date?
+        for (folder, space) in folders where visible.contains(space.id) {
+            let identity = library?.profile(id: space.profileID).id ?? ""
+            var due = Date.distantPast
+            if let last = refreshedAt[folder.id], last.identity == identity {
+                due = last.date.addingTimeInterval(interval)
+            }
+            if due <= now {
+                refresh(folder, userInitiated: false)
+                due = now.addingTimeInterval(interval)
+            }
+            if schedule.refreshInterval != nil { next = min(next ?? due, due) }
+        }
+        // A hysteresis window that ends, or pressure that stops counting,
+        // may change the state with no new event: look again then.
+        if let reconsider = lifecycle.reconsiderAt {
+            let at = Date(timeIntervalSinceReferenceDate: reconsider)
+            next = min(next ?? at, at)
+        }
+        if pressure != .normal {
+            let at = pressureAt.addingTimeInterval(61)
+            next = min(next ?? at, at)
+        }
+        if let next {
+            let timer = Timer(fire: max(next, now.addingTimeInterval(5)), interval: 0, repeats: false) { _ in
+                MainActor.assumeIsolated { LiveFolders.shared.reevaluate() }
+            }
+            // Let macOS coalesce this wakeup with others.
+            timer.tolerance = min(interval * 0.1, 30)
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
+        }
+    }
+
+    /// Dormant: no timer, no tasks, no cache.
+    private func stopAll() {
+        for task in tasks.values { task.cancel() }
+        tasks.removeAll()
+        generations.removeAll()
+        refreshedAt.removeAll()
+        service.reset()
+    }
+
+    // MARK: Refresh
+
+    /// Refreshes one folder now. A newer refresh of the same folder cancels
+    /// the older one; an answer for a folder that changed or went is dropped.
+    func refresh(_ folder: Item, userInitiated: Bool = true) {
         guard let library, let source = folder.live, let space = library.space(containing: folder) else { return }
-        let profile = library.profile(id: space.profileID).chromium
-        if folder.children.isEmpty { folder.liveStatus = .loading }
-        Task {
-            let headers = ["Accept": "application/json", "X-Requested-With": "XMLHttpRequest"]
-            let (data, status) = await ChromiumFetch.get(source.searchURL, profile: profile, headers: headers)
-            guard let data, status == 200, let result = Self.results(from: data, kind: source.kind) else {
-                folder.liveStatus = .failed
-                return
+        let identity = library.profile(id: space.profileID).id
+        let id = folder.id
+        tasks[id]?.cancel()
+        lastGeneration += 1
+        let generation = lastGeneration
+        generations[id] = generation
+        refreshedAt[id] = (Date(), identity)
+        if folder.children.isEmpty, folder.liveStatus != .loading { folder.liveStatus = .loading }
+        if userInitiated {
+            explicitOperations += 1
+            updateState()  // busy: a click works even when nothing periodic may run
+        }
+        // The folder still wants this answer: same search, same profile (a
+        // space can move to another profile), no newer refresh.
+        let current = { [weak folder, weak library] () -> Item? in
+            guard let folder, let library, folder.live == source, LiveFolders.shared.generations[id] == generation,
+                  let space = library.space(containing: folder), library.profile(id: space.profileID).id == identity
+            else { return nil }
+            return folder
+        }
+        tasks[id] = Task {
+            let failure = await self.service.refresh(
+                source.liveQuery, identity: identity, priority: userInitiated ? .user : .background,
+                searchMaxAge: userInitiated ? 5 : .infinity,
+                entries: { entries, signedIn in
+                    guard let folder = current() else { return false }
+                    let status: LiveStatus? = signedIn ? nil : .signedOut
+                    if folder.liveStatus != status { folder.liveStatus = status }
+                    if signedIn, Self.apply(entries.map { Entry(url: $0.url, title: $0.title) }, to: folder) {
+                        library.setNeedsSave()
+                    }
+                    return true
+                },
+                checks: { url, summary in
+                    guard let folder = current(),
+                          let item = folder.children.first(where: { $0.kind == .tab && $0.savedURL == url }) else { return }
+                    let checks = summary.map(Checks.init)
+                    if item.checks != checks { item.checks = checks }
+                })
+            if self.generations[id] == generation { self.tasks[id] = nil }
+            if userInitiated {
+                self.explicitOperations -= 1
+                self.reevaluate()
             }
-            guard result.signedIn else {
-                folder.liveStatus = .signedOut
-                return
-            }
-            folder.liveStatus = nil
-            Self.apply(result.entries, to: folder)
-            library.setNeedsSave()
-            if source.kind == .pullRequests {
-                for child in folder.children where child.kind == .tab {
-                    await refreshChecks(child, profile: profile)
-                }
+            guard let folder = current() else { return }
+            switch failure {
+            case nil, .cancelled?:
+                break
+            case .backingOff? where !folder.children.isEmpty:
+                break  // keep what is shown; it refreshes after the backoff
+            default:
+                if folder.liveStatus != .failed { folder.liveStatus = .failed }
             }
         }
     }
 
-    /// The pull request's checks, as GitHub shows them next to its newest
-    /// commit: that commit from the PR's commit list (JSON), then GitHub's
-    /// own status icon for it.
-    private func refreshChecks(_ item: Item, profile: OACProfile) async {
-        guard let path = Self.pullPath(item.savedURL),
-              let commitsURL = URL(string: "https://github.com\(path)/commits") else { return }
-        let headers = ["Accept": "application/json", "X-Requested-With": "XMLHttpRequest"]
-        let (data, status) = await ChromiumFetch.get(commitsURL, profile: profile, headers: headers)
-        guard status == 200, let data, let sha = Self.headSHA(fromCommits: data),
-              let iconURL = URL(string: "https://github.com\(path)/partials/commit_status_icon?oid=\(sha)") else { return }
-        let (icon, iconStatus) = await ChromiumFetch.get(iconURL, profile: profile, headers: ["X-Requested-With": "XMLHttpRequest"])
-        guard iconStatus == 200, let icon else { return }
-        item.checks = Self.checks(fromStatusIcon: String(decoding: icon, as: UTF8.self))
-    }
+    // MARK: GitHub's web pages (parsers; the provider below)
 
     /// "/owner/repo/pull/123" of a pull request's address.
     nonisolated static func pullPath(_ url: String) -> String? {
-        guard let components = URLComponents(string: url), components.host == "github.com" else { return nil }
-        let parts = components.path.split(separator: "/")
-        guard parts.count >= 4, parts[2] == "pull", Int(parts[3]) != nil else { return nil }
-        return "/" + parts.prefix(4).joined(separator: "/")
+        LiveFolderService.pullPath(url)
     }
 
     /// The newest commit of a pull request, from github.com's commit list
@@ -180,21 +382,31 @@ final class LiveFolders {
 
     /// The folder's new tabs, in GitHub's order. Tabs already there stay the
     /// same items (with their pages); a closed or merged one goes, unless its
-    /// page is open right now.
-    static func apply(_ entries: [Entry], to folder: Item) {
+    /// page is open right now. Returns false, and touches nothing, when the
+    /// folder already shows exactly this (no redraw, no save).
+    @discardableResult
+    static func apply(_ entries: [Entry], to folder: Item) -> Bool {
         var existing: [String: Item] = [:]
         for child in folder.children where child.kind == .tab && existing[child.savedURL] == nil {
             existing[child.savedURL] = child
         }
+        var changed = false
         var children = entries.map { entry -> Item in
             if let item = existing.removeValue(forKey: entry.url) {
-                item.savedTitle = entry.title
+                if item.savedTitle != entry.title {
+                    item.savedTitle = entry.title
+                    changed = true
+                }
                 return item
             }
+            changed = true
             return Item.tab(url: entry.url, title: entry.title)
         }
         children += folder.children.filter { child in child.pane != nil && !children.contains { $0 === child } }
+        guard changed || children.count != folder.children.count
+            || zip(children, folder.children).contains(where: { $0 !== $1 }) else { return false }
         folder.replaceChildren(with: children)
+        return true
     }
 
     /// hl_title marks the search terms with <em> and escapes HTML.
@@ -204,5 +416,90 @@ final class LiveFolders {
             text = text.replacingOccurrences(of: entity, with: character)
         }
         return text
+    }
+}
+
+/// Live folders' data from github.com's own pages, with the space's web
+/// session (its profile's cookies) through Chromium's network stack: no
+/// token, no renderer, no WebView. One request per call; sharing, limits
+/// and backoff are `LiveFolderService`'s. These are github.com's internal
+/// JSON endpoints, which can change without notice: the official API
+/// (`GitHubGraphQL`) replaces this provider once Sydora has a legitimate
+/// token (sydora/docs/LIVE-FOLDERS.md).
+@MainActor
+final class WebSessionProvider: LiveFolderProvider {
+    typealias Fetch = @MainActor (URL, OACProfile, [String: String]) async -> (Data?, Int)
+
+    var fetch: Fetch = { url, profile, headers in await ChromiumFetch.get(url, profile: profile, headers: headers) }
+    /// A request that has not answered by then counts as a network failure,
+    /// so a lost callback never holds one of the service's few slots.
+    var timeout: Duration = .seconds(30)
+    /// The Chromium profile of an identity (a Library profile id).
+    var profile: (String) -> OACProfile? = { _ in nil }
+    private let json = ["Accept": "application/json", "X-Requested-With": "XMLHttpRequest"]
+
+    private func get(_ url: URL, identity: String, headers: [String: String]) async -> FetchResult<Data> {
+        guard let profile = profile(identity) else { return .failed(.cancelled) }
+        let (data, status) = await fetchWithTimeout(url, profile, headers)
+        if let failure = HTTPOutcome.failure(status: status) { return .failed(failure) }
+        guard let data else { return .failed(.network) }
+        return .value(data)
+    }
+
+    private final class Once {
+        var done = false
+        var timer: Task<Void, Never>?
+    }
+
+    private func fetchWithTimeout(_ url: URL, _ profile: OACProfile, _ headers: [String: String]) async -> (Data?, Int) {
+        let fetch = self.fetch, timeout = self.timeout
+        return await withCheckedContinuation { continuation in
+            let once = Once()
+            let finish: @MainActor ((Data?, Int)) -> Void = { result in
+                guard !once.done else { return }
+                once.done = true
+                once.timer?.cancel()
+                continuation.resume(returning: result)
+            }
+            once.timer = Task { @MainActor in
+                try? await Task.sleep(for: timeout)
+                if !Task.isCancelled { finish((nil, 0)) }
+            }
+            Task { @MainActor in finish(await fetch(url, profile, headers)) }
+        }
+    }
+
+    func search(_ query: LiveQuery, identity: String) async -> FetchResult<LiveSearch> {
+        let source = LiveSource(kind: query.kind == .pullRequests ? .pullRequests : .issues, query: query.query)
+        let result = await get(source.searchURL, identity: identity, headers: json)
+        guard let data = result.value else { return .failed(result.failure ?? .network) }
+        guard let parsed = LiveFolders.results(from: data, kind: source.kind) else { return .failed(.badResponse) }
+        return .value(LiveSearch(entries: parsed.entries.map { LiveEntry(url: $0.url, title: $0.title) },
+                                 signedIn: parsed.signedIn))
+    }
+
+    func headSHA(pullPath: String, identity: String) async -> FetchResult<String> {
+        guard let url = URL(string: "https://github.com\(pullPath)/commits") else { return .failed(.badResponse) }
+        let result = await get(url, identity: identity, headers: json)
+        guard let data = result.value else { return .failed(result.failure ?? .network) }
+        guard let sha = LiveFolders.headSHA(fromCommits: data) else { return .failed(.badResponse) }
+        return .value(sha)
+    }
+
+    func checks(pullPath: String, sha: String, identity: String) async -> FetchResult<CheckSummary?> {
+        guard let url = URL(string: "https://github.com\(pullPath)/partials/commit_status_icon?oid=\(sha)") else {
+            return .failed(.badResponse)
+        }
+        let result = await get(url, identity: identity, headers: ["X-Requested-With": "XMLHttpRequest"])
+        guard let data = result.value else { return .failed(result.failure ?? .network) }
+        guard let checks = LiveFolders.checks(fromStatusIcon: String(decoding: data, as: UTF8.self)) else {
+            return .value(nil)
+        }
+        let state: CheckState = switch checks.state {
+        case .success: .success
+        case .failure: .failure
+        case .pending: .pending
+        }
+        return .value(CheckSummary(state: state, label: checks.label))
     }
 }

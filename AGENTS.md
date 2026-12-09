@@ -1,7 +1,8 @@
 # Sydora — instructions for coding agents
 
-This is the **public** Sydora repository: a developer-focused macOS browser,
-fork of OpenArch (MIT). Anyone can read and build it. Read `README.md`,
+This is the **public** Sydora repository: a developer-focused macOS browser
+on its own Chromium engine (MIT; it started from OpenArch's code, which it
+does not track). Anyone can read and build it. Read `README.md`,
 `sydora/README.md` and `sydora/docs/PUBLIC-PRIVATE.md` before larger work.
 
 ## Hard rules (public repository)
@@ -16,7 +17,10 @@ fork of OpenArch (MIT). Anyone can read and build it. Read `README.md`,
    in `sydora/identity.local.env`, which is git-ignored here.
 3. **Run `sydora/dev/check-public.sh` before every commit and push**; it must
    print `clean`. Never bypass the pre-push hook.
-4. **Never push to `upstream`** (OpenArch). Its push URL is disabled on purpose.
+4. **No upstream.** Sydora takes nothing from OpenArch's repository or
+   releases; OpenArch is named only for the license (`LICENSE`, `NOTICE`,
+   one line in `README.md`). Engine binaries come only from this
+   repository's `engine-*` releases.
 5. **Never touch everyday data**: run development builds with
    `sydora/dev/run.sh` (isolated data folder) and tests with
    `sydora/dev/selftest.sh`. Do not open, copy or modify
@@ -32,29 +36,35 @@ fork of OpenArch (MIT). Anyone can read and build it. Read `README.md`,
 
 ## Working here
 
-- Layout: `App/` (Swift/AppKit/SwiftUI on Chrome's framework, OpenArch's),
-  `engine/chromium/` (OpenArch's Chromium layer), `sydora/` (everything
-  Sydora adds). Keep changes outside `sydora/` small and mark them with a
-  `// Sydora:` comment where behaviour differs from OpenArch.
+- Layout: `App/` (Swift/AppKit/SwiftUI on Chrome's framework),
+  `engine/chromium/` (Sydora's Chromium layer and Chrome version),
+  `sydora/` (identity, engine pin, release, dev tools, docs). Source
+  folders and symbols still carry the original `OpenArch`/`OAC` names;
+  don't rename them piecemeal.
 - Build: `App/build.sh` (debug) or `CONFIG=release App/build.sh`. With
   Swift 6.2.x the release build falls back to the debug configuration
   (`sydora/docs/KNOWN-ISSUES.md`).
 - Verify: `sydora/dev/selftest.sh --import-test` must end `DONE failures=0`;
   the full `sydora/dev/selftest.sh` has a few focus-dependent checks that
   fail on a busy Mac (documented in KNOWN-ISSUES).
-- Performance work: measure before and after, write the numbers in the
-  commit and `sydora/docs/PERFORMANCE.md`. The main thread must not run
-  SQLite scans, JSON encoding of the library, image encoding or disk writes
-  on hot paths (typing, tab switches, page events).
+- **Performance is a feature.** Every change that adds background work, a
+  cache, a timer, an observer, a process or a network call follows
+  `sydora/docs/PERFORMANCE-CONSTITUTION.md` (the canonical rules, the
+  integration contract in `sydora/perf/budgets.json`, the regression gate).
+  Measure before and after; numbers go in the commit and
+  `sydora/docs/PERFORMANCE.md`. The main thread must not run SQLite scans,
+  JSON encoding of the library, image encoding or disk writes on hot paths
+  (typing, tab switches, page events).
 - Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`),
   author `Kembec <121464889+Kembec@users.noreply.github.com>` (set in this
   clone's git config; never a personal email).
-- Upstream merges: `sydora/scripts/sync-upstream.sh` on a branch, review,
-  PR. Never rewrite `upstream-main`.
+- Chromium updates: only through the protocol in `sydora/docs/ENGINE.md`
+  (detect, classify, branch, build, fix the layer, publish, pin, verify,
+  release). Never pin an engine that is not in this repository's releases.
 - Experience: follow `sydora/docs/EXPERIENCE.md` (principles, motion tokens
   in `UI/Motion.swift`, budgets). UI changes keep `sydora/dev/selftest.sh
   --ux-test` passing and compare `sydora/dev/ux-bench.sh` before and after;
   no permanent animation, timer or display link without a budget.
 - UI strings are German source strings with translations in
-  `App/Resources/*.lproj/Localizable.strings` (OpenArch's convention);
+  `App/Resources/*.lproj/Localizable.strings` (the inherited convention);
   add every new string to all five.

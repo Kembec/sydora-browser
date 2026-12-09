@@ -1,8 +1,7 @@
 # Contributing to Sydora
 
-Thanks for helping. Sydora is a developer-focused fork of
-[OpenArch](https://github.com/dpfaffenbauer/OpenArch); fixes that are not
-Sydora-specific are often better sent upstream.
+Thanks for helping. Sydora is a browser for developers on its own
+Chromium engine.
 
 ## Before you start
 
@@ -14,8 +13,8 @@ sydora/dev/run.sh             # build and run with an isolated data folder
 
 ## Changes
 
-- Keep changes outside `sydora/` small and marked (a `// Sydora:` comment
-  where behaviour differs from OpenArch), so upstream merges stay easy.
+- Chromium updates and changes to `engine/chromium/` follow the
+  [Chromium update protocol](sydora/docs/ENGINE.md).
 - Commits: [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`), one concern per commit.
 - Behaviour changes come with a self-test check (`App/Sources/OpenArch/SelfTest*.swift`)

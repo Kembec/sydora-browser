@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="sydora/brand/svg/sydora-browser-dark.svg">
+    <img alt="Sydora Browser" src="sydora/brand/svg/sydora-browser-light.svg" width="420">
+  </picture>
+</p>
+
 # Sydora
 
 **A browser for developers.** Sydora is an open-source, Chromium-based
@@ -5,9 +12,9 @@ browser for macOS with an Arc-style workspace: spaces with their own
 profiles, pinned folders, a command bar, split view. It is built for people
 who spend the day in GitHub, docs, dashboards, localhost and an AI agent.
 
-It is a fork of [OpenArch](https://github.com/dpfaffenbauer/OpenArch) (MIT).
-Sydora keeps OpenArch's code and Chromium engine and adds a developer focus,
-performance work, a reproducible release pipeline, and no phoning home.
+Sydora builds and maintains its own Chromium engine, ships through a
+reproducible, signed release pipeline, and does not phone home. It started
+from [OpenArch](https://github.com/dpfaffenbauer/OpenArch)'s code (MIT).
 
 > Status: early, used daily. Apple silicon, macOS 15 or later.
 
@@ -48,7 +55,7 @@ release repository, signing identity, Apple team. Put your values in
 `sydora/identity.local.env` (git-ignored; start from
 [`identity.local.env.example`](sydora/identity.local.env.example)) and build:
 you get your own app, data folder and keychain item, side by side with any
-other Sydora or OpenArch.
+other Sydora build.
 
 Keeping a personal fork with your own signing and tools, and pulling this
 repository's changes into it, is described in
@@ -66,27 +73,28 @@ repository's changes into it, is described in
 | `scripts/memory-bench.sh` | Memory benchmark over a list of sites. |
 | `scripts/cdp.py` | Talk to a running Sydora over the DevTools protocol. |
 | `sydora/scripts/update.sh` | Install, verify, update and roll back signed releases. |
-| `sydora/scripts/check-upstream.sh` | New OpenArch commits, engines, Chrome releases and CVEs. |
+| `sydora/scripts/check-chromium.sh` | Newer Chrome stable for Mac and its security fixes vs. the pinned engine. |
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `App/` | The browser: Swift/AppKit/SwiftUI on Chrome's own framework (from OpenArch) |
-| `engine/chromium/` | OpenArch's layer in Chromium; built into the engine |
-| `sydora/` | Everything Sydora adds: identity, engine pin, release and update scripts, dev tools, docs |
-| `Shared/`, `iOS/`, `relay/` | OpenArch's sharing package, iOS app and share relay (kept unchanged) |
-| `docs/`, `docs-site/`, `website/` | OpenArch's documentation and site (see [docs.openarch.app](https://docs.openarch.app)) |
+| `App/` | The browser: Swift/AppKit/SwiftUI on Chrome's own framework |
+| `engine/chromium/` | Sydora's layer in Chromium and the Chrome version it builds on; updated through the [Chromium update protocol](sydora/docs/ENGINE.md) |
+| `sydora/` | Identity, engine pin, release and update scripts, dev tools, docs |
+| `sydora/brand/` | The Kinetic mark: vector masters, icon themes, colors ([brand/README](sydora/brand/README.md)) |
+| `Shared/`, `iOS/`, `relay/` | Sharing package, iOS app and share relay (inherited, not maintained yet) |
+| `docs/`, `docs-site/`, `website/` | Engine notes and the inherited documentation site (not maintained yet) |
 
-Code outside `sydora/` is OpenArch's, changed in small, marked commits so
-upstream merges stay easy. Details: [sydora/README.md](sydora/README.md).
+Details: [sydora/README.md](sydora/README.md).
 
 ## Contributing
 
 Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
-Changes that belong in OpenArch itself are better sent upstream.
 
 ## License
 
-MIT, as OpenArch: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Sydora is not
-affiliated with The Browser Company or with OpenArch's authors.
+MIT: see [LICENSE](LICENSE) and [NOTICE](NOTICE), which keep the copyright
+and notices of the code Sydora started from (OpenArch) and the projects it
+adapts. Sydora is not affiliated with The Browser Company or with
+OpenArch's authors.
