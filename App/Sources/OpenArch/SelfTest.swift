@@ -150,6 +150,17 @@ final class SelfTest {
             }
             return
         }
+        // Sydora: --identity-test: only tab identity per profile and space
+        // (SelfTestIdentity.swift). Deterministic, no focus: a fast-gate suite.
+        if CommandLine.arguments.contains("--identity-test") {
+            after(0.5) {
+                self.identityFeatures {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
         // --import-test: only the import from other browsers (SelfTestImport.swift).
         if CommandLine.arguments.contains("--import-test") {
             populate()
@@ -507,6 +518,7 @@ final class SelfTest {
             // Compare: Wappalyzer's welcome page stays in a normal Chrome
             // window (not adopted into the sidebar); click its toolbar there.
             OACPane.externalTabHandler = nil
+            if AppDelegate.engineHasExternalTabContext { OACPane.externalTabContextHandler = nil }
             after(9) { self.clickStandaloneChromeWindow(round: 1) }
             return
         }

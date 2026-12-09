@@ -1088,3 +1088,7 @@
 "Grün" = "Vert";
 "Blau" = "Bleu";
 "Schiefer" = "Ardoise";
+
+/* Sydora: tabs opened by Chromium or extensions (ExternalOpenPolicy) */
+"In „%@“ geöffnet" = "Ouvert dans « %@ »";
+"Eine Erweiterung wollte eine Seite in einem Profil öffnen, das kein Space verwendet." = "Une extension a voulu ouvrir une page dans un profil qu’aucun espace n’utilise.";

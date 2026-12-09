@@ -284,6 +284,14 @@ typedef NS_ENUM(NSInteger, OACDevToolsDock) {
 /// and incognito windows are left alone.
 @property(class, nonatomic, copy, nullable) void (^externalTabHandler)(NSString* url);
 
+/// Sydora: like externalTabHandler, with the profile the tab was opened in:
+/// its directory name (OACProfile.directoryName), or isPrivate for a private
+/// profile. When set, it is called instead of externalTabHandler. Engines
+/// built before it don't have it: check
+/// [OACPane respondsToSelector:@selector(setExternalTabContextHandler:)].
+@property(class, nonatomic, copy, nullable) void (^externalTabContextHandler)
+    (NSString* url, NSString* profileDirectory, BOOL isPrivate);
+
 /// Chrome's About page (chrome://help) is Chrome's, not OpenArch's. With a
 /// handler set, going there from a page that is already open calls it
 /// instead, and the navigation is cancelled.

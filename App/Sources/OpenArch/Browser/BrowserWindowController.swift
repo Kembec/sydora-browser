@@ -1175,10 +1175,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     }
 
     /// Opens |url| in a new today tab, at the top or right after |source|.
+    /// Sydora: |space| (default: the current one) is where it goes; another
+    /// space's tab is shown with that space's profile.
     @discardableResult
-    func openInNewTab(_ url: String, after source: Item? = nil, select shouldSelect: Bool = true) -> Item {
+    func openInNewTab(_ url: String, after source: Item? = nil, in space: Space? = nil,
+                      select shouldSelect: Bool = true) -> Item {
         let item = Item.tab(url: InternalURL.resolve(url))
-        let today = state.space.today
+        let today = (space ?? state.space).today
         if let source, source.role == .today, source.container === today {
             let anchor = source.split ?? source
             let parent = anchor.parent
