@@ -2,19 +2,19 @@
 import Foundation
 import PackageDescription
 
-// OpenArch runs on Chrome's own framework with OpenArch's layer
+// Sydora runs on Chrome's own framework with Sydora's layer
 // (docs/chromium-engine.md). The bridge's classes (OACEngine, OACPane,
-// OACProfile) live in the framework; OPENARCH_ENGINE_FRAMEWORKS, set by
+// OACProfile) live in the framework; SYDORA_ENGINE_FRAMEWORKS, set by
 // App/build.sh, is the folder that holds it. Without it, the engine
 // scripts/fetch-chromium-engine.sh put into Vendor/engine.
-let engineFrameworks = ProcessInfo.processInfo.environment["OPENARCH_ENGINE_FRAMEWORKS"]
+let engineFrameworks = ProcessInfo.processInfo.environment["SYDORA_ENGINE_FRAMEWORKS"]
     ?? URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
         .appendingPathComponent("../Vendor/engine/Chromium.app/Contents/Frameworks")
         .standardizedFileURL.path
 
 let package = Package(
-    name: "OpenArch",
+    name: "Sydora",
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(path: "../Shared"),
@@ -29,7 +29,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "OpenArchCore",
+            name: "SydoraCore",
             publicHeadersPath: "include",
             linkerSettings: [
                 .unsafeFlags(["-F", engineFrameworks, "-framework", "Chromium Framework"]),
@@ -40,7 +40,7 @@ let package = Package(
         // player with FairPlay keys, and a copy of the site's controls over
         // it (ProtectedVideo.swift). Objective-C++, adapted from Ardia.
         .target(
-            name: "OpenArchProtectedVideo",
+            name: "SydoraProtectedVideo",
             publicHeadersPath: "include",
             linkerSettings: [
                 .linkedFramework("AppKit"),
@@ -52,25 +52,25 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "OpenArch",
-            dependencies: ["OpenArchCore", "OpenArchProtectedVideo",
-                           .product(name: "OpenArchLocalization", package: "Localization"),
-                           .product(name: "OpenArchShared", package: "Shared"),
+            name: "Sydora",
+            dependencies: ["SydoraCore", "SydoraProtectedVideo",
+                           .product(name: "SydoraLocalization", package: "Localization"),
+                           .product(name: "SydoraShared", package: "Shared"),
                            .product(name: "SydoraSecurity", package: "security"),
                            .product(name: "SydoraIntegrations", package: "integrations"),
                            .product(name: "SydoraRuntime", package: "runtime")],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
-                // Apple's on-device model (macOS 26 and later); OpenArch still starts on macOS 15.
+                // Apple's on-device model (macOS 26 and later); Sydora still starts on macOS 15.
                 .unsafeFlags(["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]),
             ]
         ),
         // The player behind Spotify in Chromium (FairPlay.swift), a
         // process of its own: App/build.sh puts it into
-        // Contents/Helpers/OpenArchFairPlay.app. Swift 5 mode, to stay
+        // Contents/Helpers/SydoraFairPlay.app. Swift 5 mode, to stay
         // close to the code it is adapted from (Ardia's).
         .executableTarget(
-            name: "OpenArchFairPlay",
+            name: "SydoraFairPlay",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ],

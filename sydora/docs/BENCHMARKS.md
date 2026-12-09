@@ -3,7 +3,7 @@
 How Sydora's resource use is measured, so that a change is judged by
 numbers and not by how it feels. The tool is `sydora/dev/resource-bench.sh`
 (outside the app) with the app's `--resource-bench` mode
-(`App/Sources/OpenArch/SelfTestResourceBench.swift`, inside it).
+(`App/Sources/Sydora/SelfTestResourceBench.swift`, inside it).
 
 ## Conditions
 
@@ -15,7 +15,7 @@ Three kinds of run, never mixed in one comparison:
 | **Artificial stress** | The `stress` scenario, or `custom:` scenarios, or a simulated smaller Mac. | Finding limits and failure modes; not representative of a day. |
 | **Everyday use** | A real profile over days. | Not measured by this tool. The governor logs its decisions (`resource governor: …`) so a day's behaviour can be read back. |
 
-OpenArch's `scripts/memory-bench.sh` runs under the full self-test's
+Sydora's `scripts/memory-bench.sh` runs under the full self-test's
 switches (background throttling off, probe extension loaded); its numbers
 are not comparable with these.
 

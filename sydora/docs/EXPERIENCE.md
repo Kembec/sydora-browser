@@ -32,7 +32,7 @@ by `sydora/dev/selftest.sh --ux-test`.
 
 ## Motion
 
-`App/Sources/OpenArch/UI/Motion.swift` holds the tokens; use them instead
+`App/Sources/Sydora/UI/Motion.swift` holds the tokens; use them instead
 of literal durations.
 
 | Token | Duration | Moves | Use |

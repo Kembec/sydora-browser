@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads OpenArch's engine (Chrome's framework with OpenArch's layer,
+# Downloads Sydora's engine (Chrome's framework with Sydora's layer,
 # docs/chromium-engine.md) into Vendor/engine/Chromium.app, so that
 # App/build.sh needs no Chromium checkout.
 #
@@ -27,8 +27,8 @@ TARGET="$ROOT/Vendor/engine"
 # What the engine is built from. VERSION is not part of the key's files:
 # the tag names it, and the updater computes the key for a version before
 # it is pinned.
-KEY_PATHS="engine/chromium/apply.sh engine/chromium/hooks engine/chromium/openarch
-App/Sources/OpenArchCore/include scripts/build-chromium.sh scripts/chromium-engine-ci.sh"
+KEY_PATHS="engine/chromium/apply.sh engine/chromium/hooks engine/chromium/sydora
+App/Sources/SydoraCore/include scripts/build-chromium.sh scripts/chromium-engine-ci.sh"
 
 key() {
   (cd "$ROOT" &&
@@ -42,7 +42,7 @@ tag() {
 }
 
 archive_name() {
-  echo "openarch-engine-$VERSION-macos-arm64.zip"
+  echo "sydora-engine-$VERSION-macos-arm64.zip"
 }
 
 case "${1:-}" in

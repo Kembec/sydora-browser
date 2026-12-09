@@ -71,7 +71,7 @@ Gaps and verifiers for each row: `controls.json`.
 `KeychainKeyProviderUserDataDirProtection` must stay off (Sydora always
 runs on a folder of its own). What it protected is kept by
 `SydoraSecurity.LaunchPolicy`: the launch kind (production: the everyday
-folder; development: `OPENARCH_DATA_DIR`; self-test) decides the keychain
+folder; development: `SYDORA_DATA_DIR`; self-test) decides the keychain
 item, whether the mock key is allowed, which arguments reach Chromium, and
 whether a DevTools port may open. Tests: `swift test --package-path
 sydora/security`, `selftest --keychain-test`, `sydora/dev/launch-guard-e2e.sh`.
@@ -97,7 +97,7 @@ after their SHA-256 matches the one written next to the version.
 
 | Executable | Pinned at | Where | Checked by |
 |---|---|---|---|
-| chrome-devtools-mcp (npx, AI control) | 1.14.0 | `App/Sources/OpenArch/Model/AIControl.swift` | `no-latest` rule, `check-dependency-pins.sh` |
+| chrome-devtools-mcp (npx, AI control) | 1.14.0 | `App/Sources/Sydora/Model/AIControl.swift` | `no-latest` rule, `check-dependency-pins.sh` |
 | gitleaks (CI secret scan) | 8.30.1 + SHA-256 | `.github/workflows/sydora-security.yml` | `check-dependency-pins.sh` |
 | syft (SBOM) | 1.57.2 + SHA-256 | `sydora/scripts/sbom.sh` | `release-gate.test.sh` |
 | GitHub Actions | commit SHA | `.github/workflows/sydora-*.yml` | `check-actions.sh` |

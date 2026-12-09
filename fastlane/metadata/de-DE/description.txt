@@ -1,4 +1,4 @@
-OpenArch ist ein Browser, der Ordnung hält: Alles, was du brauchst, liegt in einer Seitenleiste, getrennt nach Spaces. Open Source, ohne Konto.
+Sydora ist ein Browser, der Ordnung hält: Alles, was du brauchst, liegt in einer Seitenleiste, getrennt nach Spaces. Open Source, ohne Konto.
 
 SPACES
 Arbeit, Reise, Küche: Jeder Space hat seine eigene Farbe, sein eigenes Symbol, eigene Ordner und eigene Tabs. Mit einem Wisch wechselst du zum nächsten.
@@ -16,6 +16,6 @@ FÜR JEDEN BILDSCHIRM
 Auf dem iPhone kommt die Seitenleiste als Blatt von unten. Auf dem iPad und auf dem iPhone Duo liegt sie neben der Seite. Auf dem iPhone Duo geht die Seite bis an den Rand, die Bedienelemente schweben neben den Statussymbolen, und beim Falten bleiben Seitenleiste und Seite getrennt auf beiden Seiten des Falzes.
 
 OPEN SOURCE
-OpenArch steht unter der MIT-Lizenz, der Code liegt offen auf GitHub. Es gibt keine Werbung und kein Konto.
+Sydora steht unter der MIT-Lizenz, der Code liegt offen auf GitHub. Es gibt keine Werbung und kein Konto.
 
 Die App ist auf Deutsch.

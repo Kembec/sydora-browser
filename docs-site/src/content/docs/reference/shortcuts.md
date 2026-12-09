@@ -1,23 +1,23 @@
 ---
 title: "Keyboard shortcuts"
-description: "Every keyboard shortcut in OpenArch for Mac, the keys and gestures outside the menus, and how to change them in Settings › Tastatur."
+description: "Every keyboard shortcut in Sydora for Mac, the keys and gestures outside the menus, and how to change them in Settings › Tastatur."
 ---
 
-OpenArch has Arc's keyboard shortcuts. Every command with a shortcut is also
+Sydora has Arc's keyboard shortcuts. Every command with a shortcut is also
 in the menu bar, so the menus are a quick way to look one up. You can give
 any menu command a shortcut of your own in **Settings › Tastatur** (keyboard).
 
 ## They win over the page
 
-OpenArch's own shortcuts take precedence over the page, as in Arc: a website
+Sydora's own shortcuts take precedence over the page, as in Arc: a website
 cannot take <kbd>⌘T</kbd>, <kbd>⌘L</kbd> or <kbd>⌃Tab</kbd> for itself, and
 Chrome's own meaning of a key never applies (<kbd>⌥⌘→</kbd> changes spaces,
-as in Arc, not tabs, as in Chrome). This holds for every OpenArch command
+as in Arc, not tabs, as in Chrome). This holds for every Sydora command
 with <kbd>⌘</kbd> or <kbd>⌃</kbd>.
 
 The editing shortcuts (<kbd>⌘C</kbd>, <kbd>⌘V</kbd>, <kbd>⌘Z</kbd> …) and
 the system's window and app shortcuts (<kbd>⌘M</kbd>, <kbd>⌘H</kbd> …) are
-not OpenArch's own and work as in any Mac app.
+not Sydora's own and work as in any Mac app.
 
 ## Tabs
 
@@ -140,14 +140,14 @@ Right after "Tabs mit KI aufräumen", while its message shows,
 | --- | --- | --- |
 | <kbd>⌘N</kbd> | **Neues Fenster** | Another window on the same spaces and tabs. |
 | <kbd>⇧⌘N</kbd> | **Neues privates Fenster** | A private window, with no history. |
-| <kbd>⌥⌘N</kbd> | **Neues Little-OpenArch-Fenster** | A small window for a quick link. In it, <kbd>⌘L</kbd> edits its address and <kbd>⌘W</kbd> closes it. |
+| <kbd>⌥⌘N</kbd> | **Neues Little-Sydora-Fenster** | A small window for a quick link. In it, <kbd>⌘L</kbd> edits its address and <kbd>⌘W</kbd> closes it. |
 | <kbd>⇧⌘W</kbd> | **Fenster schließen** | Closes the window. |
 | – | **Geschlossenes Fenster wieder öffnen** | Brings back the last closed window, tabs and all. |
 | <kbd>⌘M</kbd> | **Minimieren** | Minimizes the window. |
 | <kbd>⌘,</kbd> | **Einstellungen …** | Opens [Settings](/reference/settings/). |
-| <kbd>⌘H</kbd> | **OpenArch ausblenden** | Hides OpenArch. |
+| <kbd>⌘H</kbd> | **Sydora ausblenden** | Hides Sydora. |
 | <kbd>⌥⌘H</kbd> | **Andere ausblenden** | Hides the other apps. |
-| <kbd>⌘Q</kbd> | **OpenArch beenden** | Quits OpenArch. |
+| <kbd>⌘Q</kbd> | **Sydora beenden** | Quits Sydora. |
 
 More in [Windows](/browsing/windows/).
 
@@ -221,11 +221,11 @@ While it records:
 - <kbd>⌫</kbd> removes the command's shortcut.
 - <kbd>⎋</kbd> stops without a change.
 - A shortcut another command has moves to this one; the other command is
-  left without one, and OpenArch tells you which it was.
+  left without one, and Sydora tells you which it was.
 
 A shortcut you changed shows in the accent color, with a button beside it to
 go back to the original. **Alle zurücksetzen** puts back every shortcut.
-A new shortcut for an OpenArch command wins over the page just as the
+A new shortcut for a Sydora command wins over the page just as the
 original one did.
 
 :::note

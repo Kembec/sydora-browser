@@ -7,9 +7,9 @@ name: Relay
 on:
   push:
     branches: [main]
-    paths: ["relay/**", "website/s/**", "Shared/Tests/OpenArchSharedTests/Vectors.swift", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "website/s/**", "Shared/Tests/SydoraSharedTests/Vectors.swift", ".github/workflows/relay.yml"]
   pull_request:
-    paths: ["relay/**", "website/s/**", "Shared/Tests/OpenArchSharedTests/Vectors.swift", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "website/s/**", "Shared/Tests/SydoraSharedTests/Vectors.swift", ".github/workflows/relay.yml"]
   workflow_dispatch:
 
 permissions:

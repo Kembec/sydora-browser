@@ -301,8 +301,8 @@ real browsing session would be blocked.
 ### 4.1 Engine integration and the blocker
 
 The prebuilt engine (`sydora/engine.lock`, Chromium 158.0.8127.91) has a
-navigation hook (`openarch::g_navigation_throttle_hook`, used by
-`PaneNavigationThrottle` in `engine/chromium/openarch/pane.mm`) but **no
+navigation hook (`sydora::g_navigation_throttle_hook`, used by
+`PaneNavigationThrottle` in `engine/chromium/sydora/pane.mm`) but **no
 hook that sees subresource requests**, and the Swift app cannot add one:
 every request path is inside the Chromium framework. So in-browser
 blocking needs (1) a new hook in the Chromium layer, (2) the Rust crate
@@ -335,13 +335,13 @@ Considered and not chosen as the main path:
   serve as a first step for `$document`/`$subdocument` blocking.
 
 **Where it plugs in** (apply.sh's style): a declaration in
-`engine/chromium/hooks/openarch_engine_hooks.h` next to the others, e.g.
+`engine/chromium/hooks/sydora_engine_hooks.h` next to the others, e.g.
 `inline URLLoaderFactoryHook g_url_loader_factory_hook = nullptr;`, and one
 `edit(...)` in apply.sh on `chrome/browser/chrome_content_browser_client.cc`
 that calls it at the end of `ChromeContentBrowserClient::WillCreateURLLoaderFactory`
 (after Chrome's own proxies), with a `done` marker like the existing hooks
 so a moved anchor fails the apply loudly. The proxy itself lives in
-`engine/chromium/openarch/` (new `privacy.mm`), registered at start-up as
+`engine/chromium/sydora/` (new `privacy.mm`), registered at start-up as
 `pane.mm` registers its throttle. The exact anchor text and parameter list
 must be read from the 158.0.8127.91 checkout when the hook is written; they
 change between Chrome versions.
@@ -357,7 +357,7 @@ than pass unfiltered, and any that do pass are counted and reported.
 **Linking Rust.** As Brave does: the crate is exposed to C++ through a
 `cxx` bridge (a small `ffi` module: `check`, `cosmetic`, `apply_update`,
 `status`, opaque engine handle) and built as a static library linked into
-`//openarch:core`. Two ways, in order of preference:
+`//sydora:core`. Two ways, in order of preference:
 
 1. GN `rust_static_library` inside the Chromium tree with the crates
    vendored for Chromium's Rust build (Chromium's `gnrt` tooling, as Brave

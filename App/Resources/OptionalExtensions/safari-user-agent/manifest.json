@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "OpenArch: Safari for Netflix",
+  "name": "Sydora: Safari for Netflix",
   "version": "1.0",
-  "description": "Built into OpenArch, loaded only while Settings › Allgemein › Geschützte Inhalte › Streamingdienste in Chromium abspielen is on: requests to Netflix say they come from Safari, as Netflix's player in a Chromium page needs.",
+  "description": "Built into Sydora, loaded only while Settings › Allgemein › Geschützte Inhalte › Streamingdienste in Chromium abspielen is on: requests to Netflix say they come from Safari, as Netflix's player in a Chromium page needs.",
   "permissions": [
     "declarativeNetRequest"
   ],

@@ -1,8 +1,8 @@
 name: Update Chrome engine
 
 # Every day: if Chrome has a newer stable version for Mac, start the build of
-# OpenArch's engine on it (chromium-engine.yml, two to three days). Once that
-# has published its release, build OpenArch on it and, when that works, open
+# Sydora's engine on it (chromium-engine.yml, two to three days). Once that
+# has published its release, build Sydora on it and, when that works, open
 # the update of engine/chromium/VERSION as a pull request that merges itself
 # once main's required checks have passed. A failed engine build is started
 # once more; a second failure (often a hook in engine/chromium/apply.sh that
@@ -11,7 +11,7 @@ name: Update Chrome engine
 # release of it.
 #
 # The pull request is pushed, opened and set to auto-merge with a token of
-# OpenArch's GitHub App: repository variable UPDATE_APP_CLIENT_ID (its Client
+# Sydora's GitHub App: repository variable UPDATE_APP_CLIENT_ID (its Client
 # ID) and secret UPDATE_APP_PRIVATE_KEY (a private key of it); the app needs
 # Contents and Pull requests, read and write. Done with github.token, the pull
 # request's checks would wait for someone to approve them, and its merge would
@@ -43,7 +43,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/update-chromium.sh
 
-      - name: Build OpenArch on it
+      - name: Build Sydora on it
         if: steps.chrome.outputs.updated == 'true'
         run: CONFIG=release App/build.sh
 
@@ -69,10 +69,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Update the Chrome engine to $VERSION" -m "Automatic update from Chrome $PREVIOUS. OpenArch built successfully on it."
+          git commit -am "Update the Chrome engine to $VERSION" -m "Automatic update from Chrome $PREVIOUS. Sydora built successfully on it."
           git push --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/update-chrome-engine
           title="Update the Chrome engine to $VERSION"
-          body="Automatic update from Chrome $PREVIOUS. OpenArch built successfully on it in [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Merges itself once the required checks have passed."
+          body="Automatic update from Chrome $PREVIOUS. Sydora built successfully on it in [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Merges itself once the required checks have passed."
           pr="$(gh pr list --head update-chrome-engine --state open --json url --jq '.[0].url // empty')"
           if [[ -n "$pr" ]]; then
             gh pr edit "$pr" --title "$title" --body "$body"

@@ -41,7 +41,7 @@ negative test.
 | No freeze / replay of an old release | — | `issuedAt`/`expiresAt` (signed); refused once expired, older than **90 days** whatever `expiresAt` says, or issued >1 day in the future. 90 days ≈ three Chromium majors and a dozen weekly security fixes: a "newest" release older than that is either a frozen/replayed list or too stale to trust; `update.sh check` reports it instead of saying all is well. Manifests without the fields are refused (released before this check) |
 | Artifact bound to the manifest | Held: SHA-256 and size compared | Same, in `sydora_artifact_guard`; plus the archive name must be a plain `.zip` file name (no path) |
 | Tag bound to the manifest | — | `sydora-v<version>` must be the signed version (no mix-and-match of a tag and another release's manifest) |
-| Development vs production builds | — (a dev build has `OpenArchChannel=nightly`, build 0, but nothing checked it) | Release manifests must say `channel: stable` and `build ≥ 1`; the app in the zip must be a `stable` build; an install (network or `install-local`) never replaces a build of another channel unless `SYDORA_REPLACE_CHANNEL=1` |
+| Development vs production builds | — (a dev build has `SydoraChannel=nightly`, build 0, but nothing checked it) | Release manifests must say `channel: stable` and `build ≥ 1`; the app in the zip must be a `stable` build; an install (network or `install-local`) never replaces a build of another channel unless `SYDORA_REPLACE_CHANNEL=1` |
 | Code signature of the app | Held: `codesign --verify --deep --strict`, bundle id, team if set, build = manifest | Unchanged |
 | Distribution separation | Held: manifest names distribution, bundle id, repository; installed bundle id must match | Unchanged |
 
@@ -177,7 +177,7 @@ gh api -X PATCH "repos/$R" -f 'security_and_analysis[secret_scanning][status]=en
 commit SHA" policy; check the field in the current REST docs before use) makes GitHub itself refuse unpinned actions, the
 same rule `check-actions.sh` applies (it includes GitHub's own `actions/*`:
 their tags move, e.g. `v4` follows every `v4.x`). Turn it on only after every
-workflow in the repository is pinned — OpenArch's disabled workflows too, or
+workflow in the repository is pinned — the inherited disabled workflows too, or
 GitHub refuses them when re-enabled.
 
 ## Running the gate locally
