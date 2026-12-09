@@ -108,12 +108,17 @@ enum AppIcons {
         if style == .space { apply() }
     }
 
+    /// Always the chosen image, the standard one too: with none set, macOS
+    /// draws what its icon cache keeps for the app's path, which after an
+    /// update can still be the previous build's icon (the Dock, the
+    /// onboarding's and About's NSApp.applicationIconImage).
     private static func apply() {
-        NSApp.applicationIconImage = style == .standard ? nil : image(for: style)
+        NSApp.applicationIconImage = image(for: style)
     }
 
     /// Where the Dock's plug-in (Sources/OpenArchDockTile) finds the icon to
-    /// show while Sydora is closed; none means the bundle's own.
+    /// show while Sydora is closed. Written for the standard icon too: none
+    /// would leave the Dock to the icon cache, as stale as above.
     static var dockIconFile: URL {
         AppPaths.support.appendingPathComponent("DockIcon.png")
     }
@@ -135,11 +140,7 @@ enum AppIcons {
             saveDailyDockIcons()
         } else {
             try? files.removeItem(at: dailyDockIcons)
-            if style == .standard {
-                try? files.removeItem(at: dockIconFile)
-            } else {
-                writePNG(of: style, pixels: 512, to: dockIconFile)
-            }
+            writePNG(of: style, pixels: 512, to: dockIconFile)
         }
         DistributedNotificationCenter.default().postNotificationName(
             NSNotification.Name(Brand.dockIconChanged), object: nil, deliverImmediately: true)
