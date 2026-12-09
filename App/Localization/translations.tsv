@@ -1128,3 +1128,8 @@ ffcbb22398	Remove from Favorites	Retirer des favoris	Quitar de favoritos	Rimuovi
 5af98a0f46	Check	Vérifier	Comprobar	Verifica
 9e7bb9ea49	Sydora doesn’t ask Google which account is signed in here.	Sydora ne demande pas à Google quel compte est connecté ici.	Sydora no pregunta a Google qué cuenta tiene la sesión iniciada aquí.	Sydora non chiede a Google quale account è collegato qui.
 b073ff14df	Forget	Oublier	Olvidar	Dimentica
+3740cafb76	Light or dark for everything: pages, sidebar, search, menus, and settings. A Space’s color only tints it.	Clair ou sombre pour tout : pages, barre latérale, recherche, menus et réglages. La couleur d’un Space ne fait que teinter.	Claro u oscuro para todo: páginas, barra lateral, búsqueda, menús y ajustes. El color de un Space solo lo tiñe.	Chiaro o scuro per tutto: pagine, barra laterale, ricerca, menu e impostazioni. Il colore di uno Space dà solo una tinta.
+9cf04e654d	Customize Sidebar …	Personnaliser la barre latérale …	Personalizar barra lateral …	Personalizza barra laterale …
+4fbc27bf65	%@ (development build)	%@ (build personnel)	%@ (compilación propia)	%@ (build personale)
+df260e0e31	%@ (build %lld%@)	%@ (build %lld%@)	%@ (compilación %lld%@)	%@ (build %lld%@)
+e88e93331d	%@ (Nightly %lld%@)	%@ (Nightly %lld%@)	%@ (Nightly %lld%@)	%@ (Nightly %lld%@)

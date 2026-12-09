@@ -42,11 +42,20 @@ of literal durations.
 | `popover` | 160 ms | yes | popovers, menus, the floating sidebar |
 | `sidebar` | 200 ms | yes | the sidebar sliding, folders opening |
 | `workspace` | 260 ms | yes | a space giving way to another (spring) |
+| `spaceChange` | 200 ms | no | a space's colors, sidebar and page fading into the next's; a waking tab's page over its picture |
 | `progress` | 250 ms | no | progress filling, a status fading |
 
 With Reduce Motion, tokens that move apply at once (fades stay). Tab
-switches and keyboard space switches are not animated at all: they are
-frequent, and the content changing is the feedback.
+switches are not animated at all: they are frequent, and the content
+changing is the feedback. Space switches, by any input, are
+(`Browser/PageReveal.swift`): the window fades from one space to the next
+(`spaceChange`, a Core Animation transition; nothing per frame on the main
+thread), the sidebar comes in 36 pt from the side of the space it shows
+(the next from the right, the one before from the left; a swipe's 70 pt),
+and the page left stays under the arriving one until it has faded in, so
+no empty area shows. A tab waking from sleep shows its last picture at
+once, and its live page fades in over it once loaded (at most 1.2 s).
+None of it delays the first frame of the new space.
 
 ## Budgets
 

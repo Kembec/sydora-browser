@@ -149,9 +149,11 @@ final class Updater {
         if isDevelopmentBuild {
             return Localization.format("%@ (eigener Build)", language: language, arguments: [version])
         }
-        let key = buildChannel == .stable ? "%@ (Build %lld%@)" : "%@ (Nightly %lld%@)"
-        let commit = currentCommit.isEmpty ? "" : ", \(currentCommit)"
-        return Localization.format(key, language: language, arguments: [version, currentBuild, commit])
+        // Each key written out in its call, so scripts/localize.py finds it.
+        let arguments: [CVarArg] = [version, currentBuild, currentCommit.isEmpty ? "" : ", \(currentCommit)"]
+        return buildChannel == .stable
+            ? Localization.format("%@ (Build %lld%@)", language: language, arguments: arguments)
+            : Localization.format("%@ (Nightly %lld%@)", language: language, arguments: arguments)
     }
 
     /// Checks shortly after launch and then every six hours.
