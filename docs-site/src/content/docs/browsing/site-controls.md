@@ -9,7 +9,7 @@ Everything about the site in front sits in one place, the Site Control Center, a
 
 Open it with <kbd>⌃⌘I</kbd> (**Ansicht › Website-Einstellungen …**) or with the sliders button at the top of the sidebar. It opens under the sidebar's top bar and is about the tab in front. If the sidebar is hidden, <kbd>⌃⌘I</kbd> shows it first.
 
-At the top are the site's address and whether the connection is secure: **Verbindung ist sicher** for `https://`, **Verbindung ist nicht sicher** for anything else. Chrome's and OpenArch's own pages say **Eine Seite von OpenArch** and have no permissions.
+At the top are the site's address and whether the connection is secure: **Verbindung ist sicher** for `https://`, **Verbindung ist nicht sicher** for anything else. Chrome's and Sydora's own pages say **Eine Seite von Sydora** and have no permissions.
 
 ### Safari's engine
 
@@ -51,7 +51,7 @@ Below the permissions, **Bild-in-Bild beim Verlassen** decides whether the site'
 
 - **Boost bearbeiten …** opens the Boost editor for the site (below).
 - **URL kopieren** copies the page's address.
-- **Website-Daten löschen …** deletes the site's cookies and everything it stored. OpenArch asks first. You are signed out of the site, and the page loads again.
+- **Website-Daten löschen …** deletes the site's cookies and everything it stored. Sydora asks first. You are signed out of the site, and the page loads again.
 
 ## Boosts
 
@@ -69,7 +69,7 @@ Every change shows on the page at once, and in every other open tab of the site.
 | **JavaScript** | your own script; it runs once on every page of the site, so a change shows after a reload |
 | **Boost löschen** | removes the boost |
 
-A boost belongs to a site and its subdomains: one for `github.com` also applies to `gist.github.com`. Boosts apply in every space and profile. They are kept in `Boosts.json` in `~/Library/Application Support/OpenArch`. Boosts work on web pages only (`http://` and `https://`).
+A boost belongs to a site and its subdomains: one for `github.com` also applies to `gist.github.com`. Boosts apply in every space and profile. They are kept in `Boosts.json` in `~/Library/Application Support/Sydora`. Boosts work on web pages only (`http://` and `https://`).
 
 ## DevTools
 
@@ -87,7 +87,7 @@ DevTools dock inside the tab, beside the page: on the right or left they take 40
 
 ## HTTPS only
 
-Turn on **Settings › Allgemein › Sicherheit › Nur HTTPS** to load `http://` addresses over HTTPS first. If a site has no HTTPS, OpenArch warns you before it opens the page unencrypted. This is Chromium's HTTPS-First mode. It is off unless you turn it on.
+Turn on **Settings › Allgemein › Sicherheit › Nur HTTPS** to load `http://` addresses over HTTPS first. If a site has no HTTPS, Sydora warns you before it opens the page unencrypted. This is Chromium's HTTPS-First mode. It is off unless you turn it on.
 
 ## Find, print and save
 

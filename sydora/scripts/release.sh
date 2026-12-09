@@ -43,7 +43,7 @@ cleanup() { git -C "$ROOT" worktree remove --force "$WORK/src" 2>/dev/null; rm -
 trap cleanup EXIT
 git -C "$ROOT" worktree add -q --detach "$WORK/src" "$TAG"
 cp -cR "$ROOT/Vendor" "$WORK/src/" 2>/dev/null || true   # APFS clone; re-verified by fetch-engine.sh
-(cd "$WORK/src" && CONFIG=release OPENARCH_BUILD="$BUILD" OPENARCH_CHANNEL=stable OPENARCH_COMMIT="$COMMIT" App/build.sh)
+(cd "$WORK/src" && CONFIG=release SYDORA_BUILD="$BUILD" SYDORA_CHANNEL=stable SYDORA_COMMIT="$COMMIT" App/build.sh)
 APP="$WORK/src/App/build/$NAME.app"
 codesign --verify --deep --strict "$APP"
 if [[ -n "$TEAM_ID" ]]; then

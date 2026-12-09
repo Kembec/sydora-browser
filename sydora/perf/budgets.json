@@ -21,7 +21,7 @@
     {
       "id": "live-folders",
       "sources": [
-        "App/Sources/OpenArch/Model/LiveFolders.swift",
+        "App/Sources/Sydora/Model/LiveFolders.swift",
         "sydora/integrations/Sources/SydoraIntegrations/LiveFolderService.swift"
       ],
       "lifecycle": ["dormant", "cached", "background", "active", "busy"],
@@ -49,7 +49,7 @@
     },
     {
       "id": "agent-inspector-git",
-      "sources": ["App/Sources/OpenArch/UI/AgentChatView.swift", "App/Sources/OpenArch/Model/AgentWorkspace.swift"],
+      "sources": ["App/Sources/Sydora/UI/AgentChatView.swift", "App/Sources/Sydora/Model/AgentWorkspace.swift"],
       "lifecycle": ["dormant", "active"],
       "resources": "Up to four short git processes every 10 s while an agent chat's inspector is on screen.",
       "initializes": "When an agent chat's side panel is shown.",
@@ -70,7 +70,7 @@
     },
     {
       "id": "tab-pictures",
-      "sources": ["App/Sources/OpenArch/Browser/TabSwitcher.swift"],
+      "sources": ["App/Sources/Sydora/Browser/TabSwitcher.swift"],
       "lifecycle": ["dormant", "active"],
       "resources": "Screenshots of open tabs through the DevTools protocol of pages that already exist (480 px JPEG, decoded in memory); no page is created or kept alive for a picture.",
       "initializes": "Nothing at launch; the first capture is asked for by the ⌃Tab switcher, a tab preview, or a tab switch (the tab left).",
@@ -92,7 +92,7 @@
     },
     {
       "id": "resource-governor",
-      "sources": ["App/Sources/OpenArch/Browser/ResourceGovernor.swift", "sydora/runtime/Sources/SydoraRuntime/GovernorPolicy.swift", "sydora/runtime/Sources/SydoraRuntime/MemoryBudget.swift", "sydora/runtime/Sources/SydoraRuntime/LeaseRegistry.swift", "sydora/runtime/Sources/SydoraRuntime/LoadQueue.swift", "sydora/runtime/Sources/SydoraRuntime/ByteBudgetLRU.swift"],
+      "sources": ["App/Sources/Sydora/Browser/ResourceGovernor.swift", "sydora/runtime/Sources/SydoraRuntime/GovernorPolicy.swift", "sydora/runtime/Sources/SydoraRuntime/MemoryBudget.swift", "sydora/runtime/Sources/SydoraRuntime/LeaseRegistry.swift", "sydora/runtime/Sources/SydoraRuntime/LoadQueue.swift", "sydora/runtime/Sources/SydoraRuntime/ByteBudgetLRU.swift"],
       "lifecycle": ["background", "active"],
       "resources": "CPU for one policy round (measures the footprint of Sydora's processes with proc_pid_rusage, builds a snapshot per tab, plans); DevTools calls to freeze, thaw and probe pages; no process, renderer, network or disk of its own.",
       "initializes": "At launch after the library loads, unless turned off (SYDORA_GOVERNOR=off or the SydoraResourceGovernor default).",

@@ -1,14 +1,14 @@
 ---
 title: "Settings"
-description: "Every tab and option in OpenArch's settings window on the Mac, with what it does, its default, and where it is explained."
+description: "Every tab and option in Sydora's settings window on the Mac, with what it does, its default, and where it is explained."
 ---
 
-Open the settings with <kbd>⌘,</kbd> or **OpenArch › Einstellungen …**. The
+Open the settings with <kbd>⌘,</kbd> or **Sydora › Einstellungen …**. The
 window has eight tabs: **Allgemein** (general), **Profile**, **Links**,
 **Teilen** (sharing), **KI** (AI), **Tastatur** (keyboard), **Import** and
 **Info**. Changes apply at once, except where a table says otherwise.
 
-The settings of OpenArch for iPhone and iPad are on
+The settings of Sydora for iPhone and iPad are on
 [their own page](/iphone-ipad/#settings).
 
 ## Allgemein
@@ -17,7 +17,7 @@ The settings of OpenArch for iPhone and iPad are on
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Standardbrowser** | **Als Standard festlegen** makes OpenArch the Mac's browser, so links from Mail, Slack and other apps open in it. Shows **Aktiv** once it is. The [first launch](/start/install/#the-first-launch) asks too. See [Links from other apps](/browsing/links/). | |
+| **Standardbrowser** | **Als Standard festlegen** makes Sydora the Mac's browser, so links from Mail, Slack and other apps open in it. Shows **Aktiv** once it is. The [first launch](/start/install/#the-first-launch) asks too. See [Links from other apps](/browsing/links/). | |
 | **Erscheinungsbild** | Light or dark for pages, chats and the settings: **Wie macOS**, **Hell** or **Dunkel**. Pages that have a dark mode follow it. The sidebar keeps its space's color. | Wie macOS |
 | **Einführung** | **Erneut zeigen** opens the steps of the first launch again: import from Arc, accounts, colors, default browser. Esc on its first step closes it. | |
 
@@ -48,15 +48,15 @@ The settings of OpenArch for iPhone and iPad are on
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Nur HTTPS** | `http://` addresses load encrypted first; if that fails, OpenArch asks before opening the page unencrypted (Chromium's HTTPS-First mode). See [Data and privacy](/reference/data-and-privacy/). | Off |
+| **Nur HTTPS** | `http://` addresses load encrypted first; if that fails, Sydora asks before opening the page unencrypted (Chromium's HTTPS-First mode). See [Data and privacy](/reference/data-and-privacy/). | Off |
 
 ### Geschützte Inhalte
 
 | Setting | What it does | Default |
 | --- | --- | --- |
 | **DRM-Seiten mit Safaris Engine abspielen** | Spotify, Netflix and the other listed streaming services open with Safari's engine, which plays their DRM. Applies to pages you open from then on. See [Streaming services](/browsing/protected-media/). | On |
-| **Streamingdienste in Chromium abspielen** | Spotify, Netflix and Disney+ stay Chromium pages, with your extensions and logins, and OpenArch plays their picture and sound with Apple's FairPlay. Applies to pages you open from then on, to Netflix after OpenArch starts again. See [Streaming services in Chromium](/browsing/protected-media/#streaming-services-in-chromium). | Off |
-| **Geschützte Inhalte (Widevine)** | Lets pages use Chromium's Widevine module, for streams that ask for no certification. Takes effect after OpenArch starts again. | Off |
+| **Streamingdienste in Chromium abspielen** | Spotify, Netflix and Disney+ stay Chromium pages, with your extensions and logins, and Sydora plays their picture and sound with Apple's FairPlay. Applies to pages you open from then on, to Netflix after Sydora starts again. See [Streaming services in Chromium](/browsing/protected-media/#streaming-services-in-chromium). | Off |
+| **Geschützte Inhalte (Widevine)** | Lets pages use Chromium's Widevine module, for streams that ask for no certification. Takes effect after Sydora starts again. | Off |
 
 ### Sidebar
 
@@ -72,9 +72,9 @@ The settings of OpenArch for iPhone and iPad are on
 
 The Dock icon: twelve takes on the arch, **Space-Farbe** (the color of the
 space you are in) or **Jeden Tag** (a different one each day). The fixed
-icons also show for OpenArch in the Finder. See
+icons also show for Sydora in the Finder. See
 [Themes, glass and the sidebar's side](/sidebar/appearance/). Default: **Tunnel**,
-OpenArch's own.
+Sydora's own.
 
 ### Seitensuche
 
@@ -122,7 +122,7 @@ sidebar. See [Spaces and profiles](/sidebar/spaces/). Default: one profile,
 ### Link-Regeln
 
 Links from other apps whose address matches a rule open straight in the space
-you chose, or in Little OpenArch. The first matching rule wins. A rule is an
+you chose, or in Little Sydora. The first matching rule wins. A rule is an
 address such as `github.com` (with its subdomains), `*.atlassian.net` or
 `docs.google.com/spreadsheets` (a path). **Regel hinzufügen** adds one,
 **–** removes it. There are no rules at first. See
@@ -132,7 +132,7 @@ address such as `github.com` (with its subdomains), `*.atlassian.net` or
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **In Little OpenArch öffnen** | Off: links from Mail, Slack and other apps open as a new tab in the window. On: they open in a small window, from which one click brings them into a space. See [Windows](/browsing/windows/). | Off |
+| **In Little Sydora öffnen** | Off: links from Mail, Slack and other apps open as a new tab in the window. On: they open in a small window, from which one click brings them into a space. See [Windows](/browsing/windows/). | Off |
 | **Standardbrowser** | As under **Allgemein**. | |
 
 ## Teilen
@@ -143,7 +143,7 @@ See [Share folders and spaces](/sharing/share/).
 | --- | --- | --- |
 | **Von diesem Mac geteilt** | Your live shares, with their version and whether they have a password. **Link …** opens a share's link and QR code again. A share whose folder or space you deleted keeps showing its last state; **Beenden** ends it. | Nothing shared |
 | **Mit dir geteilt** | The folders and spaces you follow, and when they were last checked. **Nicht mehr folgen** keeps one as it is and stops the updates. **Geteilten Link öffnen …** adds a link; **Jetzt aktualisieren** checks all of them now. | Nothing followed |
-| **Server für neue Live-Freigaben** | The relay new live shares go to. Leave it empty for `share.openarch.app`. See [How sharing works](/sharing/how-it-works/#your-own-relay). | Empty |
+| **Server für neue Live-Freigaben** | The relay new live shares go to. Leave it empty for `shtrl.ink`. See [How sharing works](/sharing/how-it-works/#your-own-relay). | Empty |
 
 ## KI
 
@@ -159,7 +159,7 @@ See [Share folders and spaces](/sharing/share/).
 | --- | --- | --- |
 | **Agent-Chats** | Chats with Claude Code in the sidebar, started from the sidebar's **+**, the command bar or **Ablage › Neuer Agent-Chat**. See [Agent chats and Agents](/ai/agent-chats/). | Off |
 | **Ordner für neue Chats** | The folder a new agent chat works in. **Wählen …** picks another. | Your home folder |
-| **Claude Code** | Whether OpenArch found the `claude` command line tool, and where. **Erneut suchen** looks again. | |
+| **Claude Code** | Whether Sydora found the `claude` command line tool, and where. **Erneut suchen** looks again. | |
 
 ### Morning Brief
 
@@ -167,7 +167,7 @@ See [Morning Brief](/ai/morning-brief/).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Morning Brief** | Once a day, Claude Code writes a page about the day ahead from your connectors. It runs at the time below, or at the first launch of OpenArch after it. | Off |
+| **Morning Brief** | Once a day, Claude Code writes a page about the day ahead from your connectors. It runs at the time below, or at the first launch of Sydora after it. | Off |
 | **Uhrzeit** | When the brief is made. | 7:30 |
 | **Anweisung** | **Bearbeiten …** opens the instructions for the brief as a file you can change. **Jetzt erstellen** makes a brief now. | |
 
@@ -179,7 +179,7 @@ See [AI control](/ai/ai-control/).
 | --- | --- | --- |
 | **KI-Steuerung erlauben** | Opens Chrome's DevTools protocol on `127.0.0.1`, so Claude Code, Playwright or Puppeteer can drive the browser. While it is on, any program on this Mac can control the browser, including signed-in tabs. Takes effect after a restart: **Jetzt neu starten**. | Off |
 | **Port** | The port for it. Also takes effect after a restart. | 9222 |
-| **Mit Claude Code verbinden** | The command to run once in Terminal so Claude Code can use OpenArch; **Kopieren** copies it. | |
+| **Mit Claude Code verbinden** | The command to run once in Terminal so Claude Code can use Sydora; **Kopieren** copies it. | |
 
 ## Tastatur
 
@@ -204,17 +204,17 @@ See [Move over from Arc](/start/import-from-arc/) and [Move over from another br
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Version | OpenArch's version and Chromium's. **Über OpenArch …** opens the About window. | |
-| **Update-Kanal** | **Stable** (the published versions) or **Nightly** (the newest build of every change). Never installs a version older than yours: back on Stable, OpenArch waits until Stable catches up. See [Install and update](/start/install/#stable-or-nightly). | The channel of the build you downloaded |
+| Version | Sydora's version and Chromium's. **Über Sydora …** opens the About window. | |
+| **Update-Kanal** | **Stable** (the published versions) or **Nightly** (the newest build of every change). Never installs a version older than yours: back on Stable, Sydora waits until Stable catches up. See [Install and update](/start/install/#stable-or-nightly). | The channel of the build you downloaded |
 | **Automatisch aktualisieren** | Looks for a new version at launch and every six hours, downloads it and installs it at the next quit. See [Install and update](/start/install/). | On |
-| Update status | Whether OpenArch is up to date, with **Jetzt prüfen** (check now); once an update is ready, **Neu starten** installs it. | |
-| **Profile, Sidebar und Verlauf** | Where OpenArch keeps its data, `~/Library/Application Support/OpenArch`. **Im Finder zeigen** opens it. See [Data and privacy](/reference/data-and-privacy/). | |
+| Update status | Whether Sydora is up to date, with **Jetzt prüfen** (check now); once an update is ready, **Neu starten** installs it. | |
+| **Profile, Sidebar und Verlauf** | Where Sydora keeps its data, `~/Library/Application Support/Sydora`. **Im Finder zeigen** opens it. See [Data and privacy](/reference/data-and-privacy/). | |
 | **Tägliche Sicherung** | Once a day, the sidebar, link rules, boosts and settings into the backup folder; the newest 14 stay. **Jetzt sichern** makes one now. See [Data and privacy](/reference/data-and-privacy/#daily-backup). | On |
-| **Ordner** | Where the backups go. **Wählen …** picks another folder, iCloud Drive included; **Zeigen** opens it. | `Backups/` in OpenArch's folder |
-| **Export und Import** | **Exportieren …** writes a backup into a folder you choose; **Importieren …** brings one back and restarts OpenArch. | |
-| **Nach einem Absturz fragen** | Notes crashes of OpenArch and its processes and asks at the next launch whether to send a report, as a GitHub issue you send yourself. See [Data and privacy](/reference/data-and-privacy/#crash-reports). | On |
-| **Vorübergehend abgeschaltet** | Shows only when a feature is switched off from openarch.app or on this Mac, with the reason. See [Data and privacy](/reference/data-and-privacy/#feature-switches). | |
-| **Quellcode auf GitHub** | **Öffnen** opens OpenArch's repository in a tab. | |
+| **Ordner** | Where the backups go. **Wählen …** picks another folder, iCloud Drive included; **Zeigen** opens it. | `Backups/` in Sydora's folder |
+| **Export und Import** | **Exportieren …** writes a backup into a folder you choose; **Importieren …** brings one back and restarts Sydora. | |
+| **Nach einem Absturz fragen** | Notes crashes of Sydora and its processes and asks at the next launch whether to send a report, as a GitHub issue you send yourself. See [Data and privacy](/reference/data-and-privacy/#crash-reports). | On |
+| **Vorübergehend abgeschaltet** | Shows only when a feature is switched off from sydora.kembec.com or on this Mac, with the reason. See [Data and privacy](/reference/data-and-privacy/#feature-switches). | |
+| **Quellcode auf GitHub** | **Öffnen** opens Sydora's repository in a tab. | |
 
 ## Settings outside this window
 

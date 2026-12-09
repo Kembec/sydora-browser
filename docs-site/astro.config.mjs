@@ -1,4 +1,4 @@
-// The documentation at docs.openarch.app (Starlight). `npm run dev` shows it
+// The documentation at docs.sydora.kembec.com (Starlight). `npm run dev` shows it
 // while you write; `npm run build` makes dist/, which wrangler.toml serves.
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
@@ -7,17 +7,17 @@ const fonts =
   'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap';
 
 export default defineConfig({
-  site: 'https://docs.openarch.app',
+  site: 'https://docs.sydora.kembec.com',
   integrations: [
     starlight({
-      title: 'OpenArch Docs',
+      title: 'Sydora Docs',
       description:
-        'How OpenArch works: the sidebar, spaces, the command bar, split view, sharing, the AI features and how they reach Claude.',
+        'How Sydora works: the sidebar, spaces, the command bar, split view, sharing, the AI features and how they reach Claude.',
       logo: { src: './src/assets/icon.png' },
       favicon: '/favicon.png',
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/dpfaffenbauer/OpenArch' }],
-      editLink: { baseUrl: 'https://github.com/dpfaffenbauer/OpenArch/edit/main/docs-site/' },
-      customCss: ['./src/styles/openarch.css'],
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/Kembec/sydora-browser' }],
+      editLink: { baseUrl: 'https://github.com/Kembec/sydora-browser/edit/main/docs-site/' },
+      customCss: ['./src/styles/sydora.css'],
       head: [
         { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
         { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: true } },

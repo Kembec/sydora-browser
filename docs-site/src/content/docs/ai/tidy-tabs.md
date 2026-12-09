@@ -3,7 +3,7 @@ title: "Tidy tabs with AI"
 description: "Give long tab titles short names on your Mac with Apple Intelligence, and let Claude sort a space's tabs under the line into named folders, with a proposal to check first and one step to undo it."
 ---
 
-OpenArch tidies tabs in two ways. **Tab-Titel kürzen** (Shorten tab titles)
+Sydora tidies tabs in two ways. **Tab-Titel kürzen** (Shorten tab titles)
 gives long, noisy titles a short name as you go, made on your Mac by Apple's
 on-device model, as Arc Max did. "Tabs mit KI aufräumen" (Tidy tabs with AI)
 asks Claude, when you want it, to sort the tabs under the line into a few
@@ -41,8 +41,8 @@ address, the page's content or your history. The model runs on your Mac.
 
 ### What's kept
 
-Names are kept in `ShortTitles.json` in OpenArch's data folder
-(`~/Library/Application Support/OpenArch/`), by page address, with a
+Names are kept in `ShortTitles.json` in Sydora's data folder
+(`~/Library/Application Support/Sydora/`), by page address, with a
 fingerprint of the title each was made from (its letters, without counts,
 numbers or email addresses). A name stays while only a count changes; a page
 with a new title gets a new name. The file holds no titles, and keeps up to
@@ -55,7 +55,7 @@ It needs Apple Intelligence: macOS 26 or later on a Mac that supports it,
 turned on in **System Settings › Apple Intelligence & Siri**, with its model
 downloaded. Without it, the switch is greyed out and says what is missing
 (with a button to System Settings when Apple Intelligence is off), and every
-tab shows its own title. OpenArch still runs on macOS 15.
+tab shows its own title. Sydora still runs on macOS 15.
 
 ## Tidy tabs with Claude
 
@@ -78,7 +78,7 @@ it.
    **Abbrechen** (Cancel) or <kbd>Esc</kbd> to leave everything as it is.
 
 It works on the space in front. With fewer than three tabs under the line,
-OpenArch only says "Zu wenige Tabs zum Aufräumen" (Too few tabs to tidy).
+Sydora only says "Zu wenige Tabs zum Aufräumen" (Too few tabs to tidy).
 
 ### What Claude proposes
 
@@ -92,7 +92,7 @@ Claude is asked for:
   unclear, in the language of the title (not while **Tab-Titel kürzen** is on
   and working).
 
-OpenArch drops folders with fewer than two tabs from the answer, and cuts
+Sydora drops folders with fewer than two tabs from the answer, and cuts
 folder names at 40 characters and titles at 60. If the answer holds nothing it
 can use, the panel says "Claude hat keinen brauchbaren Vorschlag gemacht.
 Versuch es noch einmal." (Claude made no usable proposal. Try again.)
@@ -136,10 +136,10 @@ Claude gets a numbered list of the tabs' titles and addresses, and nothing of
 the pages: no text, no cookies, no history. It is told not to use any tools and
 to answer with the proposal only.
 
-This is one run of Claude Code on your own login, in a folder of OpenArch's,
-`~/Library/Application Support/OpenArch/TabTidy`, with Claude Code's default
+This is one run of Claude Code on your own login, in a folder of Sydora's,
+`~/Library/Application Support/Sydora/TabTidy`, with Claude Code's default
 permissions. If there is no answer after four minutes, the run stops and the
 panel shows the error. Without Claude Code on the Mac, or without its login,
 the panel says so and how to fix it.
 
-How the runs work in detail: [How OpenArch talks to Claude](/ai/how-it-works/).
+How the runs work in detail: [How Sydora talks to Claude](/ai/how-it-works/).

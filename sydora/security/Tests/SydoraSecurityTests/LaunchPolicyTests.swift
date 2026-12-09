@@ -17,7 +17,7 @@ final class LaunchPolicyTests: XCTestCase {
         XCTAssertEqual(LaunchPolicy.kind(facts(selfTest: true, custom: everyday)), .selfTest)
     }
 
-    /// OPENARCH_DATA_DIR spelled differently but naming the everyday folder
+    /// SYDORA_DATA_DIR spelled differently but naming the everyday folder
     /// must not turn the everyday data into "development" data.
     func testCustomDirectoryThatIsTheEverydayFolderIsProduction() {
         XCTAssertEqual(LaunchPolicy.kind(facts(custom: everyday + "/")), .production)

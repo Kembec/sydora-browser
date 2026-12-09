@@ -78,7 +78,7 @@ Either way the result is `Chromium.app` built from that tag with the layer.
 
       export CHROMIUM_DIR=/Volumes/<ssd>/chromium   # default ~/chromium
       nice -n 15 scripts/build-chromium.sh all      # sync, apply layer, gn gen, build
-      OPENARCH_ENGINE_APP="$CHROMIUM_DIR/src/out/OpenArch/Chromium.app" App/build.sh
+      SYDORA_ENGINE_APP="$CHROMIUM_DIR/src/out/Sydora/Chromium.app" App/build.sh
 
   `OFFICIAL=1` gives the same official build as CI (several hours longer).
 
@@ -86,7 +86,7 @@ Either way the result is `Chromium.app` built from that tag with the layer.
 
 This is the real maintenance work of a major version. Fix the hooks in
 `engine/chromium/apply.sh` / `engine/chromium/hooks` and the layer in
-`engine/chromium/openarch` on the same branch, until it applies and builds.
+`engine/chromium/sydora` on the same branch, until it applies and builds.
 A change there changes the key (`scripts/fetch-chromium-engine.sh --key`),
 so the engine is built again for it. Write what Chrome changed under
 "Learned" in `docs/chromium-engine.md`.
@@ -95,15 +95,12 @@ so the engine is built again for it. Write what Chrome changed under
 
 CI publishes by itself. A local build is published by hand:
 
-    cd "$CHROMIUM_DIR/src/out/OpenArch"
-    ditto -c -k --sequesterRsrc --keepParent Chromium.app openarch-engine-<version>-macos-arm64.zip
-    shasum -a 256 openarch-engine-<version>-macos-arm64.zip > openarch-engine-<version>-macos-arm64.zip.sha256
+    cd "$CHROMIUM_DIR/src/out/Sydora"
+    ditto -c -k --sequesterRsrc --keepParent Chromium.app sydora-engine-<version>-macos-arm64.zip
+    shasum -a 256 sydora-engine-<version>-macos-arm64.zip > sydora-engine-<version>-macos-arm64.zip.sha256
     TAG="engine-<version>-$(scripts/fetch-chromium-engine.sh --key)"
     gh release create "$TAG" --repo Kembec/sydora-browser --prerelease \
-      --title "Engine <version> (built locally from <commit>)" openarch-engine-<version>-macos-arm64.zip*
-
-(The archive keeps its historical `openarch-engine-` prefix until the
-build scripts are renamed.)
+      --title "Engine <version> (built locally from <commit>)" sydora-engine-<version>-macos-arm64.zip*
 
 ### 7. Pin
 
@@ -115,7 +112,7 @@ Update `sydora/engine.lock` from the release:
 | `ENGINE_TAG` | `engine-<version>-<key>` |
 | `ENGINE_ARCHIVE` | the zip's name |
 | `ENGINE_SHA256` | from the release's `.sha256`, checked against the downloaded zip |
-| `ENGINE_BUILT_BY` | `sydora-ci` (with the run's URL in the commit message) or `local:<machine>` |
+| `ENGINE_BUILT_BY` | `sydora-ci` (with the run's URL in the commit message), `local:<machine>`, or `inherited-ci` for the 158 transition copies |
 
 `sydora/scripts/fetch-engine.sh` downloads only from `ENGINE_REPO` and
 refuses any byte that does not match `ENGINE_SHA256`.
@@ -150,5 +147,5 @@ can run `chromium-engine.yml` with `runner: self-hosted` in one job of
 The 158 engines pinned before this protocol (`engine-158.0.8127.88-…`,
 `engine-158.0.8127.91-…`) were built by the CI of the project Sydora
 started from and are kept as copies in this repository's releases, with
-the same SHA-256 (`ENGINE_BUILT_BY=openarch-ci`). The first engine Sydora
+the same SHA-256 (`ENGINE_BUILT_BY=inherited-ci`). The first engine Sydora
 builds itself replaces them.

@@ -49,7 +49,7 @@ git rev-parse -q --verify "refs/tags/$tag" > /dev/null && nothing "$tag exists a
 count="$(wc -l <<< "$found" | tr -d ' ')"
 notes="${RUNNER_TEMP:-$(mktemp -d)}/security-notes.md"
 {
-  echo "A security update: OpenArch moves from Chrome $released to Chrome $current, which fixes $count security bug$([[ $count == 1 ]] || echo s) of Chrome's."
+  echo "A security update: Sydora moves from Chrome $released to Chrome $current, which fixes $count security bug$([[ $count == 1 ]] || echo s) of Chrome's."
   echo
   echo "## Fixed in Chrome"
   echo

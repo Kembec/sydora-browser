@@ -1,9 +1,9 @@
-// OpenArch's shared bookmarks, version 1 (docs/sharing.md): reading links
+// Sydora's shared bookmarks, version 1 (docs/sharing.md): reading links
 // and, for the tests, writing them. No dependencies; runs in browsers and in
 // Node 22 (WebCrypto, CompressionStream). Nothing here talks to a server
 // except fetchLive, and the key never goes into a request.
 
-export const DEFAULT_RELAY = "https://share.openarch.app";
+export const DEFAULT_RELAY = "https://shtrl.ink";
 export const PBKDF2_ROUNDS = 600000;
 export const LIMITS = {
   upload: 256 * 1024,
@@ -68,16 +68,16 @@ function randomBytes(count) {
 
 // MARK: Associated data
 
-export const KEY_AAD = "openarch-share-v1 key";
-export const SNAPSHOT_AAD = "openarch-share-v1 snapshot";
+export const KEY_AAD = "sydora-share-v1 key";
+export const SNAPSHOT_AAD = "sydora-share-v1 snapshot";
 export function liveAAD(id, version) {
-  return `openarch-share-v1 live ${id} ${version}`;
+  return `sydora-share-v1 live ${id} ${version}`;
 }
 export function putMessage(id, version, blobText) {
-  return `openarch-share-v1 put ${id} ${version} ${blobText}`;
+  return `sydora-share-v1 put ${id} ${version} ${blobText}`;
 }
 export function deleteMessage(id, version) {
-  return `openarch-share-v1 delete ${id} ${version}`;
+  return `sydora-share-v1 delete ${id} ${version}`;
 }
 
 // MARK: AES-256-GCM
@@ -314,7 +314,7 @@ async function verifySignature(publicKey, signature, message) {
   try {
     key = await subtle.importKey("raw", publicKey, { name: "Ed25519" }, false, ["verify"]);
   } catch {
-    console.warn("OpenArch: this browser cannot check Ed25519 signatures; relying on AES-GCM alone");
+    console.warn("Sydora: this browser cannot check Ed25519 signatures; relying on AES-GCM alone");
     return true;
   }
   return subtle.verify({ name: "Ed25519" }, key, signature, encoder.encode(message));
@@ -393,7 +393,7 @@ export async function openLink(fragment, { password, lastVersion = 0, fetch } = 
   return { link, ...result };
 }
 
-// MARK: Writing (OpenArch's apps do this in Swift; here for the tests)
+// MARK: Writing (Sydora's apps do this in Swift; here for the tests)
 
 export function generateContentKey() {
   return randomBytes(32);

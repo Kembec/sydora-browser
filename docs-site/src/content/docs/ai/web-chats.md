@@ -72,7 +72,7 @@ same text, if [agent chats](/ai/agent-chats/) are on.
 
 Claude (or ChatGPT) gets your question and nothing else. The chat then runs on
 the website like any chat you start there, under that site's rules and your
-account's settings; OpenArch does not take part in it.
+account's settings; Sydora does not take part in it.
 
 The other AI features reach Claude differently, through Claude Code on your
-Mac: [How OpenArch talks to Claude](/ai/how-it-works/).
+Mac: [How Sydora talks to Claude](/ai/how-it-works/).

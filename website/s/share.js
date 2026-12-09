@@ -1,4 +1,4 @@
-// The page for an OpenArch share link opened in any browser: reads the
+// The page for a Sydora share link opened in any browser: reads the
 // #fragment, decrypts here and shows the bookmarks. Text from the share only
 // ever goes into textContent and checked href attributes.
 import {
@@ -14,7 +14,7 @@ function show(name) {
 
 const MESSAGES = {
   "invalid-link": ["This link is incomplete", "Ask for the link again. It may have been cut off when it was copied."],
-  unsupported: ["Made by a newer OpenArch", "This share uses a format this page does not know yet. Open it in an up-to-date OpenArch."],
+  unsupported: ["Made by a newer Sydora", "This share uses a format this page does not know yet. Open it in an up-to-date Sydora."],
   damaged: ["This share cannot be read", "The link or the data on the share server has been changed or damaged."],
   "not-found": ["Share not found", "It may have expired, or the link may be wrong."],
   ended: ["Sharing has ended", "The person who shared these bookmarks has stopped sharing them."],
@@ -133,7 +133,7 @@ function render(link, payload, version) {
   $("mode").classList.toggle("live", link.mode === "live");
   $("name-text").textContent = payload.name || "Shared bookmarks";
   $("name-icon").textContent = emoji(payload.icon);
-  document.title = `${payload.name || "Shared bookmarks"} · OpenArch`;
+  document.title = `${payload.name || "Shared bookmarks"} · Sydora`;
   if (payload.color) document.documentElement.style.setProperty("--space", payload.color);
 
   const count = countTabs(payload.items);
@@ -147,7 +147,7 @@ function render(link, payload, version) {
   $("meta").textContent = parts.join(" · ");
 
   // The same, checked link for the app; nothing unparsed goes into it.
-  $("open-app").href = "openarch://share#" + buildFragment(link);
+  $("open-app").href = "sydora://share#" + buildFragment(link);
 
   const tree = $("tree");
   tree.replaceChildren();
@@ -208,7 +208,7 @@ function run() {
   if (!fragment) {
     showError(new ShareError("invalid-link"));
     $("error-title").textContent = "No share in this link";
-    $("error-text").textContent = "Links to shared OpenArch bookmarks end in #1. and a long code. Open the whole link you were sent.";
+    $("error-text").textContent = "Links to shared Sydora bookmarks end in #1. and a long code. Open the whole link you were sent.";
     return;
   }
   let link;
