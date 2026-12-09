@@ -195,7 +195,7 @@ private struct GeneralPage: View {
         Section(title: "Browser") {
             DefaultBrowserRow(app: app, showsDivider: true)
             Row(symbol: "circle.lefthalf.filled", color: .gray, title: "Erscheinungsbild",
-                detail: "Hell oder dunkel für Seiten, Chats und Einstellungen. Die Sidebar trägt die Farbe ihres Space.") {
+                detail: "Hell oder dunkel für alles: Seiten, Sidebar, Suche, Menüs und Einstellungen. Die Farbe eines Space tönt nur.") {
                 Picker("", selection: $library.settings.appearance) {
                     ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
                 }

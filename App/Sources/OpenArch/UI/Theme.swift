@@ -153,26 +153,13 @@ struct OKLab: Equatable {
 
 // MARK: - The stored theme
 
-/// Light or dark sidebar: by the colors and the Mac (auto), or always.
+/// A Space's stored light or dark choice (older libraries, Arc's import).
+/// Kept so they still read; the app's appearance setting decides now
+/// (SpaceTheme.rendersDark).
 enum ThemeAppearance: String, Codable, CaseIterable, Identifiable {
     case auto, light, dark
     var id: String { rawValue }
 
-    var title: String {
-        switch self {
-        case .auto: L("Auto")
-        case .light: L("Hell")
-        case .dark: L("Dunkel")
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .auto: "sparkles"
-        case .light: "sun.max"
-        case .dark: "moon"
-        }
-    }
 }
 
 /// A space's theme as Arc stores it: one to three colors that blend along
@@ -276,21 +263,13 @@ struct SpaceTheme: Equatable {
         NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
-    /// Whether |data| looks dark on a Mac in light or dark mode. Auto follows
-    /// the Mac, but very light colors stay light and very dark ones dark,
-    /// as in Arc.
+    /// Whether a theme looks dark: one setting decides it for the whole app
+    /// (Settings › Appearance: like macOS, light or dark), so |systemDark| is
+    /// the app's effective appearance. A Space's colors only tint the light
+    /// or dark sidebar; its stored appearance (older libraries, Arc's
+    /// import) no longer decides.
     static func rendersDark(_ data: ThemeData, systemDark: Bool) -> Bool {
-        switch data.appearance {
-        case .light: return false
-        case .dark: return true
-        case .auto:
-            let labs = data.colors.compactMap(RGB.init(hex:)).map(OKLab.init)
-            guard !labs.isEmpty else { return systemDark }
-            let lightness = labs.map(\.l).reduce(0, +) / Double(labs.count)
-            if lightness >= 0.8 { return false }
-            if lightness <= 0.42 { return true }
-            return systemDark
-        }
+        systemDark
     }
 
     init(_ data: ThemeData, systemDark: Bool) {

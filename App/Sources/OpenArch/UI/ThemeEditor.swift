@@ -36,14 +36,6 @@ struct ThemeEditor: View {
                 .disabled(theme.colors.count >= ThemeData.maxColors)
                 .help("Noch eine Farbe für den Verlauf")
                 Spacer(minLength: 8)
-                Picker("", selection: Binding(get: { theme.appearance }, set: { value in update { $0.appearance = value } })) {
-                    ForEach(ThemeAppearance.allCases) { appearance in
-                        Text(appearance.title).tag(appearance)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
             }
             .controlSize(.small)
             HStack(spacing: 5) {
