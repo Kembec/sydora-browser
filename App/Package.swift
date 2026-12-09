@@ -24,6 +24,8 @@ let package = Package(
         .package(path: "../sydora/security"),
         // Sydora: integration lifecycle and shared requests (sydora/integrations).
         .package(path: "../sydora/integrations"),
+        // Sydora: the resource governor's policy (sydora/runtime).
+        .package(path: "../sydora/runtime"),
     ],
     targets: [
         .target(
@@ -55,7 +57,8 @@ let package = Package(
                            .product(name: "OpenArchLocalization", package: "Localization"),
                            .product(name: "OpenArchShared", package: "Shared"),
                            .product(name: "SydoraSecurity", package: "security"),
-                           .product(name: "SydoraIntegrations", package: "integrations")],
+                           .product(name: "SydoraIntegrations", package: "integrations"),
+                           .product(name: "SydoraRuntime", package: "runtime")],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
                 // Apple's on-device model (macOS 26 and later); OpenArch still starts on macOS 15.

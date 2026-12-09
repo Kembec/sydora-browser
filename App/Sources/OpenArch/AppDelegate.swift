@@ -1,4 +1,5 @@
 import AppKit
+import SydoraRuntime
 import OpenArchCore
 import OpenArchLocalization
 import OpenArchShared
@@ -54,23 +55,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// background tab idle for a minute. Sleeping keeps a tab's place,
     /// address and title; it loads again when shown (sleepInactiveTabs).
     private func watchMemoryPressure() {
-        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        // Sydora: the resource governor also hears when pressure ends.
+        let governed = ResourceGovernor.shared.isEnabled
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: governed ? [.normal, .warning, .critical] : [.warning, .critical],
+                                                             queue: .main)
         source.setEventHandler { [weak self, weak source] in
             guard let event = source?.data else { return }
-            MainActor.assumeIsolated {
-                guard let self, !self.isQuitting else { return }
-                let critical = event.contains(.critical)
-                // Sydora: integrations stop background work under pressure.
-                LiveFolders.shared.memoryPressure(critical: critical)
-                let setting = self.library?.settings.sleepAfterMinutes ?? 0
-                guard critical || setting > 0 else { return }
-                let minutes = critical ? 1 : min(15, setting)
-                log("memory pressure (\(critical ? "critical" : "warning")): sleeping tabs idle for \(minutes) min")
-                for browser in self.browsers { browser.sleepInactiveTabs(olderThan: minutes) }
-            }
+            MainActor.assumeIsolated { self?.memoryPressureEvent(event, governed: governed) }
         }
         source.resume()
         memoryPressure = source
+    }
+
+    /// One memory-pressure event from macOS, for everything that listens
+    /// (the single source of the performance constitution's rule 9).
+    func memoryPressureEvent(_ event: DispatchSource.MemoryPressureEvent, governed: Bool) {
+        guard !isQuitting else { return }
+        let critical = event.contains(.critical)
+        // Sydora: integrations stop background work under pressure. Only on
+        // warning or critical: LiveFolders takes every call as pressure and
+        // lets it decay by itself.
+        if critical || event.contains(.warning) { LiveFolders.shared.memoryPressure(critical: critical) }
+        if governed {
+            ResourceGovernor.shared.systemPressure(critical ? .critical : event.contains(.warning) ? .warning : .normal)
+            return
+        }
+        let setting = library?.settings.sleepAfterMinutes ?? 0
+        guard critical || setting > 0 else { return }
+        let minutes = critical ? 1 : min(15, setting)
+        log("memory pressure (\(critical ? "critical" : "warning")): sleeping tabs idle for \(minutes) min")
+        for browser in browsers { browser.sleepInactiveTabs(olderThan: minutes) }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -91,6 +105,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             CrashReports.shared.installSignalHandlers()
             startFeatureSwitches()
             watchMemoryPressure()
+        } else if CommandLine.arguments.contains("--resource-bench") {
+            watchMemoryPressure()  // Sydora: the benchmark hears memory pressure as everyday use does
         }
         OACPane.renderProcessGoneHandler = { status, code in
             MainActor.assumeIsolated { CrashReports.shared.rendererGone(status: status, code: code) }
@@ -98,6 +114,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppIcons.repairBundle()
         SpotifyPlayer.shared.start(readState: !selfTest)
         library = Library.load()
+        // Sydora: the resource governor watches every window's tabs.
+        ResourceGovernor.shared.browsers = { [weak self] in self?.browsers ?? [] }
+        ResourceGovernor.shared.start()
         // A library from a backup may carry a language the preferences did
         // not know yet (for example on a fresh Mac). The next launch uses it.
         if UserDefaults.standard.string(forKey: Localization.selectionKey) == nil {
@@ -845,6 +864,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func devTools(_ sender: Any?) {
         if let little = LittleOpenArchWindowController.current { return little.showDevTools() }
+        // Sydora: DevTools hold their page (no freezing or sleeping) for a while.
+        if let tab = browser?.state.activeItem { ResourceGovernor.shared.hold(tab, owner: "devtools", reason: .devtools, for: 30 * 60) }
         browser?.activePane?.showDevTools()
     }
     @objc func viewSource(_ sender: Any?) { chromeCommand(.viewSource) }
@@ -882,8 +903,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func stopLoading(_ sender: Any?) { browser?.activePane?.stopLoading() }
     @objc func showDownloadsLibrary(_ sender: Any?) { browser?.showLibrary(.downloads) }
     @objc func copyURLAsMarkdown(_ sender: Any?) { browser?.copyURLAsMarkdown() }
-    @objc func javaScriptConsole(_ sender: Any?) { browser?.runChromeCommand(.devToolsConsole) }
-    @objc func inspectElement(_ sender: Any?) { browser?.runChromeCommand(.devToolsInspect) }
+    // Sydora: DevTools opened from the menu keep the page awake (a lease).
+    @objc func javaScriptConsole(_ sender: Any?) {
+        holdForDevTools()
+        browser?.runChromeCommand(.devToolsConsole)
+    }
+    @objc func inspectElement(_ sender: Any?) {
+        holdForDevTools()
+        browser?.runChromeCommand(.devToolsInspect)
+    }
+    private func holdForDevTools() {
+        guard let tab = browser?.state.activeItem else { return }
+        _ = ResourceGovernor.shared.hold(tab, owner: "devtools", reason: .devtools, for: 30 * 60)
+    }
     @objc func savePage(_ sender: Any?) { browser?.runChromeCommand(.savePage) }
 
     @objc func focusSplit(_ sender: NSMenuItem) { browser?.focusSplitPane(sender.tag) }

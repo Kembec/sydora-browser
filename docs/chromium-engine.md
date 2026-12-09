@@ -137,7 +137,7 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   `~/chromium`, else downloads the release for its version and key into
   `Vendor/engine`.
 - Updating Chrome: the Chromium update protocol in `sydora/docs/ENGINE.md`
-  (`sydora/scripts/check-chromium.sh`, `sydora-chromium-watch.yml`). The
+  (`sydora/scripts/check-chromium-security.sh`, `sydora-security-watch.yml`). The
   inherited `update-chromium-engine.yml` and `security-release.yml` are
   disabled.
 - Signing: `App/build.sh` signs Chrome's helpers with Sydora's

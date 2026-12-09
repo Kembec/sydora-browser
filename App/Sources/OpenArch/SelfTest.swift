@@ -42,6 +42,11 @@ final class SelfTest {
             memoryBench(urlFile: CommandLine.arguments[index + 1])
             return
         }
+        // Sydora: the resource benchmark (SelfTestResourceBench.swift).
+        if let index = CommandLine.arguments.firstIndex(of: "--resource-bench"), index + 1 < CommandLine.arguments.count {
+            resourceBench(scenarioName: CommandLine.arguments[index + 1])
+            return
+        }
         if let index = CommandLine.arguments.firstIndex(of: "--show"), index + 1 < CommandLine.arguments.count {
             // Just one tab with this page, for driving OpenArch from outside.
             library.replace(with: LibraryData(
@@ -155,6 +160,18 @@ final class SelfTest {
         if CommandLine.arguments.contains("--identity-test") {
             after(0.5) {
                 self.identityFeatures {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
+        // Sydora: --governor-test, only the resource governor (SelfTestGovernor.swift).
+        if CommandLine.arguments.contains("--governor-test") {
+            populate()
+            after(0.5) { self.selectToday() }
+            after(3) {
+                self.governorFeatures {
                     Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
                     if !CommandLine.arguments.contains("--stay") { Self.quit() }
                 }
@@ -286,6 +303,17 @@ final class SelfTest {
             after(0.5) { self.selectToday() }
             after(4) {
                 self.sidebarDetails {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
+        // --privacy-test: the privacy gate's scenarios (SelfTestPrivacy.swift),
+        // run by sydora/dev/privacy-gate.sh with a net log and a local server.
+        if CommandLine.arguments.contains("--privacy-test") {
+            after(0.5) {
+                self.privacy {
                     Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
                     if !CommandLine.arguments.contains("--stay") { Self.quit() }
                 }
@@ -731,7 +759,7 @@ final class SelfTest {
         expect(browser.commandBar.model.results.contains { $0.badge == L("Zu Tab wechseln") }, "command bar offers 'Zu Tab wechseln'")
         after(2) {
             let searches = self.browser.commandBar.model.results.filter { $0.id.hasPrefix("search:") }
-            self.expect(searches.count > 1, "search suggestions arrive (\(searches.count - 1))")
+            self.expect(searches.count == 1, "no remote suggestions unless the user turned them on (PRIV-SEARCH-1)")
             self.expect(FaviconStore.shared.image(forURL: "https://www.iana.org/") != nil, "favicons load for pages that are not open")
             // A command's badge is its menu shortcut: the toolbar is ⇧⌘D, not
             // the library's ⇧⌘L.

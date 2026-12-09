@@ -2,9 +2,9 @@ import AppKit
 import Observation
 import OpenArchCore
 
-/// Covers for the player in the sidebar, by address. Fetched once through
-/// the playing tab's profile (its cookies; a private window's stay in
-/// memory) and kept in memory only.
+/// Covers for the player in the sidebar, by address. Fetched once as a
+/// public resource (no profile's cookies: a cover is public) and kept in
+/// memory only.
 @MainActor @Observable
 final class ArtworkStore {
     static let shared = ArtworkStore()
@@ -20,14 +20,14 @@ final class ArtworkStore {
         if let image = images[address] {
             return image
         }
-        guard let profile, !requested.contains(address) else { return nil }
+        guard profile != nil, !requested.contains(address) else { return nil }
         requested.insert(address)
         Task {
             var data: Data?
             if address.hasPrefix("data:") {
                 data = Self.decode(dataURL: address)
             } else if let url = URL(string: address) {
-                let (body, status) = await ChromiumFetch.get(url, profile: profile)
+                let (body, status) = await ChromiumFetch.publicResource(url)
                 data = status == 200 ? body : nil
             }
             guard let data, let image = NSImage(data: data), image.isValid, image.size.width > 0 else { return }

@@ -226,8 +226,33 @@ extension SelfTest {
             after(1.5) {
                 self.expect(self.browser.background.pageColor?.hexString == "#123456",
                             "with the sidebar hidden the frame takes the page's color (\(self.browser.background.pageColor?.hexString ?? "none"))")
+                // A web app moves to its next view without a new document:
+                // it repaints, and Chrome reports the new address.
+                tab.pane?.executeJavaScript("document.body.style.background = '#654321'")
+                if let pane = tab.pane { self.browser.pane(pane, addressDidChange: (tab.liveURL ?? "") + "#next") }
+                after(2.0) {
+                    self.expect(self.browser.background.pageColor?.hexString == "#654321",
+                                "a page that changes view in place gives the frame its new color (\(self.browser.background.pageColor?.hexString ?? "none"))")
+                    self.browser.toggleSidebar()
+                    self.expect(self.browser.background.pageColor == nil, "and with the sidebar back it shows the theme again")
+                    self.browser.close(tab)
+                    self.canvasColorTest(before: before, then: done)
+                }
+            }
+        }
+    }
+
+    /// A page with no background of its own shows Chromium's canvas: dark
+    /// for a dark color scheme, white otherwise, never the space's theme.
+    private func canvasColorTest(before: Item?, then done: @escaping () -> Void) {
+        let html = "<html><head><meta name='color-scheme' content='dark'></head><body>dark canvas</body></html>"
+        let tab = browser.openInNewTab("data:text/html," + (html.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))
+        after(2.5) {
+            if self.browser.state.sidebarVisible { self.browser.toggleSidebar() }
+            after(1.5) {
+                self.expect(self.browser.background.pageColor?.hexString == "#121212",
+                            "a dark page without a background gives the frame its dark canvas (\(self.browser.background.pageColor?.hexString ?? "none"))")
                 self.browser.toggleSidebar()
-                self.expect(self.browser.background.pageColor == nil, "and with the sidebar back it shows the theme again")
                 self.browser.close(tab)
                 if let before { self.browser.select(before, focus: false) }
                 after(0.3) { done() }

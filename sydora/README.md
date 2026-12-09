@@ -95,21 +95,23 @@ Bump `sydora/VERSION` for every release; the build number is the commit count.
 
 ## Chromium
 
-    sydora/scripts/check-chromium.sh      # Chrome stable for Mac vs. the pinned engine, and its CVEs
+    sydora/scripts/check-chromium-security.sh   # security fixes the pinned engine lacks, and their deadlines
 
 Sydora owns its engine: the layer in `engine/chromium/`, the Chrome version
 in `engine/chromium/VERSION`, and the `engine-*` releases of this repository.
 Every Chrome update follows the [Chromium update protocol](docs/ENGINE.md):
 detect, classify (patch or major, CVE severity), branch, build the engine,
 fix the layer if needed, publish, pin, verify, release. The workflow
-`sydora-chromium-watch.yml` runs the check daily and keeps one issue
-"Chromium update" open while Sydora is behind.
+`sydora-security-watch.yml` runs the check every 6 hours and keeps one
+issue "Engine security skew" open while a target is breached
+([ENGINE-SECURITY.md](docs/ENGINE-SECURITY.md)).
 
 ## CI
 
 - `sydora-ci.yml`: lint and leak check on every push; macOS ad-hoc build +
   self-tests on PRs and by hand (`gh workflow run sydora-ci.yml`).
-- `sydora-chromium-watch.yml`: daily Chrome stable / CVE check.
+- `sydora-security-watch.yml`: every 6 hours, the engine's security skew
+  against Chrome stable and the update targets.
 - `chromium-engine.yml`: builds the engine on GitHub's Macs (free on this
   public repository) and publishes it as `engine-<version>-<key>`; started
   by hand or by a pull request that changes the layer.

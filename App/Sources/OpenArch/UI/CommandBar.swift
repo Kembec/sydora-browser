@@ -1,4 +1,6 @@
 import AppKit
+import SydoraIntegrations
+import SydoraRuntime
 import Observation
 import OpenArchCore
 import OpenArchLocalization
@@ -581,7 +583,10 @@ final class CommandBarModel {
         if let active, active.kind == .tab {
             var tabCommands: [Command] = [
                 ("URL kopieren", "link", #selector(AppDelegate.copyURL(_:)), { browser.copyURL() }),
-                ("Entwicklertools", "hammer", #selector(AppDelegate.devTools(_:)), { active.pane?.showDevTools() }),
+                ("Entwicklertools", "hammer", #selector(AppDelegate.devTools(_:)), {
+                    ResourceGovernor.shared.hold(active, owner: "devtools", reason: .devtools, for: 30 * 60)  // Sydora
+                    active.pane?.showDevTools()
+                }),
                 ("Neu laden", "arrow.clockwise", #selector(AppDelegate.reload(_:)), { active.pane?.reload() }),
                 ("Tab duplizieren", "plus.square.on.square", nil, { browser.duplicate(active) }),
                 ("Boost bearbeiten", "paintbrush", #selector(AppDelegate.editBoost(_:)), { browser.editBoost() }),
@@ -645,11 +650,18 @@ final class CommandBarModel {
 
     // MARK: Suggestions
 
+    /// Remote suggestions are opt-in (Settings › Suchvorschläge, off by
+    /// default): until then nothing typed here leaves the Mac before the
+    /// user confirms a search. Even when on, QueryEgress keeps paths,
+    /// commands, addresses, secrets and the user's own names local, and the
+    /// request is a public one: no profile's cookies
+    /// (sydora/docs/PRIVACY-CONSTITUTION.md, PRIV-SEARCH-1/2).
     private func fetchSuggestions() {
         suggestionTask?.cancel()
         let text = query.trimmingCharacters(in: .whitespaces)
         let settings = browser.library.settings
-        guard settings.searchSuggestions, text.count >= 2, Self.url(fromInput: text) == nil,
+        guard settings.searchSuggestions, site == nil, Self.url(fromInput: text) == nil,
+              QueryEgress.mayLeave(text, localNames: localNames()),
               let endpoint = Self.suggestionURL(for: text, engine: settings.searchEngine) else {
             suggestions = []
             return
@@ -657,14 +669,26 @@ final class CommandBarModel {
         suggestionTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled,
-                  case (let data?, 200) = await ChromiumFetch.get(endpoint),
+                  case (let data?, 200) = await ChromiumFetch.publicResource(endpoint),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [Any],
                   json.count > 1, let list = json[1] as? [String],
                   !Task.isCancelled, let self, self.query.trimmingCharacters(in: .whitespaces) == text
             else { return }
-            self.suggestions = list
+            self.suggestions = Array(list.prefix(8))
             self.rebuild()
         }
+    }
+
+    /// Names that are the user's own: spaces, folders and agent chats.
+    private func localNames() -> [String] {
+        let library = browser.library
+        var names = library.spaces.map(\.name)
+        for space in library.spaces {
+            for item in space.pinned.allItems + space.today.allItems where item.kind != .tab {
+                names.append(item.displayTitle)
+            }
+        }
+        return names
     }
 
     /// The engine's own suggestions (from its OpenSearch description), so
@@ -848,7 +872,8 @@ private struct CommandResultRow: View {
         case .item(let item):
             FaviconView(item: item, size: 18)
         case .url(let url):
-            if let image = FaviconStore.shared.image(forURL: url) {
+            // Typed and not confirmed: a stored icon or none, never a fetch.
+            if let image = FaviconStore.shared.localImage(forURL: url) {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fit).frame(width: 18, height: 18)
             } else {
                 Image(systemName: "globe").font(.system(size: 13)).opacity(0.7)
