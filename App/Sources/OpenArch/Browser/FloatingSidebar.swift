@@ -51,9 +51,8 @@ final class FloatingSidebar {
         panel.alphaValue = 0
         window.addChildWindow(panel, ordered: .above)
         panel.order(.above, relativeTo: window.windowNumber)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.16
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        // Sydora: motion tokens; with Reduce Motion it is just there.
+        Motion.run(.popover) { _ in
             panel.animator().setFrame(frame, display: true)
             panel.animator().alphaValue = 1
         }

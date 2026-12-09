@@ -232,6 +232,32 @@ final class SelfTest {
             }
             return
         }
+        // Sydora: --ux-bench, the perceptual baseline; --ux-test, the
+        // transitions' checks (SelfTestExperience.swift).
+        if CommandLine.arguments.contains("--ux-test") {
+            populate()
+            after(0.5) { self.selectToday() }
+            after(3) {
+                self.experienceChecks {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
+        if CommandLine.arguments.contains("--ux-bench") {
+            let sizes = CommandLine.arguments.firstIndex(of: "--ux-sizes")
+                .flatMap { $0 + 1 < CommandLine.arguments.count ? CommandLine.arguments[$0 + 1] : nil }
+                .map { $0.split(separator: ",").compactMap { Int($0) } } ?? [100, 500, 1000]
+            populate()
+            after(3) {
+                self.experienceBench(sizes: sizes) {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
         // --sidebar-test: only the sidebar's details (SelfTestSidebar.swift).
         if CommandLine.arguments.contains("--sidebar-test") {
             populate()

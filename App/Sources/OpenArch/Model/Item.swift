@@ -119,6 +119,12 @@ final class Item: Identifiable {
     }
     /// Its page was closed to save memory; it loads again when shown.
     var isAsleep = false
+    /// Sydora: it was asleep and its page is loading again; the sidebar keeps
+    /// it looking asleep until the page is there (sydora/docs/EXPERIENCE.md).
+    var isWaking = false
+    /// Sydora: counts the pages this tab's picture could belong to; a
+    /// capture of an older one is dropped (TabSnapshots).
+    @ObservationIgnored var pictureVisit = 0
     /// When its page was last made (shown, or loaded in the background).
     var loadedAt: Date?
     /// The back/forward history its next page starts with: the one it went

@@ -51,6 +51,10 @@ fork of OpenArch (MIT). Anyone can read and build it. Read `README.md`,
   clone's git config; never a personal email).
 - Upstream merges: `sydora/scripts/sync-upstream.sh` on a branch, review,
   PR. Never rewrite `upstream-main`.
+- Experience: follow `sydora/docs/EXPERIENCE.md` (principles, motion tokens
+  in `UI/Motion.swift`, budgets). UI changes keep `sydora/dev/selftest.sh
+  --ux-test` passing and compare `sydora/dev/ux-bench.sh` before and after;
+  no permanent animation, timer or display link without a budget.
 - UI strings are German source strings with translations in
   `App/Resources/*.lproj/Localizable.strings` (OpenArch's convention);
   add every new string to all five.
