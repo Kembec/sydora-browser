@@ -255,11 +255,15 @@ Tab-switcher pictures are bounded (128 MB), before unbounded. Not met: the
 30 % reduction without pressure on a large Mac (by design the governor does
 not reclaim under budget); not run: 24 h.
 
-Regression gate (3 samples each, governor off vs on, `perf-compare.py`):
+Regression gate, short of the constitution's (3 samples each instead of
+5, under load; governor off vs on, `perf-compare.py`):
 memory at the end −18 % (power) and −17 % (ai), idle CPU −28 % (power);
 interface switch latency within noise in all three scenarios; one
 regression: page-interactive after a switch in *ai*, 101 → 128 ms p95
-(pages that were hibernated reload). A first round found the governor's
+(pages that were hibernated reload), accepted by the owner as the cost of
+hibernation and recorded as `exceeded` in `sydora/perf/budgets.json`;
+the follow-up is waking the next space's top page on switch intent. A
+first round found the governor's
 measurement on the main thread slowing switches; fixed (off the main
 thread, the round's main-thread part 1.4 ms p50) and verified by a second
 round. Details: [BENCHMARKS.md](BENCHMARKS.md#regression-gate-same-day-later).
