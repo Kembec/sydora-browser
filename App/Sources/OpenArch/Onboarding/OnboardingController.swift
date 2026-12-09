@@ -62,12 +62,6 @@ final class OnboardingModel {
         var value: Double
     }
 
-    enum Accounts: Equatable {
-        case searching
-        case found([GoogleAccount])
-        /// No answer from Google (offline, or it did not say).
-        case unknown
-    }
 
     enum ImportChoice { case everything, chosen, fresh, other }
 
@@ -98,7 +92,9 @@ final class OnboardingModel {
     var sidebarImported = false
 
     // Accounts
-    var accounts: [String: Accounts] = [:]
+    /// Profiles whose Google sign-in finished in the onboarding's window:
+    /// known here, without asking Google (PRIV-ID-1).
+    var signedIn: Set<String> = []
 
     // Default browser
     var offersDefaultBrowser = true
@@ -234,7 +230,6 @@ final class OnboardingController: NSObject {
         withAnimation(.spring(duration: 0.4)) { model.step = step }
         switch step {
         case .importing: discover()
-        case .accounts: readAccounts()
         case .appearance: showBrowserBehind()
         default: break
         }
@@ -469,7 +464,6 @@ final class OnboardingController: NSObject {
             }
         }
         model.progress = nil
-        if model.step == .accounts { readAccounts() }
     }
 
     // MARK: Accounts
@@ -482,24 +476,18 @@ final class OnboardingController: NSObject {
         }
     }
 
-    func readAccounts(force: Bool = false) {
-        guard !model.importRunning else { return }
-        for profile in profilesInUse where force || model.accounts[profile.id] == nil
-            || model.accounts[profile.id] == .unknown {
-            model.accounts[profile.id] = .searching
-            OnboardingGoogleAccounts.read(profile) { [weak self] accounts in
-                self?.model.accounts[profile.id] = accounts.map { .found($0) } ?? .unknown
-            }
-        }
+    /// The user pressed "Prüfen": one check of this profile's Google
+    /// accounts, never on its own (GoogleAccounts).
+    func checkAccounts(_ profile: Profile) {
+        GoogleAccounts.shared.check(profile.id)
     }
 
     func signIn(_ profile: Profile) {
         signIn?.close()
         let window = GoogleSignInWindow(profile: profile, over: self.window)
-        window.onClose = { [weak self] in
+        window.onClose = { [weak self, weak window] in
             self?.signIn = nil
-            self?.model.accounts[profile.id] = nil
-            self?.readAccounts()
+            if window?.signedIn == true { self?.model.signedIn.insert(profile.id) }
         }
         signIn = window
     }

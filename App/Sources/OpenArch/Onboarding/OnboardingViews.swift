@@ -430,7 +430,7 @@ private struct AccountsStep: View {
 
     var body: some View {
         StepLayout(title: "Spaces und Konten",
-                   text: "Jedes Profil hat eigene Logins, Cookies und Extensions. Hier siehst du, welche Google-Konten in welchem Profil angemeldet sind.",
+                   text: "Jedes Profil hat eigene Logins, Cookies und Extensions. Melde dich in jedem Profil bei Google an, das du brauchst. Sydora fragt Google nicht von sich aus, welches Konto wo angemeldet ist.",
                    primary: ("Weiter", actions.next), skip: actions.next) {
             if model.importRunning {
                 HStack(spacing: 8) {
@@ -442,7 +442,8 @@ private struct AccountsStep: View {
                     VStack(spacing: 8) {
                         ForEach(actions.profilesInUse) { profile in
                             ProfileRow(profile: profile, spaces: library.spaces.filter { $0.profileID == profile.id },
-                                       accounts: model.accounts[profile.id], actions: actions)
+                                       accounts: GoogleAccounts.shared.state(for: profile.id),
+                                       signedIn: model.signedIn.contains(profile.id), actions: actions)
                         }
                     }
                 }
@@ -458,7 +459,8 @@ private struct AccountsStep: View {
 private struct ProfileRow: View {
     let profile: Profile
     let spaces: [Space]
-    let accounts: OnboardingModel.Accounts?
+    let accounts: GoogleAccounts.State?
+    let signedIn: Bool
     let actions: OnboardingController
 
     var body: some View {
@@ -478,18 +480,25 @@ private struct ProfileRow: View {
             }
             Spacer()
             switch accounts {
-            case .found(let list) where !list.isEmpty:
+            case .accounts(let list) where !list.isEmpty:
                 HStack(spacing: -6) {
-                    ForEach(list.prefix(4), id: \.email) { AccountAvatar(account: $0) }
+                    ForEach(list.prefix(4), id: \.email) { AccountInitial(account: $0) }
                 }
                 .help(list.map(\.email).joined(separator: "\n"))
-            case .searching, nil:
+            case .checking:
                 ProgressView().controlSize(.small)
             default:
+                if signedIn {
+                    Label("Angemeldet", systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 12)).foregroundStyle(.green)
+                }
                 Button { actions.signIn(profile) } label: {
                     Label("Mit Google anmelden", systemImage: "person.crop.circle.badge.plus")
                 }
                 .controlSize(.small)
+                Button("Prüfen") { actions.checkAccounts(profile) }
+                    .controlSize(.small)
+                    .help(L("Fragt Google einmal mit den Cookies dieses Profils. Die Antwort bleibt nur bis zum Beenden auf diesem Mac."))
             }
         }
         .padding(10)
@@ -497,23 +506,18 @@ private struct ProfileRow: View {
     }
 }
 
-private struct AccountAvatar: View {
-    let account: GoogleAccount
-    @State private var photo: NSImage?
+/// An account as its initial: Sydora downloads no account pictures.
+private struct AccountInitial: View {
+    let account: GoogleAccounts.Account
 
     var body: some View {
         ZStack {
             Circle().fill(Color.accentColor.opacity(0.8))
-            if let photo {
-                Image(nsImage: photo).resizable().clipShape(Circle())
-            } else {
-                Text(String((account.name ?? account.email).prefix(1)).uppercased())
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-            }
+            Text(String((account.name ?? account.email).prefix(1)).uppercased())
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
         }
         .frame(width: 26, height: 26)
         .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 2))
-        .onAppear { OnboardingGoogleAccounts.photo(account.photoURL) { photo = $0 } }
     }
 }
 
