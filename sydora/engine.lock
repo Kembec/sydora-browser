@@ -1,12 +1,14 @@
 # The Chromium engine Sydora builds on, pinned by SHA-256.
-# Source of the bytes: first ENGINE_MIRROR_REPO's release, then OpenArch's
-# public release. Either way the hash below must match. The mirror is where
-# engine binaries live, not where Sydora's code or app releases live.
-# To move: sydora/scripts/check-upstream.sh, then sydora/docs/ENGINE.md.
+# The bytes come only from Sydora's own engine releases (ENGINE_REPO, or
+# SYDORA_ENGINE_MIRROR for a private copy); the hash below must match.
+# ENGINE_REPO is where engine binaries live, not where Sydora's app releases
+# live. To move the pin: the Chromium update protocol, sydora/docs/ENGINE.md.
 CHROMIUM_VERSION=158.0.8127.91
 ENGINE_TAG=engine-158.0.8127.91-e6e4191d0b74
 ENGINE_ARCHIVE=openarch-engine-158.0.8127.91-macos-arm64.zip
 ENGINE_SHA256=326ae6b3130da502622d43a075af0ead3b75a86b538fa12c4a3e5c1d984defbe
+# Who built these bytes: sydora-ci (chromium-engine.yml), local:<machine>,
+# or, for the 158 transition copies only, the CI of the project Sydora is
+# based on (openarch-ci).
 ENGINE_BUILT_BY=openarch-ci
-ENGINE_MIRROR_REPO=Kembec/sydora-browser
-UPSTREAM_REPO=dpfaffenbauer/OpenArch
+ENGINE_REPO=Kembec/sydora-browser

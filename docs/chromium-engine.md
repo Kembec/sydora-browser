@@ -1,7 +1,7 @@
-# The engine: OpenArch on Chrome's own framework
+# The engine: Sydora on Chrome's own framework
 
-OpenArch runs on Chrome's own framework (`//chrome:chrome_framework`) with a
-layer of OpenArch's code compiled in. The Swift app talks to it through the
+Sydora runs on Chrome's own framework (`//chrome:chrome_framework`) with a
+layer of Sydora's code compiled in. The Swift app talks to it through the
 bridge, `App/Sources/OpenArchCore/include` (`OACEngine`, `OACPane`,
 `OACProfile`, `OACPage`); the layer implements those headers. The Chrome
 version is pinned in `engine/chromium/VERSION`.
@@ -15,9 +15,9 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   holds the profile's pages as background tabs, so `chrome.tabs`, popups,
   extension popups, permission prompts, autofill and passkeys work as in
   Chrome. Chrome's window for it never shows.
-- **OpenArch shows each page's view** (the `WebContents`' NSView) in its own
+- **Sydora shows each page's view** (the `WebContents`' NSView) in its own
   window, where `OACPane` puts it, and tells Chromium which pages are on
-  screen (the active tab, split panes, Peek, Little OpenArch). All tabs in
+  screen (the active tab, split panes, Peek, Little Sydora). All tabs in
   one window: 20 light tabs take ~630 MB (browser 101, GPU 75, renderers
   430, other 22; `scripts/memory-bench.sh`).
 - **The layer** (`engine/chromium/openarch`, copied into the tree as
@@ -25,20 +25,20 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   the bridge's Objective-C classes, exported from the framework.
 - **Hooks** (`engine/chromium/apply.sh`, `engine/chromium/hooks`), small
   edits to Chrome's code:
-  - start-up: `ChromeBrowserMainParts::Create` adds OpenArch's part;
-    `ChromeBrowserMainPartsMac` leaves OpenArch's app delegate and menus
+  - start-up: `ChromeBrowserMainParts::Create` adds Sydora's part;
+    `ChromeBrowserMainPartsMac` leaves Sydora's app delegate and menus
     alone; the process singleton passes a second launch's command line to
     `OACEngine.relaunchHandler`;
   - pages: new tabs and ⌘-clicks (`BrowserWebContentsDelegate::OpenURLFromTab`,
-    `AddNewContents`), keys to OpenArch's menus (`Pre`/`HandleKeyboardEvent`),
+    `AddNewContents`), keys to Sydora's menus (`Pre`/`HandleKeyboardEvent`),
     a navigation throttle for Peek, links to other apps and WebKit's sites
     (`CreateThrottlesForNavigation`), "the tab in front" for JavaScript
     dialogs (`IsWebContentsForemost`), permission prompts
     (`CreatePermissionPrompt`), the context menu (`RenderViewContextMenu`,
     command ids 71001–71099; `RenderViewContextMenuMacCocoa::Show` shows
-    it without a Views widget, in OpenArch's window), Chrome's WebView never
-    taking OpenArch's pages;
-  - the keychain item's name configurable at run time ("OpenArch Safe
+    it without a Views widget, in Sydora's window), Chrome's WebView never
+    taking Sydora's pages;
+  - the keychain item's name configurable at run time ("Sydora Safe
     Storage");
   - the framework exports `OpenArchEngineMain` and the bridge's classes;
     `chrome_dll` links `//openarch:core`.
@@ -56,23 +56,23 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
 - Web-modal dialogs (alert, confirm, prompt, "Leave site?", HTTP sign-in,
   print): the pane is the page's `WebContentsModalDialogManager` delegate
   and host (`dialogs.mm`); with a host that is not a Views widget Chrome
-  shows them over OpenArch's window.
+  shows them over Sydora's window.
 - Permission prompts: a sheet on the pane's window in the words and
   language of Chrome's permission bubble: "<site> wants to", a line per
   permission, Allow or Block.
 - DevTools docked beside the page (the frontend `GetInTabWebContents`
-  returns, shown in OpenArch's window) or in a window of their own
+  returns, shown in Sydora's window) or in a window of their own
   (Chrome's dock preference `devtools.preferences.currentDockState`, set
   before they open; DevTools' own dock menu is followed).
 - Private windows: an own incognito profile each; Chrome refuses those a
   window, so their pages live without one, owned by the pane, and their
   popups get a plain window of their own.
-- OpenArch's toolbar above the page (`toolbar.mm`, `OACPane.toolbarVisible`):
+- Sydora's toolbar above the page (`toolbar.mm`, `OACPane.toolbarVisible`):
   back, forward, reload, the site, the pinned extensions (Chrome's
   `ToolbarActionsModel`: icon, badge, greyed when off for the page) and the
   site controls. A click runs the action as Chrome's button does
   (`ExtensionActionRunner::RunAction`); popups open below the button
-  (`CreatePopupHost`, an `ExtensionView` of OpenArch's, 25×25 to 800×600);
+  (`CreatePopupHost`, an `ExtensionView` of Sydora's, 25×25 to 800×600);
   side panels (`openPanelOnActionClick`) right of the page, 360 pt.
 - Tabs Chrome opens by itself (View Source, `chrome.tabs.create`) go to
   `OACPane.externalTabHandler` and close in Chrome.
@@ -93,7 +93,7 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
 - The bridge's classes need `visibility("default")` on their `@interface`
   (`OAC_EXPORT`); `#pragma GCC visibility` doesn't reach Objective-C classes.
 - `BrowserCrApplication`'s `terminate:` asks Chrome's AppController, so
-  `OACApplication` overrides it; quitting releases OpenArch's keep-alive
+  `OACApplication` overrides it; quitting releases Sydora's keep-alive
   before `chrome::CloseAllBrowsersAndQuit()`, or Chrome never quits.
 - `Browser::Create` is private in 158: windows come from
   `CreateBrowserWindow` and are handled as `BrowserWindowInterface`.
@@ -132,20 +132,11 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
 - `App/build.sh` takes `OPENARCH_ENGINE_APP`, else a local build in
   `~/chromium`, else downloads the release for its version and key into
   `Vendor/engine`.
-- `.github/workflows/update-chromium-engine.yml`, daily
-  (`scripts/update-chromium.sh`): a newer stable Chrome for Mac
-  (chromiumdash) starts its engine build; once its release is out, OpenArch
-  is built on it and the new `VERSION` goes to main as a pull request that
-  merges itself (branch `update-chrome-engine`, OpenArch's GitHub App). A
-  failed engine build is started once more; a second failure fails the
-  daily run until `engine/chromium` is fixed for the new Chrome.
-- `.github/workflows/security-release.yml`, daily and when `VERSION`
-  changes on main (`scripts/security-release.sh`,
-  `scripts/chrome-cves.py`): when main runs on a newer Chrome than the
-  newest version tag and Chrome fixed a CVE rated High or Critical in
-  between (Chrome Releases blog), main is tagged with the next patch version
-  and `build.yml` publishes it as the Stable release, the CVEs in its notes.
-- Signing: `App/build.sh` signs Chrome's helpers with OpenArch's
+- Updating Chrome: the Chromium update protocol in `sydora/docs/ENGINE.md`
+  (`sydora/scripts/check-chromium.sh`, `sydora-chromium-watch.yml`). The
+  inherited `update-chromium-engine.yml` and `security-release.yml` are
+  disabled.
+- Signing: `App/build.sh` signs Chrome's helpers with Sydora's
   entitlements by name (Renderer and GPU: JIT; Plugin and the plain
   helper: also other signers' code; Alerts: none).
 
