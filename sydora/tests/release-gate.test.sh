@@ -99,6 +99,29 @@ expect usage "missing workflow file"                         "$S/check-actions.s
 expect ok    "the security workflow passes its own check"    "$S/check-actions.sh" "$HERE/../../.github/workflows/sydora-security.yml"
 
 # ---------------------------------------------------------------------------
+echo "== check-gitleaks-ignore"
+G="$T/gl"; mkdir -p "$G/repo"
+git -C "$G/repo" init -q
+git -C "$G/repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m root
+mkdir -p "$G/repo/Old"; echo 'fixture' > "$G/repo/Old/File.swift"
+git -C "$G/repo" add -A
+git -C "$G/repo" -c user.name=t -c user.email=t@example.com commit -q -m add
+C="$(git -C "$G/repo" rev-parse HEAD)"
+git -C "$G/repo" mv Old New
+git -C "$G/repo" -c user.name=t -c user.email=t@example.com commit -q -m rename
+printf '# reviewed\n%s:Old/File.swift:generic-api-key:1\n' "$C" > "$G/ok.txt"
+printf '%s:New/File.swift:generic-api-key:1\n' "$C" > "$G/renamed.txt"
+printf 'not-a-fingerprint\n' > "$G/malformed.txt"
+printf '%s:Old/File.swift:generic-api-key:1\n' "0123456789abcdef0123456789abcdef01234567" > "$G/unknown.txt"
+GI="$S/check-gitleaks-ignore.sh"
+expect ok    "a fingerprint with the path the file had in its commit"  "$GI" --repo "$G/repo" "$G/ok.txt"
+expect fail  "a fingerprint renamed after its commit"                   "$GI" --repo "$G/repo" "$G/renamed.txt"
+expect fail  "a malformed fingerprint"                                  "$GI" --repo "$G/repo" "$G/malformed.txt"
+expect fail  "a fingerprint naming a commit that is not in history"    "$GI" --repo "$G/repo" "$G/unknown.txt"
+git clone -q --depth 1 "file://$G/repo" "$G/shallow" 2>/dev/null
+expect usage "a shallow clone cannot decide"                           "$GI" --repo "$G/shallow" "$G/ok.txt"
+expect usage "a missing ignore file"                                   "$GI" --repo "$G/repo" "$G/none.txt"
+
 echo "== check-dependency-pins"
 pins() {  # <case> <file> <content>: a fresh tree with one file
   rm -rf "$T/pins/$1"; mkdir -p "$T/pins/$1/$(dirname "$2")"; printf '%s\n' "$3" > "$T/pins/$1/$2"
