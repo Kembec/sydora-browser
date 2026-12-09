@@ -6,7 +6,7 @@ import PackageDescription
 // background-load queue, byte-bounded caches, latency statistics). Plain
 // Swift and Foundation, no AppKit and no engine: it builds and tests on its
 // own (`swift test --package-path sydora/runtime`), and the app applies its
-// decisions (App/Sources/OpenArch/Browser/ResourceGovernor.swift).
+// decisions (App/Sources/Sydora/Browser/ResourceGovernor.swift).
 // See sydora/docs/RESOURCE-GOVERNOR.md.
 let package = Package(
     name: "SydoraRuntime",

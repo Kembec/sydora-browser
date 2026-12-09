@@ -63,10 +63,8 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
 ## Identity leftovers that need an engine rebuild
 
 - Chromium's helper apps are still named "Chromium Helper" with bundle ids
-  `org.chromium.Chromium.helper*`, shared with OpenArch (Activity Monitor,
-  some macOS prompts). Data and keychain are separate regardless.
-- The dock-tile plug-in bundle is still `OpenArchDockTile.docktileplugin`
-  (class renamed to `SydoraDockTile`, own notification and folder).
+  `org.chromium.Chromium.helper*`, shared with other Chromium builds
+  (Activity Monitor, some macOS prompts). Data and keychain are separate regardless.
 
 ## Signing and distribution
 
@@ -80,13 +78,14 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
 
 ## Kept external services
 
-- `share.openarch.app`: OpenArch's link-sharing relay, contacted only when
-  you share a link from the app. Not self-hosted yet (`relay/` has the
-  server).
+- `shtrl.ink`: Kembec's link shortener, Sydora's link-sharing relay,
+  contacted only when you share a link from the app. It must run the
+  `relay/` protocol; until it does, live shares fail (set your own relay
+  in Settings meanwhile).
 - Chromium's component updater (Safe Browsing, CRLSets, Widevine) talks to
   Google, as in Chrome.
-- Turned off: remote feature switches (`openarch.app/feature-switches.json`)
-  and OpenArch's in-app updater. No telemetry exists.
+- Turned off: remote feature switches (`sydora.kembec.com/feature-switches.json`)
+  and Sydora's in-app updater. No telemetry exists.
 
 ## Migration from Arc
 
@@ -108,7 +107,7 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
 - Likely cause: the sad tab looks for the tab's `BrowserView`
   (`FindContentsWebView`), a check that is not fatal before M162 and is then
   dereferenced. Sydora's panes live in hidden browsers with no
-  `BrowserView`. Fixing it is an engine change (`engine/chromium/openarch/`,
+  `BrowserView`. Fixing it is an engine change (`engine/chromium/sydora/`,
   e.g. not creating Chrome's sad tab for Sydora's panes, which already
   report the crash through `renderProcessGoneHandler`), so it needs an engine
   rebuild through `ENGINE.md`.
@@ -116,6 +115,25 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
   checks after it (other tabs keep running, the crashed tab loads again) do
   not run. Not verified: whether crashes that are not `chrome://crash` (out
   of memory, a killed renderer) take the same path.
+
+## After the 2026-12 rename
+
+One-time effects of moving every inherited name to Sydora's:
+
+- The bundle id changed: preferences move over on the first launch
+  (`LEGACY_BUNDLE_IDS`), but macOS asks again for permissions tied to the
+  bundle id (camera, microphone, screen recording, notifications) and for
+  the default browser, and may ask once for the "<NAME> Safe Storage"
+  keychain item.
+- The "links in Little Sydora" setting and the saved window position return
+  to their defaults (their keys were renamed).
+- A Chrome or Firefox profile imported before the rename is not recognized
+  when imported again: it comes in once more as a new profile and space.
+  Delete the older copy if that happens.
+- The first `update.sh install-local` over a build from before the rename
+  refuses (the installed app has no `SydoraChannel`); set
+  `SYDORA_REPLACE_CHANNEL=1` for that one install.
+- Live shares made with the old relay and its link format do not open.
 
 ## Self-test
 

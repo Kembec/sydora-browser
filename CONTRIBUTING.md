@@ -17,7 +17,7 @@ sydora/dev/run.sh             # build and run with an isolated data folder
   [Chromium update protocol](sydora/docs/ENGINE.md).
 - Commits: [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`), one concern per commit.
-- Behaviour changes come with a self-test check (`App/Sources/OpenArch/SelfTest*.swift`)
+- Behaviour changes come with a self-test check (`App/Sources/Sydora/SelfTest*.swift`)
   and pass `sydora/dev/selftest.sh --import-test`.
 - Performance claims come with a measurement (before/after, how measured).
 - Never commit personal data, browsing data, keys or tokens:

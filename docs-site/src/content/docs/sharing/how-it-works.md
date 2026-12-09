@@ -1,38 +1,38 @@
 ---
 title: "How sharing works"
-description: "Why a shared link is its own key, what the relay and openarch.app can and cannot see, and how live shares stay up to date."
+description: "Why a shared link is its own key, what the relay and sydora.kembec.com can and cannot see, and how live shares stay up to date."
 ---
 
-Sharing in OpenArch needs no account, no login and no address book. The link
+Sharing in Sydora needs no account, no login and no address book. The link
 itself is the permission: whoever has it can read what it shows, nobody else
 can, and that includes the server that passes live shares on. Only the Mac or
 iPhone that made a share can change it. This page explains how; the full
 format, threat model and relay API are in
-[docs/sharing.md](https://github.com/dpfaffenbauer/OpenArch/blob/main/docs/sharing.md)
+[docs/sharing.md](https://github.com/Kembec/sydora-browser/blob/main/docs/sharing.md)
 on GitHub.
 
-OpenArch for Mac, OpenArch for iPhone and iPad, the web page at
-`openarch.app/s/` and the relay all use the same format.
+Sydora for Mac, Sydora for iPhone and iPad, the web page at
+`shtrl.ink/s/` and the relay all use the same format.
 
 ## The key is in the link
 
 A share link looks like this:
 
 ```text
-https://openarch.app/s/#1.l.Qm9vb2tzaGFyZTEyMzQ1Ng.kAAECAwQ…
+https://shtrl.ink/s/#1.l.Qm9vb2tzaGFyZTEyMzQ1Ng.kAAECAwQ…
 ```
 
 Everything after the `#` is the link's fragment. Browsers never send the
-fragment to a server, so `openarch.app` never sees it. It holds what the
+fragment to a server, so `sydora.kembec.com` never sees it. It holds what the
 apps need to open the share:
 
 - the kind of link: `l` for live, `s` for a snapshot
 - for a live share, its ID; for a snapshot, the encrypted bookmarks themselves
 - the 32-byte key, or, with a password, the key locked with that password
-- for a live share on another relay than `share.openarch.app`, that relay's
+- for a live share on another relay than `shtrl.ink`, that relay's
   address
 
-`openarch://share#…` carries the same fragment and opens the app directly.
+`sydora://share#…` carries the same fragment and opens the app directly.
 
 ## Encryption
 
@@ -74,7 +74,7 @@ share takes about half a second.
 
 ## What the relay sees
 
-Live shares go through a small relay at `share.openarch.app`, a Cloudflare
+Live shares go through a small relay at `shtrl.ink`, a Cloudflare
 Worker that stores one signed, encrypted envelope per share in Cloudflare's
 key-value store.
 
@@ -88,10 +88,10 @@ key-value store.
 It does not log what is uploaded. It cannot change a share, since every
 upload needs the owner's signature.
 
-## What openarch.app sees
+## What sydora.kembec.com sees
 
-`openarch.app` is a static site. For someone without OpenArch, the page at
-`openarch.app/s/` decrypts the bookmarks in their browser:
+`sydora.kembec.com` is a static site. For someone without Sydora, the page at
+`shtrl.ink/s/` decrypts the bookmarks in their browser:
 
 - The server only gets a request for the page, never the fragment with the
   key.
@@ -103,8 +103,8 @@ upload needs the owner's signature.
 
 - **The owner uploads** about a second after the folder or space changes.
   Each upload is a new version.
-- **Followers check every five minutes.** The Mac checks while OpenArch
-  runs. The iPhone and iPad check every five minutes while OpenArch is open,
+- **Followers check every five minutes.** The Mac checks while Sydora
+  runs. The iPhone and iPad check every five minutes while Sydora is open,
   and also when it comes to the front, when the sidebar opens and when you
   pull down the sidebar. A check asks the relay only whether there is a newer
   version.
@@ -132,11 +132,11 @@ has ended. Everyone who added it keeps the last state.
 
 ## Your own relay
 
-A company, or anyone, can run their own relay: it is `relay/` in OpenArch's
+A company, or anyone, can run their own relay: it is `relay/` in Sydora's
 source, about 200 lines, as a Cloudflare Worker or anywhere that runs it. Set
 it on the Mac in **Settings › Teilen › Teilen-Server**, on the iPhone and iPad
 in **Einstellungen › Teilen-Server**. New live shares then go there, and their
 links name that relay, so the people they are sent to need nothing set up. A
 relay must speak `https` (plain `http` only on `localhost`, for testing). How
 to deploy it is in the
-[relay's README](https://github.com/dpfaffenbauer/OpenArch/blob/main/relay/README.md).
+[relay's README](https://github.com/Kembec/sydora-browser/blob/main/relay/README.md).

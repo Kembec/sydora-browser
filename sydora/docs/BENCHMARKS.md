@@ -3,7 +3,7 @@
 How Sydora's resource use is measured, so that a change is judged by
 numbers and not by how it feels. The tool is `sydora/dev/resource-bench.sh`
 (outside the app) with the app's `--resource-bench` mode
-(`App/Sources/OpenArch/SelfTestResourceBench.swift`, inside it).
+(`App/Sources/Sydora/SelfTestResourceBench.swift`, inside it).
 
 ## Conditions
 
@@ -15,7 +15,7 @@ Three kinds of run, never mixed in one comparison:
 | **Artificial stress** | The `stress` scenario, or `custom:` scenarios, or a simulated smaller Mac. | Finding limits and failure modes; not representative of a day. |
 | **Everyday use** | A real profile over days. | Not measured by this tool. The governor logs its decisions (`resource governor: …`) so a day's behaviour can be read back. |
 
-OpenArch's `scripts/memory-bench.sh` runs under the full self-test's
+Sydora's `scripts/memory-bench.sh` runs under the full self-test's
 switches (background throttling off, probe extension loaded); its numbers
 are not comparable with these.
 
@@ -151,8 +151,11 @@ runs below: a switch to a space whose page was hibernated reloads it
 
 #### Regression gate (same day, later)
 
-The constitution's gate ([PERFORMANCE-CONSTITUTION.md](PERFORMANCE-CONSTITUTION.md#regression-gate)):
-one build (commit `58b9f86`, then `4a7463c` for the second developer
+Modelled on the constitution's gate ([PERFORMANCE-CONSTITUTION.md](PERFORMANCE-CONSTITUTION.md#regression-gate)),
+but it does not meet it: 3 samples per side instead of 5, and a busy Mac
+instead of a load below the core count. "Noise" below means within the
+spread of 3 samples taken under load; it is weaker evidence than it reads.
+One build (commit `58b9f86`, then `4a7463c` for the second developer
 round), the governor off (`SYDORA_GOVERNOR=off`, the rollback path, which
 runs the previous code) against on, runs interleaved off/on, 3 samples each,
 compared with `sydora/dev/perf-compare.py` (samples from
@@ -180,7 +183,9 @@ latency (UI p95 17.0 → 20.0 ms) although the governor took no action
 there: its 30 s round read every process's rusage and path on the main
 thread. Since `4a7463c` that measurement runs off the main thread; the
 round's main-thread part takes 1.4 ms p50, 2.9 ms max, and the developer
-gate shows no regression (table above). The *ai* interactive regression is
+gate shows no regression (table above). The *ai* interactive regression,
+accepted by the owner on 2026-12-08 and recorded as `exceeded` in
+`sydora/perf/budgets.json` (`workspace_switch_interactive_p95_ms`), is
 the price of reclaiming: a space switch that lands on a hibernated or
 recently restored page waits for it to load; the interface itself (UI
 column) is not slower. One base developer run of the first round was lost

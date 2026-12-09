@@ -16,7 +16,7 @@ the Mac or iPhone that shared something can change it.
    choose **Space teilen …**.
 2. The window shows the name and how many bookmarks it holds. Choose:
    - **Aktuell halten** (keep up to date): on for a live link that follows
-     your changes, off for a snapshot. It is on at first; OpenArch remembers
+     your changes, off for a snapshot. It is on at first; Sydora remembers
      your last choice.
    - **Mit Passwort schützen**: a password of at least four characters,
      asked for before the link opens.
@@ -24,7 +24,7 @@ the Mac or iPhone that shared something can change it.
 
 You get a QR code, the link, **Link kopieren** and **Senden …** for the
 usual macOS sharing. When a share holds too many bookmarks for a QR code,
-OpenArch says so; send the link instead.
+Sydora says so; send the link instead.
 
 A folder you share or follow carries a small two-person mark in the sidebar.
 
@@ -43,7 +43,7 @@ Agent chats are not shared. Whoever opens a share gets its `http` and
 
 | | **Aktuell halten** on (live) | **Aktuell halten** off (snapshot) |
 | --- | --- | --- |
-| Where the bookmarks are | Encrypted on the relay, `share.openarch.app` | Encrypted inside the link itself |
+| Where the bookmarks are | Encrypted on the relay, `shtrl.ink` | Encrypted inside the link itself |
 | Your later changes | Reach everyone who added it | Do not reach anyone |
 | Server involved | Yes, it only sees encrypted data | No |
 | Good for | Your iPhone, a team folder | A few links in a chat or by AirDrop |
@@ -75,15 +75,15 @@ On the Mac, any of these opens the window **Geteilte Lesezeichen**:
   on the clipboard, or ask for one.
 - pasting the link into the command bar (<kbd>⌘T</kbd>) and pressing
   <kbd>↩</kbd>
-- clicking the link in another app, when OpenArch is your
+- clicking the link in another app, when Sydora is your
   [default browser](/browsing/links/)
-- an `openarch://share#…` link, as the web page's **Open in OpenArch** button
+- an `sydora://share#…` link, as the web page's **Open in Sydora** button
   makes
 
-If the share has a password, OpenArch asks for it first. Then the window
+If the share has a password, Sydora asks for it first. Then the window
 shows what the share holds. Under **Hinzufügen als** (add as), choose
 **Ordner im aktuellen Space** (a folder in the current space) or **Eigener
-Space** (a space of its own); OpenArch suggests what was shared. A new space
+Space** (a space of its own); Sydora suggests what was shared. A new space
 takes the shared space's color (or a color no other space has) and the
 current space's profile.
 
@@ -97,12 +97,12 @@ For a live share there are two buttons:
 A snapshot has a single **Hinzufügen** button.
 
 On the iPhone and iPad, use **Code scannen** or **Geteilten Link einfügen**;
-see [OpenArch for iPhone and iPad](/iphone-ipad/).
+see [Sydora for iPhone and iPad](/iphone-ipad/).
 
 ## Following a share
 
 A followed folder or space checks for changes every five minutes while
-OpenArch runs. To check now, right-click the folder and choose **Geteilten
+Sydora runs. To check now, right-click the folder and choose **Geteilten
 Ordner jetzt aktualisieren**, or use **Geteilten Space jetzt aktualisieren**
 in the space's **…** menu, or **Jetzt aktualisieren** in **Settings › Teilen**.
 
@@ -114,11 +114,11 @@ in the space's **…** menu, or **Jetzt aktualisieren** in **Settings › Teilen
 - When the owner ends the share, yours stays with the last state, and
   **Settings › Teilen** says **Vom Besitzer beendet**.
 
-## Without OpenArch
+## Without Sydora
 
-A link opens in any browser at `openarch.app/s/`. The page decrypts the
+A link opens in any browser at `shtrl.ink/s/`. The page decrypts the
 bookmarks in the browser and lists them as links, asks for the password if
-there is one, and offers **Open in OpenArch**. The key never leaves the
+there is one, and offers **Open in Sydora**. The key never leaves the
 browser; [How sharing works](/sharing/how-it-works/) explains why.
 
 ## Settings › Teilen
@@ -129,6 +129,6 @@ browser; [How sharing works](/sharing/how-it-works/) explains why.
   each with **Nicht mehr folgen**, and has **Geteilten Link öffnen …** and
   **Jetzt aktualisieren**.
 - **Teilen-Server** sets the relay for new live shares. Leave it empty for
-  `share.openarch.app`. A company can run its own; links made with it name
+  `shtrl.ink`. A company can run its own; links made with it name
   that relay, so the people they go to need nothing set up. See
   [How sharing works](/sharing/how-it-works/#your-own-relay).

@@ -65,6 +65,6 @@
   "migration": {
     "key": "appIconTheme",
     "legacyKey": "appIcon",
-    "note": "see AppIconStyle.retired in App/Sources/OpenArch/Model/AppIcons.swift"
+    "note": "see AppIconStyle.retired in App/Sources/Sydora/Model/AppIcons.swift"
   }
 }

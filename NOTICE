@@ -1,35 +1,36 @@
-OpenArch
-Copyright (c) 2026 Dominik Pfaffenbauer
+Sydora
+Copyright (c) 2026 Kembec
 
-Licensed under the MIT License (see LICENSE).
+Licensed under the MIT License (see LICENSE, which also carries the
+copyright notice of the code Sydora started from).
 
-OpenArch includes code adapted from other projects, under their own licences:
+Sydora includes code adapted from other projects, under their own licences:
 
 - Airc (https://github.com/red545/airc), Copyright 2026 The Airc Authors,
   Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
-  - App/Sources/OpenArch/Browser/ShortTitles.swift adapts Airc's Tidy Titles
+  - App/Sources/Sydora/Browser/ShortTitles.swift adapts Airc's Tidy Titles
     (packages/AircKit/Sources/AircKit/AI/TidyTitles.swift and
     apps/browser/Sources/Airc/AI/AppleIntelligence.swift, commit 88fb3dd):
     the title rules, the prompt, the request queue with its timeout and the
-    Foundation Models call. Changed for OpenArch.
-  - App/Sources/OpenArch/Model/SafeStorage.swift: taking over the keychain
-    item "OpenArch Safe Storage" (a copy that is read back before the old item
+    Foundation Models call. Changed for Sydora.
+  - App/Sources/Sydora/Model/SafeStorage.swift: taking over the keychain
+    item "Sydora Safe Storage" (a copy that is read back before the old item
     is deleted, and put back after an interrupted take-over) follows Airc's
     apps/browser/Sources/Airc/App/SafeStorageKey.swift.
 
 - Ardia (https://github.com/ardia-browser/ardia), Copyright 2026 Mantra Patel,
   Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0): Ardia's
-  FairPlay bridges (commit 8a07d45). Changed for OpenArch.
-  - Spotify's music. App/Sources/OpenArchFairPlay/main.swift adapts
+  FairPlay bridges (commit 8a07d45). Changed for Sydora.
+  - Spotify's music. App/Sources/SydoraFairPlay/main.swift adapts
     packages/ardiacore/fairplay/main.swift: the helper process with Apple's
     player, the key requests and Now Playing.
-    App/Resources/BuiltinExtensions/openarch/fairplay.js adapts the FairPlay
+    App/Resources/BuiltinExtensions/sydora/fairplay.js adapts the FairPlay
     part of packages/ardiacore/ios/page_script.js: the key system offered to
     the page, the media element's answers and the playlist's hand-over.
-    App/Sources/OpenArch/Browser/FairPlay.swift follows
+    App/Sources/Sydora/Browser/FairPlay.swift follows
     packages/ardiacore/ios/ArdiaFairPlay.mm: what a page may send, the
     helper's messages and its life cycle.
-  - Netflix's and Disney+'s video. App/Sources/OpenArchProtectedVideo
+  - Netflix's and Disney+'s video. App/Sources/SydoraProtectedVideo
     adapts packages/ardiacore/ios: ArdiaProtectedVideo.mm,
     ArdiaProtectedVideoInternal.h, ArdiaProtectedVideoMedia.mm,
     ArdiaPVSession*.mm (the sample-buffer player, its keys, buffers and
@@ -38,15 +39,15 @@ OpenArch includes code adapted from other projects, under their own licences:
     ArdiaSystemPictureInPicture.mm.
     App/Resources/ProtectedVideo/video_mirror.js is
     packages/ardiacore/ios/video_mirror.js, unchanged.
-    App/Resources/BuiltinExtensions/openarch/protected-video.js adapts
+    App/Resources/BuiltinExtensions/sydora/protected-video.js adapts
     page_script.js: its protected video bridge and its video mirror.
     App/Resources/OptionalExtensions/safari-user-agent adapts
     packages/ardiacore/extensions/protected-video-ua.
 
 - Cra (https://github.com/VictorKildahl/cra), MIT License:
-  App/Sources/OpenArch/Model/ProtectedMedia.swift (the list of streaming
+  App/Sources/Sydora/Model/ProtectedMedia.swift (the list of streaming
   services and its rules) and parts of
-  App/Sources/OpenArch/Browser/WebKitPage.swift (Safari's product token, the
+  App/Sources/Sydora/Browser/WebKitPage.swift (Safari's product token, the
   DevTools methods a WebKit page answers itself, the page mute, Web
   Inspector, the picture-in-picture preference, the find count and the
   WebKit store identifiers).

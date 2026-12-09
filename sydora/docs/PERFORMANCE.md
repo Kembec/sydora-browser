@@ -1,6 +1,6 @@
 # Performance
 
-What Sydora changes over OpenArch to stay fast in long sessions, with how
+What Sydora changed from the code it started from to stay fast in long sessions, with how
 each change was measured. Add to this file with every `perf:` commit.
 
 ## Measured on 2026-12-08
@@ -29,7 +29,7 @@ building it took 15.7 s and the file grew from 30 MB to 162 MB.
 |---|---|
 | **Library.json saved in the background**: the throttled save (now at most every 2 s, was 1 s) encodes and writes on a serial queue; saves at quit, import and backup stay synchronous and wait for it. No more pretty-printing. | A page whose title counts up (unread mail, timers) caused a ~215 KB JSON encode and atomic write on the main thread every second. |
 | **Favicons**: PNG encoding and writing moved off the main thread, identical files not rewritten, disk misses remembered, and only a host's *first* icon invalidates views. | Every favicon change (badges, counters) used to re-render the whole sidebar and command bar and convert TIFF→PNG on the main thread. |
-| **Memory pressure**: on macOS's warning, background tabs idle for 15 min go to sleep (if tab sleeping is on); on critical, every background tab idle for 1 min. With the resource governor on (the default) these two rules are kept as its age rule, and pressure also lowers its memory budget (30 % → 20 % → 10 % of RAM) and narrows background loads; see [RESOURCE-GOVERNOR.md](RESOURCE-GOVERNOR.md). With it off, exactly the rules above. | OpenArch only slept tabs on a 60 s timer after Settings' delay (default 120 min). |
+| **Memory pressure**: on macOS's warning, background tabs idle for 15 min go to sleep (if tab sleeping is on); on critical, every background tab idle for 1 min. With the resource governor on (the default) these two rules are kept as its age rule, and pressure also lowers its memory budget (30 % → 20 % → 10 % of RAM) and narrows background loads; see [RESOURCE-GOVERNOR.md](RESOURCE-GOVERNOR.md). With it off, exactly the rules above. | Before, tabs only slept on a 60 s timer after Settings' delay (default 120 min). |
 | Download spinner limited to 30 fps. | `TimelineView(.animation)` ran at the display's full rate. |
 
 ## Library.json read once at launch (2026-12-08)
@@ -255,11 +255,15 @@ Tab-switcher pictures are bounded (128 MB), before unbounded. Not met: the
 30 % reduction without pressure on a large Mac (by design the governor does
 not reclaim under budget); not run: 24 h.
 
-Regression gate (3 samples each, governor off vs on, `perf-compare.py`):
+Regression gate, short of the constitution's (3 samples each instead of
+5, under load; governor off vs on, `perf-compare.py`):
 memory at the end −18 % (power) and −17 % (ai), idle CPU −28 % (power);
 interface switch latency within noise in all three scenarios; one
 regression: page-interactive after a switch in *ai*, 101 → 128 ms p95
-(pages that were hibernated reload). A first round found the governor's
+(pages that were hibernated reload), accepted by the owner as the cost of
+hibernation and recorded as `exceeded` in `sydora/perf/budgets.json`;
+the follow-up is waking the next space's top page on switch intent. A
+first round found the governor's
 measurement on the main thread slowing switches; fixed (off the main
 thread, the round's main-thread part 1.4 ms p50) and verified by a second
 round. Details: [BENCHMARKS.md](BENCHMARKS.md#regression-gate-same-day-later).

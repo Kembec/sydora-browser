@@ -1,4 +1,4 @@
-// The vectors in Shared/Tests/OpenArchSharedTests/Vectors.swift open here,
+// The vectors in Shared/Tests/SydoraSharedTests/Vectors.swift open here,
 // and their keys are the ones make-vectors.mjs says they are. (The bytes
 // themselves are not compared: another zlib may compress differently.)
 import assert from "node:assert/strict";

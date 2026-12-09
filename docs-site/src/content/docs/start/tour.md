@@ -1,15 +1,15 @@
 ---
 title: "A first tour"
-description: "Ten minutes through OpenArch's window: the sidebar, spaces, the command bar, split view and the library."
+description: "Ten minutes through Sydora's window: the sidebar, spaces, the command bar, split view and the library."
 ---
 
-OpenArch has no tab strip and no toolbar. The sidebar on the left holds your tabs, and the page takes the rest of the window. This tour walks through it from top to bottom. Each step links to the page with the details.
+Sydora has no tab strip and no toolbar. The sidebar on the left holds your tabs, and the page takes the rest of the window. This tour walks through it from top to bottom. Each step links to the page with the details.
 
 It starts where [the first launch](/start/install/#the-first-launch) leaves you: in the browser window, with your spaces from Arc or one empty space. The first launch's steps are always there again under **Settings › Allgemein › Einführung › Erneut zeigen**.
 
 ## 1. Open something with the command bar
 
-Press <kbd>⌘T</kbd>. The command bar opens over the page. Type an address, a search, or part of the name of a tab you have open. It completes addresses as you type, finds open tabs, pinned tabs, history and archived tabs, and lists OpenArch's commands. Press <kbd>↩</kbd> to open the first row.
+Press <kbd>⌘T</kbd>. The command bar opens over the page. Type an address, a search, or part of the name of a tab you have open. It completes addresses as you type, finds open tabs, pinned tabs, history and archived tabs, and lists Sydora's commands. Press <kbd>↩</kbd> to open the first row.
 
 Try "new doc": the first row goes straight to a new Google Doc.
 
@@ -53,7 +53,7 @@ More in [Library and downloads](/browsing/library/).
 
 - **Allgemein**: the default browser, the search engine, how the sidebar looks, and when tabs sleep and go to the archive.
 - **Profile**: the profiles your spaces can use.
-- **KI**: OpenArch's AI features. They run Claude Code on your Mac; see [How OpenArch talks to Claude](/ai/how-it-works/).
+- **KI**: Sydora's AI features. They run Claude Code on your Mac; see [How Sydora talks to Claude](/ai/how-it-works/).
 - **Tastatur**: every shortcut, and your own.
 
 The full list is in [Settings](/reference/settings/).

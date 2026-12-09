@@ -1,11 +1,11 @@
 // Results go into data-* attributes on <html>: the page's main world can read
 // them, so the self-test can collect them with plain JavaScript.
 const root = document.documentElement;
-root.dataset.openarchProbe = 'running';
+root.dataset.sydoraProbe = 'running';
 console.log('[probe] content script running on ' + location.href);
 
 const badge = document.createElement('div');
-badge.textContent = 'OpenArch Probe: Content Script aktiv';
+badge.textContent = 'Sydora Probe: Content Script aktiv';
 badge.style.cssText =
   'position:fixed;right:12px;bottom:12px;z-index:2147483647;padding:6px 10px;' +
   'font:12px -apple-system,sans-serif;color:#fff;background:#6d4aff;border-radius:6px;';
@@ -13,7 +13,7 @@ document.body.append(badge);
 
 const results = {};
 const publish = () => {
-  root.dataset.openarchProbeChecks = JSON.stringify(results);
+  root.dataset.sydoraProbeChecks = JSON.stringify(results);
 };
 
 function withTimeout(promise, ms) {
@@ -37,7 +37,7 @@ for (const check of ['ping', 'storage', 'tabs', 'sender']) {
 
 // Same origin and the same 404 path shape; only the first matches the
 // extension's block rule.
-for (const [key, path] of [['blocked', 'openarch-probe-blocked'], ['control', 'openarch-probe-allowed']]) {
+for (const [key, path] of [['blocked', 'sydora-probe-blocked'], ['control', 'sydora-probe-allowed']]) {
   fetch(location.origin + '/' + path)
     .then((response) => {
       results['dnr_' + key] = 'not blocked (HTTP ' + response.status + ')';
@@ -49,10 +49,10 @@ for (const [key, path] of [['blocked', 'openarch-probe-blocked'], ['control', 'o
 }
 publish();
 
-// The self-test asks again later (postMessage 'openarch-probe-active'):
+// The self-test asks again later (postMessage 'sydora-probe-active'):
 // whether this page is the active tab now.
 window.addEventListener('message', (event) => {
-  if (event.source !== window || event.data !== 'openarch-probe-active') {
+  if (event.source !== window || event.data !== 'sydora-probe-active') {
     return;
   }
   withTimeout(chrome.runtime.sendMessage({ check: 'active' }), 2500).then((reply) => {

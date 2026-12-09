@@ -1,6 +1,6 @@
-# Writing the OpenArch docs
+# Writing the Sydora docs
 
-The site at docs.openarch.app is built from `src/content/docs/` with
+The site at docs.sydora.kembec.com is built from `src/content/docs/` with
 [Starlight](https://starlight.astro.build). Every page is Markdown; the
 sidebar's order is set in `astro.config.mjs`.
 
@@ -19,16 +19,16 @@ npm run build      # dist/, as deployed
 - **Say what it does, then how to use it, then the details.** Every page
   opens with one or two sentences on what the feature is and why you would
   use it. Then the steps. Then settings, limits and what to know.
-- **Only what OpenArch does today.** Every claim is checked against the
+- **Only what Sydora does today.** Every claim is checked against the
   code. No plans, no "coming soon", no guesses. If something is unclear,
   leave it out.
 - **No marketing.** No "powerful", "seamless", "simply". Arc may be named
-  where OpenArch does something the way Arc did, since many readers come
+  where Sydora does something the way Arc did, since many readers come
   from it.
 
-## OpenArch's own words
+## Sydora's own words
 
-OpenArch's menus and settings are in German. Write them exactly as the app
+Sydora's menus and settings are in German. Write them exactly as the app
 shows them, in bold, with the path joined by ›:
 
 - **Settings › Allgemein › Sidebar** (the settings window is ⌘, — call it

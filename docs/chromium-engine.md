@@ -2,7 +2,7 @@
 
 Sydora runs on Chrome's own framework (`//chrome:chrome_framework`) with a
 layer of Sydora's code compiled in. The Swift app talks to it through the
-bridge, `App/Sources/OpenArchCore/include` (`OACEngine`, `OACPane`,
+bridge, `App/Sources/SydoraCore/include` (`OACEngine`, `OACPane`,
 `OACProfile`, `OACPage`); the layer implements those headers. The Chrome
 version is pinned in `engine/chromium/VERSION`.
 
@@ -20,8 +20,8 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   screen (the active tab, split panes, Peek, Little Sydora). All tabs in
   one window: 20 light tabs take ~630 MB (browser 101, GPU 75, renderers
   430, other 22; `scripts/memory-bench.sh`).
-- **The layer** (`engine/chromium/openarch`, copied into the tree as
-  `//openarch`): `OpenArchEngineMain` (sets the hooks, runs `ChromeMain`) and
+- **The layer** (`engine/chromium/sydora`, copied into the tree as
+  `//sydora`): `SydoraEngineMain` (sets the hooks, runs `ChromeMain`) and
   the bridge's Objective-C classes, exported from the framework.
 - **Hooks** (`engine/chromium/apply.sh`, `engine/chromium/hooks`), small
   edits to Chrome's code:
@@ -40,8 +40,8 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
     taking Sydora's pages;
   - the keychain item's name configurable at run time ("Sydora Safe
     Storage");
-  - the framework exports `OpenArchEngineMain` and the bridge's classes;
-    `chrome_dll` links `//openarch:core`.
+  - the framework exports `SydoraEngineMain` and the bridge's classes;
+    `chrome_dll` links `//sydora:core`.
 
 ## What the layer does
 
@@ -107,7 +107,7 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   counts only for a page on screen in the key window; a page never shown has
   no size until it is given one.
 - `LOG(WARNING)` doesn't reach stderr without `--enable-logging`;
-  `OPENARCH_DEBUG_PAGES=1` logs page calls at ERROR.
+  `SYDORA_DEBUG_PAGES=1` logs page calls at ERROR.
 - Xcode 26 and later need the Metal Toolchain component for ANGLE
   (`xcodebuild -downloadComponent MetalToolchain`).
 - A new tag fetches only itself (`git fetch --depth=1` of the tag, then
@@ -118,9 +118,9 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
 
 - **Locally**: `scripts/build-chromium.sh` checks out the tag in
   `engine/chromium/VERSION` (~1 h and ~35 GB the first time), applies the
-  layer, writes `out/OpenArch/args.gn` and builds `chrome` (~2.5 h on an M2
+  layer, writes `out/Sydora/args.gn` and builds `chrome` (~2.5 h on an M2
   Max the first time, minutes after a change to the layer). `App/build.sh`
-  then uses `~/chromium/src/out/OpenArch/Chromium.app`.
+  then uses `~/chromium/src/out/Sydora/Chromium.app`.
 - **CI**: `.github/workflows/chromium-engine.yml` builds the engine on
   GitHub's Macs (`scripts/chromium-engine-ci.sh`): an official build
   (ThinLTO, PGO, H.264/AAC; ninja instead of siso, so a job can stop and the
@@ -133,7 +133,7 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   a pull request that changes them starts a build; one already published is
   not built again. `build.yml` needs the release for its key, so a pull
   request that changes the layer is mergeable once its engine is built.
-- `App/build.sh` takes `OPENARCH_ENGINE_APP`, else a local build in
+- `App/build.sh` takes `SYDORA_ENGINE_APP`, else a local build in
   `~/chromium`, else downloads the release for its version and key into
   `Vendor/engine`.
 - Updating Chrome: the Chromium update protocol in `sydora/docs/ENGINE.md`

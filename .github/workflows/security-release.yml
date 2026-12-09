@@ -7,7 +7,7 @@ name: Security release
 # or Critical in between (scripts/security-release.sh, from the Chrome
 # Releases blog), main is tagged with the next patch version (v0.5.0 ->
 # v0.5.1). build.yml builds, notarizes and publishes that tag as the Stable
-# release, which every OpenArch on the Stable channel installs.
+# release, which every Sydora on the Stable channel installs.
 #
 # The release is made here first, as a pre-release with the CVEs as its
 # notes (GitHub adds the pull requests since the previous tag); the Stable
@@ -66,10 +66,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "OpenArch ${TAG#v}: security update" HEAD
+          git tag -a "$TAG" -m "Sydora ${TAG#v}: security update" HEAD
           git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG"
           gh release create "$TAG" --verify-tag --prerelease --latest=false \
-            --title "OpenArch ${TAG#v}" --notes-file "$NOTES" \
+            --title "Sydora ${TAG#v}" --notes-file "$NOTES" \
             --generate-notes --notes-start-tag "$PREVIOUS"
           gh workflow run build.yml --ref "$TAG"
           echo "::notice::Tagged $TAG and started build.yml on it, which publishes it"
