@@ -77,6 +77,7 @@ repository's changes into it, is described in
 | `sydora/dev/doctor.sh` | Toolchain and environment check, with the fix for each problem. |
 | `sydora/dev/run.sh [args]` | Build (debug) and run with its own data folder, never your daily profile. `--fresh` starts empty. |
 | `sydora/dev/selftest.sh [--import-test …]` | Runs the app's self-test and prints failures; exit code for CI. `--governor-test`: the resource governor. |
+| `sydora/dev/gate.sh` | The fast quality gate: every deterministic, focus-free self-test suite (what CI requires). See `sydora/docs/QUALITY.md`. |
 | `sydora/dev/check-public.sh` | Scans the tree for secrets and personal data before a push (also in CI). |
 | `sydora/dev/install-hooks.sh` | Installs the pre-push hook that runs `check-public.sh`. |
 | `sydora/dev/resource-bench.sh` | Resource benchmark in everyday conditions: scenarios of 50–500 tabs in 3–20 spaces; footprint per process type, CPU, swap, latencies (p50/p95/p99) of tab and space switches and restores ([BENCHMARKS.md](sydora/docs/BENCHMARKS.md)). |

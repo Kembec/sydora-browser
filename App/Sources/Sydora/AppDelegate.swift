@@ -40,6 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var settingsWindow: NSWindow?
     private var pendingURLs: [String] = []
     private var test: SelfTest?
+    /// Sydora: when the launch finished restoring the session; until a
+    /// short grace after it, external tabs may be a restored Chromium
+    /// session (ExternalOpenPolicy).
+    private var sessionRestoredAt: Date?
 
     init(selfTest: Bool) {
         self.selfTest = selfTest
@@ -141,16 +145,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             BoostStore.shared.onChange = { [weak self] boost in
                 for browser in self?.browsers ?? [] { browser.applyBoost(boost) }
             }
+            // Sydora: tabs Chrome or an extension opens by themselves keep
+            // their profile (ExternalOpenPolicy). Engines with the context
+            // bridge say which profile opened them; older engines give the
+            // address only, and the selector is missing there.
             OACPane.externalTabHandler = { [weak self] url in
                 MainActor.assumeIsolated {
-                    guard let browser = self?.mainBrowser else { return }
-                    // Sydora: a tab Chrome or an extension opens at an
-                    // address that is already open selects that tab instead
-                    // of adding a copy (as a restored session did).
-                    if let open = browser.allTabs.first(where: { $0.currentURL == url }) {
-                        browser.select(open)
-                    } else {
-                        _ = browser.openInNewTab(url)
+                    self?.openExternalTab(ExternalOpenRequest(url: url, source: .unknown))
+                }
+            }
+            if AppDelegate.engineHasExternalTabContext {
+                OACPane.externalTabContextHandler = { [weak self] url, profileDirectory, isPrivate in
+                    MainActor.assumeIsolated {
+                        let source: ExternalOpenRequest.Source = isPrivate ? .privateProfile : .profile(profileDirectory)
+                        self?.openExternalTab(ExternalOpenRequest(url: url, source: source))
                     }
                 }
             }
@@ -196,6 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 browser.restoreSession()
                 restoreSeparateWindows(from: browser)
+                sessionRestoredAt = Date()
                 // The main window stays in front of the windows that came back.
                 if !onboarding { browser.window?.makeKeyAndOrderFront(nil) }
                 for url in pendingURLs { openExternal(url) }
@@ -441,6 +450,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         for url in strings { openExternal(url) }
+    }
+
+    /// Sydora: whether the engine binary has the context bridge
+    /// (OACPane.externalTabContextHandler). Engines built before it don't,
+    /// and setting the property there would crash.
+    static var engineHasExternalTabContext: Bool {
+        (OACPane.self as AnyObject).responds(to: NSSelectorFromString("setExternalTabContextHandler:"))
+    }
+
+    /// Sydora: a tab Chrome or an extension opened by itself, placed by
+    /// ExternalOpenPolicy (never in another profile's space).
+    /// |restoring| overrides the launch window (self-test).
+    func openExternalTab(_ request: ExternalOpenRequest, restoring: Bool? = nil) {
+        guard let browser = mainBrowser else { return }
+        let restoring = restoring ?? ExternalOpenPolicy.isRestoring(restoredAt: sessionRestoredAt)
+        switch ExternalOpenPolicy.decide(request, library: library, current: browser.state.space, restoring: restoring) {
+        case .select(let open):
+            browser.select(open)
+        case .open(let space) where space === browser.state.space:
+            browser.openInNewTab(request.url, in: space)
+        case .open(let space):
+            // Its own profile's space, in the background: switching spaces
+            // under the user because an extension opened a page would lose
+            // their place.
+            let tab = browser.openInNewTab(request.url, in: space, select: false)
+            browser.showToast(L("In „%@“ geöffnet", space.name), symbol: "plus.square.on.square",
+                              action: ToastAction(title: L("Zeigen")) { [weak browser, weak tab] in
+                                  guard let browser, let tab, browser.library.item(id: tab.id) != nil else { return }
+                                  browser.select(tab)
+                              })
+        case .refuse(.restoredElsewhere):
+            // Already open in another space: neither a copy here (with this
+            // space's profile) nor a guess at which space meant it.
+            log("restored external tab already open in another space; not copied")
+        case .refuse(.privateSource):
+            // Never into the library: it would be saved and reopened with a
+            // normal profile.
+            log("external tab from a private profile not adopted")
+        case .refuse(.noSpaceForProfile(let profile)):
+            log("external tab from profile \(profile) not opened: no space uses it")
+            browser.showToast(L("Eine Erweiterung wollte eine Seite in einem Profil öffnen, das kein Space verwendet."),
+                              symbol: "exclamationmark.triangle", closable: true)
+        }
     }
 
     /// A link from another app: a matching link rule decides the space,

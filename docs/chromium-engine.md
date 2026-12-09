@@ -75,7 +75,11 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   (`CreatePopupHost`, an `ExtensionView` of Sydora's, 25×25 to 800×600);
   side panels (`openPanelOnActionClick`) right of the page, 360 pt.
 - Tabs Chrome opens by itself (View Source, `chrome.tabs.create`) go to
-  `OACPane.externalTabHandler` and close in Chrome.
+  `OACPane.externalTabHandler` and close in Chrome. Sydora: with
+  `externalTabContextHandler` set, they go there instead, with the profile
+  they were opened in (directory name, or private), so the app keeps them in
+  that profile's space (`ExternalOpenPolicy`). Engines built before it lack
+  the selector; the app checks `respondsToSelector:` first.
 - Pictures of hidden tabs for the tab switcher: a capturer count, the view
   lent to the window underneath for the moment.
 - A tab's history for the page that takes its place (`sessionState`,

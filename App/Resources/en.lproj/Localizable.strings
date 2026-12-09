@@ -1094,6 +1094,10 @@
 "Sydora fragt Google nicht, welches Konto hier angemeldet ist." = "Sydora doesn’t ask Google which account is signed in here.";
 "Vergessen" = "Forget";
 
+/* Sydora: tabs opened by Chromium or extensions (ExternalOpenPolicy) */
+"In „%@“ geöffnet" = "Opened in “%@”";
+"Eine Erweiterung wollte eine Seite in einem Profil öffnen, das kein Space verwendet." = "An extension tried to open a page in a profile that no space uses.";
+
 /* Sydora: security (SafeStorage, AI control) */
 "Sydora konnte deine Daten nicht mit dem Schlüsselbund schützen." = "Sydora could not protect your data with the keychain.";
 "Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet Sydora sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal." = "Your passwords and logins are to be encrypted with the key “%@” from your login keychain. That did not work (%@); your data is unchanged. Sydora does not open it without this protection. Check that there is enough free disk space and try again.";

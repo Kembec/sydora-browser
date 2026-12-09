@@ -6,11 +6,12 @@
 #   pin, leak check, and the distribution-guard tests (a personal build can
 #   never publish to a public repository or replace another distribution).
 # - build: every push to main, PRs and manual runs (public repository:
-#   standard runners cost nothing). Ad-hoc signed; the Arc-import self-test
-#   gates it: migration, per-profile isolation (separate user-data folders,
-#   re-encrypted cookies), Library.json persistence across a restart.
-#   The performance gate's deterministic part runs here too (integration
-#   core unit tests, the Live Folders self-test, the budget manifest);
+#   standard runners cost nothing). Ad-hoc signed; the fast quality gate
+#   (sydora/dev/gate.sh, tier 1 of sydora/docs/QUALITY.md) gates it: the
+#   deterministic, focus-free self-test suites (migration, per-profile
+#   isolation, Library.json across a restart, tab identity per profile,
+#   Live Folders lifecycle). The performance gate's deterministic part runs
+#   here too (integration core unit tests, the budget manifest);
 #   quantitative benchmarks run on a reference Mac, never on shared runners
 #   (sydora/docs/PERFORMANCE-CONSTITUTION.md).
 #   The privacy regression gate runs here too: its deterministic tools in
@@ -79,10 +80,9 @@ jobs:
           SIGN_IDENTITY: "-"
           GH_TOKEN: ${{ github.token }}
         run: CONFIG=release App/build.sh
-      - name: Import self-test
-        run: TIMEOUT=300 sydora/dev/selftest.sh --import-test
-      - name: Live Folders self-test (lifecycle, sharing, limits; fake GitHub)
-        run: TIMEOUT=180 sydora/dev/selftest.sh --livefolders-test
+      - name: Fast quality gate (deterministic self-test suites, sydora/docs/QUALITY.md)
+        # Import, identity and Live Folders suites (sydora/dev/gate.sh --list).
+        run: TIMEOUT=300 sydora/dev/gate.sh
       - name: Privacy regression gate (real traffic, local server, net log)
         # Clean install and restart: every host Chromium contacted must be in
         # sydora/security/egress.json, and text typed in the command bar but
