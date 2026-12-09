@@ -42,6 +42,11 @@ final class SelfTest {
             memoryBench(urlFile: CommandLine.arguments[index + 1])
             return
         }
+        // Sydora: the resource benchmark (SelfTestResourceBench.swift).
+        if let index = CommandLine.arguments.firstIndex(of: "--resource-bench"), index + 1 < CommandLine.arguments.count {
+            resourceBench(scenarioName: CommandLine.arguments[index + 1])
+            return
+        }
         if let index = CommandLine.arguments.firstIndex(of: "--show"), index + 1 < CommandLine.arguments.count {
             // Just one tab with this page, for driving OpenArch from outside.
             library.replace(with: LibraryData(
@@ -146,6 +151,18 @@ final class SelfTest {
                     Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
                     KeychainSelfTest.report(phase: KeychainSelfTest.phase, failures: self.failures.count)
                     Self.quit()
+                }
+            }
+            return
+        }
+        // Sydora: --governor-test, only the resource governor (SelfTestGovernor.swift).
+        if CommandLine.arguments.contains("--governor-test") {
+            populate()
+            after(0.5) { self.selectToday() }
+            after(3) {
+                self.governorFeatures {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
                 }
             }
             return

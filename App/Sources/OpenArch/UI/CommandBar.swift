@@ -1,5 +1,6 @@
 import AppKit
 import SydoraIntegrations
+import SydoraRuntime
 import Observation
 import OpenArchCore
 import OpenArchLocalization
@@ -582,7 +583,10 @@ final class CommandBarModel {
         if let active, active.kind == .tab {
             var tabCommands: [Command] = [
                 ("URL kopieren", "link", #selector(AppDelegate.copyURL(_:)), { browser.copyURL() }),
-                ("Entwicklertools", "hammer", #selector(AppDelegate.devTools(_:)), { active.pane?.showDevTools() }),
+                ("Entwicklertools", "hammer", #selector(AppDelegate.devTools(_:)), {
+                    ResourceGovernor.shared.hold(active, owner: "devtools", reason: .devtools, for: 30 * 60)  // Sydora
+                    active.pane?.showDevTools()
+                }),
                 ("Neu laden", "arrow.clockwise", #selector(AppDelegate.reload(_:)), { active.pane?.reload() }),
                 ("Tab duplizieren", "plus.square.on.square", nil, { browser.duplicate(active) }),
                 ("Boost bearbeiten", "paintbrush", #selector(AppDelegate.editBoost(_:)), { browser.editBoost() }),

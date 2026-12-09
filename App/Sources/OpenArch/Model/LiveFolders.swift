@@ -95,7 +95,7 @@ final class LiveFolders {
     /// profile, this run only. A space moved to another profile is due at once.
     private var refreshedAt: [UUID: (date: Date, identity: String)] = [:]
     private var explicitOperations = 0
-    private var pressure = PressureLevel.normal
+    private(set) var pressure = PressureLevel.normal
     private var pressureAt = Date.distantPast
     private var observing = false
 

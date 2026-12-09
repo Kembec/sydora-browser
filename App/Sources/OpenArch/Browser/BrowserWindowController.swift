@@ -2,6 +2,7 @@ import AppKit
 import OpenArchCore
 import OpenArchLocalization
 import SwiftUI
+import SydoraRuntime
 
 /// One browser window: the sidebar on the left (or on the right, Settings ›
 /// Allgemein › Sidebar) and, beside it, the content area where the active
@@ -183,7 +184,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         archiveTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.archiveInactiveTabs()
-                self?.sleepInactiveTabs()
+                // Sydora: with the resource governor on, it decides when
+                // tabs sleep (ResourceGovernor.swift), for every window.
+                if !ResourceGovernor.shared.isEnabled { self?.sleepInactiveTabs() }
             }
         }
     }
@@ -907,11 +910,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         // An agent chat shows instead of any page.
         let tabs = item.kind == .agent ? [] : (item.split?.children ?? [item])
         for old in visibleTabs where !tabs.contains(where: { $0 === old }) {
-            TabSnapshots.capture(old)
+            if ResourceGovernor.shared.shouldPicture(old) { TabSnapshots.capture(old) }  // Sydora: not for a glance
             pictureInPictureOnLeaving(old)
             old.pane?.hide()
         }
         for tab in tabs {
+            ResourceGovernor.shared.willShow(tab)  // Sydora: thawed, counted as used
             claim(tab)
         }
         tabs.forEach(pictureInPictureOnReturning)
@@ -952,12 +956,23 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         }
     }
 
-    func loadInBackground(_ item: Item) {
+    func loadInBackground(_ item: Item, priority: LoadPriority? = nil) {
         let tabs = item.kind == .tab ? [item] : item.descendants.filter { $0.kind == .tab }
+        // Sydora: a folder's tabs and agents' loads go through the
+        // governor's queue, a few at a time (no navigation storm); one tab
+        // the user asked for loads at once, as before.
+        let priority = priority ?? (tabs.count > 1 ? .bulk : nil)
+        if let priority, ResourceGovernor.shared.queueLoads(tabs, priority: priority, in: self) { return }
         for tab in tabs where tab.pane == nil {
-            ensurePane(for: tab)
-            tab.pane?.load()
+            startBackgroundLoad(tab)
         }
+    }
+
+    /// Sydora: makes |tab|'s page and loads it without showing it.
+    func startBackgroundLoad(_ tab: Item) {
+        guard tab.pane == nil else { return }
+        ensurePane(for: tab)
+        tab.pane?.load()
     }
 
     /// Clears the content area (no tab selected).
@@ -1071,6 +1086,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             owner.release(tab)
         }
         if let pane = tab.pane {
+            ResourceGovernor.shared.pageClosed(tab, pane: pane)  // Sydora
             itemsByPane[ObjectIdentifier(pane)] = nil
             forgetFairPlay(pane)
             pane.delegate = nil
@@ -1097,6 +1113,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
 
     func switchSpace(to space: Space, restoring: Bool = true) {
         guard space !== state.space, !isStandalone else { return }
+        // Sydora: how long the switch takes (Sydora Pulse), and loads the
+        // space left only wanted speculatively are dropped.
+        let started = Date(), left = state.space
+        defer { ResourceGovernor.shared.spaceChanged(from: left, duration: Date().timeIntervalSince(started)) }
         clearSelection()
         state.space = space
         library.selectedSpaceID = space.id
@@ -1260,6 +1280,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         }
         let wasActive = state.activeItem === item
         let neighbor = wasActive ? neighbor(forClosing: item) : nil
+        ResourceGovernor.shared.closed(item)  // Sydora: its leases and queued load go
         discardPageChat(item)
         if item.role == .today {
             if !isPrivate { library.archive(item, from: homeSpace) }
