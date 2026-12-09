@@ -1,0 +1,32 @@
+[package]
+name = "sydora-privacy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+description = "Sydora Privacy Engine: filter-list lifecycle, network and cosmetic filtering over adblock-rust"
+
+# Standalone: not part of any other Cargo workspace in the repository.
+[workspace]
+
+[dependencies]
+# MPL-2.0, used unmodified as a library (docs/PRIVACY-ENGINE.md, "License").
+adblock = { version = "=0.13.6", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "css-validation"] }
+ed25519-dalek = "=3.0.0"
+sha2 = "=0.11.0"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.157"
+
+[profile.release]
+debug = false
+lto = "thin"
+codegen-units = 1
+
+[[bin]]
+name = "bench"
+path = "src/bin/bench.rs"
+
+[[bin]]
+name = "gen-corpus"
+path = "src/bin/gen_corpus.rs"
