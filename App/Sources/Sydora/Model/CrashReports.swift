@@ -202,7 +202,8 @@ final class CrashReports {
     func reportText(_ events: [Event], updater: Updater = .shared) -> String {
         let os = ProcessInfo.processInfo.operatingSystemVersion
         var lines = [
-            "Sydora \(updater.versionDescription), \(updater.channel.title) channel",
+            // English whatever the app's language: the report becomes a GitHub issue.
+            "Sydora \(updater.versionDescription(in: .english)), \(updater.channel.title) channel",
             "Chromium \(OACEngine.versionString)",
             "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
             "",
