@@ -66,6 +66,28 @@
         "ram_incremental_disabled_mb": {"target": 5, "unit": "MB", "status": "hypothesis", "evidence": "Not measured (RF-003)."},
         "extra_renderers": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "Native SwiftUI panel."}
       }
+    },
+    {
+      "id": "tab-pictures",
+      "sources": ["App/Sources/OpenArch/Browser/TabSwitcher.swift"],
+      "lifecycle": ["dormant", "active"],
+      "resources": "Screenshots of open tabs through the DevTools protocol of pages that already exist (480 px JPEG, decoded in memory); no page is created or kept alive for a picture.",
+      "initializes": "Nothing at launch; the first capture is asked for by the ⌃Tab switcher, a tab preview, or a tab switch (the tab left).",
+      "starts_work": "When one of those asks for a tab's picture.",
+      "stops_work": "When its captures answer or expire (3 s). While tabs wait for a slot, one one-shot drain is scheduled at the oldest expiry; no repeating timer.",
+      "memory": "One picture per tab item (≈2.9 MB decoded at 480 px), replaced on the next capture, dropped when the tab goes to another site; requests: at most 8 in flight, at most 32 waiting (weak references).",
+      "disk": "None: pictures are never written or logged.",
+      "cancellation": "A request stops holding its slot when it expires or its tab closes, sleeps or navigates; a picture of an older visit is dropped; a tab asked again while its capture was lost gets one more try.",
+      "pressure": "None of its own; sleeping tabs (the resource governor) are never captured.",
+      "shared_infrastructure": "Its own small gate (TabSnapshots.Requests): RequestGate is async and has no expiry for DevTools callbacks that never answer. Moving to RequestGate with a timeout is a follow-up.",
+      "essential_under_degradation": "The switcher and previews work without pictures (icon and title).",
+      "measurement": "selftest.sh --ux-test (deduplication, late pictures, retry); full self-test (switcher pictures of 8 tabs); sydora/dev/ux-bench.sh (capture time and decoded size).",
+      "budgets": {
+        "duplicate_concurrent_requests": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "--ux-test: three requests for one tab make one capture."},
+        "max_concurrent_requests": {"target": 8, "unit": "count", "status": "hypothesis", "evidence": "Limit 8 in code (the switcher's cards); peak not measured."},
+        "timers_when_dormant": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: only a one-shot drain while tabs wait; not measured."},
+        "extra_renderers": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: captures use the tab's existing page; not measured."}
+      }
     }
   ]
 }
