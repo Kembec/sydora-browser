@@ -58,7 +58,7 @@ extension SelfTest {
             self.evaluate("document.getElementById('f').value = 'a draft'; 'ok'", in: unsaved) { _ in
                 self.makeOld(tabs)
                 governor.hold(leased, owner: "selftest", reason: .test, for: 60)
-                governor.round()
+                governor.roundNow()
                 // While its probe is under way: shown, or held by an agent.
                 self.browser.select(probedThenShown, focus: false)
                 governor.hold(probedThenHeld, owner: "agent:selftest", reason: .agent, for: 60)
@@ -74,7 +74,7 @@ extension SelfTest {
                                 "each decision is logged with its reason (\(reasons))")
                     governor.releaseAll(owner: "selftest")
                     self.makeOld([leased])
-                    governor.round()
+                    governor.roundNow()
                     after(2.5) {
                         self.expect(leased.isAsleep, "once the lease is released the idle tab hibernates")
                         self.select(back: idle) {
@@ -116,7 +116,7 @@ extension SelfTest {
             let tab = tabs[0]
             self.evaluate("document.getElementById('f').value = 'kept'; 'ok'", in: tab) { _ in
                 self.makeOld([tab])
-                governor.round()
+                governor.roundNow()
                 after(0.5) {
                     self.expect(governor.isFrozen(tab) && tab.pane != nil, "an idle background page is frozen, not closed")
                     // Its 100 ms timer stands still while frozen: read the
@@ -138,7 +138,7 @@ extension SelfTest {
                                 // A lease thaws a frozen page (an agent wants it).
                                 if let shown { self.browser.select(shown, focus: false) }
                                 self.makeOld([tab])
-                                governor.round()
+                                governor.roundNow()
                                 after(1.5) {
                                     let wasFrozen = governor.isFrozen(tab)
                                     governor.hold(tab, owner: "agent:selftest", reason: .agent, for: 30)
@@ -227,7 +227,7 @@ extension SelfTest {
                 let home = self.browser.state.space
                 if let other = spaces.first(where: { $0 !== home }) { self.browser.switchSpace(to: other) }
                 self.makeOld([target])
-                governor.round()
+                governor.roundNow()
                 after(2.5) {
                     self.expect(!target.isAsleep && target.pane != nil,
                                 "the agent's page stays awake after the user switches spaces")

@@ -61,6 +61,10 @@ final class ResourceGovernor {
     private var lastRound = Date.distantPast
     private(set) var lastPlan: Plan?
     private(set) var lastFootprint: UInt64?
+    /// A round's footprint is being measured (off the main thread).
+    private var measuring = false
+    /// Main-thread time of each round's plan, in ms (the last 200).
+    private(set) var roundTimes = LatencyStats()
     /// Processes below Sydora that are not its own (agent runs: claude,
     /// node): measured and reported, but not part of the budget, since
     /// hibernating pages cannot give their memory back.
@@ -192,16 +196,47 @@ final class ResourceGovernor {
         let budget = lastPlan.map { "\($0.budget)" } ?? "?"
         return "governor=on pressure=\(pressure.level) thermal=\(thermal) lowPower=\(lowPower) footprint=\(footprint) outside=\(lastOutsideBytes >> 20)MB budget=[\(budget)] scale=\(timeScale) "
             + "leases=\(leases.heldPages(now: Date()).count) loads=\(loads.running.count)+\(loads.pending.count) "
-            + "pictures=\(pictures.totalBytes >> 20)MB/\(pictures.count)"
+            + "pictures=\(pictures.totalBytes >> 20)MB/\(pictures.count) "
+            + "round_ms=[p50=\(String(format: "%.1f", roundTimes.p50 ?? 0)) max=\(String(format: "%.1f", roundTimes.maximum ?? 0)) n=\(roundTimes.count)]"
     }
 
     // MARK: Rounds
 
     /// Measures, plans and acts. Cheap: a few hundred syscalls and a sort.
     func round() {
+        guard isEnabled, !measuring else { return }
+        lastRound = Date()
+        // Sydora: the footprint (every process's rusage and path) is read
+        // off the main thread; only the plan runs on it.
+        measuring = true
+        DispatchQueue.global(qos: .utility).async {
+            let measured = Self.footprint()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    ResourceGovernor.shared.measuring = false
+                    ResourceGovernor.shared.plan(measured)
+                }
+            }
+        }
+    }
+
+    /// Self-test only: a whole round now, measured on this thread, so a
+    /// test can act while the round's probes are under way.
+    func roundNow() {
         guard isEnabled else { return }
+        lastRound = Date()
+        plan(Self.footprint())
+    }
+
+    /// The main thread's part of a round: snapshots, plan, actions.
+    private func plan(_ measured: (total: UInt64?, own: UInt64, outside: UInt64)) {
+        guard isEnabled else { return }
+        let started = CACurrentMediaTime()
+        defer {
+            roundTimes.add((CACurrentMediaTime() - started) * 1000)
+            if roundTimes.count > 400 { roundTimes = LatencyStats(Array(roundTimes.samples.suffix(200))) }
+        }
         let now = Date()
-        lastRound = now
         leases.expire(now: now)
         if pressure.update(at: now) { applyLoadLimits() }
         let tabs = governedTabs()
@@ -212,7 +247,7 @@ final class ResourceGovernor {
             return snapshot(of: entry.tab, in: entry.browser, now: now,
                             inShownSpace: space.map { shownSpaces.contains(ObjectIdentifier($0)) } ?? false)
         }
-        let (total, own, outside) = Self.footprint()
+        let (total, own, outside) = measured
         lastOutsideBytes = outside
         lastFootprint = total
         let resident = snapshots.filter { $0.residency.isResident }.count
