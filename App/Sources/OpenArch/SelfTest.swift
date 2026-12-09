@@ -2809,8 +2809,34 @@ final class SelfTest {
             let untouched = !FileManager.default.fileExists(atPath: bundle + "/Icon\r")
                 && getxattr(bundle, "com.apple.FinderInfo", nil, 0, 0, 0) < 0
             let plugin = FileManager.default.fileExists(atPath: bundle + "/Contents/PlugIns/OpenArchDockTile.docktileplugin/Contents/MacOS/OpenArchDockTile")
-            expect(saved == (AppIcons.style != .standard) && untouched && plugin,
+            expect(saved && untouched && plugin,
                    "the Dock keeps the chosen icon (\(AppIcons.style.name)) through its plug-in, the bundle stays as signed")
+            // The standard icon is set and saved like the others: left to
+            // macOS, its icon cache can show the previous build's icon.
+            // Compared by color, drawn small: the app returns its own copy.
+            func tint(_ image: NSImage?) -> [CGFloat] {
+                guard let image, let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8,
+                                                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                            isPlanar: false, colorSpaceName: .deviceRGB,
+                                                            bytesPerRow: 0, bitsPerPixel: 0) else { return [] }
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                image.draw(in: NSRect(x: 0, y: 0, width: 8, height: 8))
+                NSGraphicsContext.restoreGraphicsState()
+                var sum = [CGFloat](repeating: 0, count: 3)
+                for x in 2..<6 { for y in 2..<6 {
+                    let c = rep.colorAt(x: x, y: y) ?? .black
+                    sum[0] += c.redComponent; sum[1] += c.greenComponent; sum[2] += c.blueComponent
+                } }
+                return sum.map { $0 / 16 }
+            }
+            let shown = tint(NSApp.applicationIconImage), bundled = tint(AppIcons.themeImage(.standard))
+            let same = shown.count == 3 && bundled.count == 3 && zip(shown, bundled).allSatisfy { abs($0 - $1) < 0.08 }
+            AppIcons.saveForDock(.standard)
+            let standardSaved = FileManager.default.fileExists(atPath: AppIcons.dockIconFile.path)
+            AppIcons.saveForDock()
+            expect(standardSaved && (AppIcons.style != .standard || same),
+                   "the standard icon comes from the bundle, not macOS's icon cache, in the app and in the closed app's Dock (\(shown) vs \(bundled))")
             // Sydora bench (info): the cost of changing the Dock icon.
             do {
                 let previous = AppIcons.style
