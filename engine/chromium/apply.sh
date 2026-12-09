@@ -151,6 +151,18 @@ edit(ccbc, '''    content::NavigationThrottleRegistry& registry) {
     sydora::g_navigation_throttle_hook(registry);
   }
 }''', "sydora::g_navigation_throttle_hook(registry)")
+# Sydora's request filter (request_filter.mm), after Chrome's own proxies
+# (extensions included), before the factory gets its target network.
+edit(ccbc, '''  MaybeSetTargetNetwork(GetBoundNetworkFromRenderFrameHost(frame),
+                        factory_builder, is_for_network_service);
+''', '''  if (sydora::g_url_loader_factory_hook) {  // Sydora
+    sydora::g_url_loader_factory_hook(browser_context, frame, type,
+                                      request_initiator, isolation_info,
+                                      factory_builder);
+  }
+  MaybeSetTargetNetwork(GetBoundNetworkFromRenderFrameHost(frame),
+                        factory_builder, is_for_network_service);
+''', "sydora::g_url_loader_factory_hook(browser_context")
 edit(ccbc, '#include "chrome/browser/chrome_content_browser_client.h"\n',
      '#include "chrome/browser/chrome_content_browser_client.h"\n' + hooks, hooks)
 

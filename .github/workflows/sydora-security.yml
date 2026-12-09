@@ -15,7 +15,8 @@
 #   and on macOS (codesign, PlistBuddy, ditto paths).
 # - security-standard: sydora/scripts/check-security-standard.sh, its tests,
 #   the Chromium watch tests and swift test of sydora/security (macOS).
-# - privacy-engine: cargo test --locked of sydora/privacy.
+# - privacy-engine: cargo test --locked of sydora/privacy and of its C ABI
+#   (sydora/privacy-ffi, the request filter the app links).
 # - sbom: SPDX SBOM of the repository with a pinned, checksum-verified syft
 #   (sydora/scripts/sbom.sh), kept as an artifact.
 # Tools are downloaded at an exact version and run only if their SHA-256
@@ -155,4 +156,7 @@ jobs:
           persist-credentials: false
       - name: cargo test
         working-directory: sydora/privacy
+        run: cargo test --locked
+      - name: cargo test (C ABI the app links)
+        working-directory: sydora/privacy-ffi
         run: cargo test --locked

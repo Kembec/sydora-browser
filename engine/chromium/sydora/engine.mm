@@ -235,4 +235,8 @@ std::vector<std::string> EngineArguments(int argc, const char** argv) {
   g_relaunch_handler = [handler copy];
 }
 
++ (void)setRequestFilter:(SydoraRequestFilter)filter {
+  sydora::SetRequestFilter(filter);
+}
+
 @end
