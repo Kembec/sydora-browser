@@ -45,6 +45,14 @@ on:
       runner:
         description: Runner (macOS on Apple silicon)
         default: macos-26
+      resume_run:
+        description: >-
+          Carry on from another run's build tree (its run id) instead of
+          fetching Chrome: for a layer fix late in a build. Same Chrome version.
+        default: ""
+      resume_artifact:
+        description: That run's newest build tree, e.g. engine-state-02
+        default: ""
 
 # The build jobs run Chromium's toolchains and hooks for hours, so they only
 # read the repository and delete this run's artifacts; only the publish job
@@ -121,7 +129,23 @@ jobs:
         run: scripts/chromium-engine-ci.sh prepare
 
       - name: Fetch Chrome, apply OpenArch's layer, configure
+        if: inputs.resume_run == ''
         run: scripts/chromium-engine-ci.sh fetch
+
+      # resume_run: the tree another run left (a run's last tree stays until
+      # its artifacts expire), with this commit's layer applied on top.
+      - name: Download another run's build tree
+        if: inputs.resume_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.resume_artifact }}
+          path: ${{ runner.temp }}/engine-state
+          run-id: ${{ inputs.resume_run }}
+          github-token: ${{ github.token }}
+
+      - name: Unpack it and apply this commit's layer
+        if: inputs.resume_run != ''
+        run: scripts/chromium-engine-ci.sh resume
 
       - &build
         name: Build
