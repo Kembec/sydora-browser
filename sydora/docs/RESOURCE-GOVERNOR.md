@@ -102,7 +102,10 @@ hibernating pages cannot give their memory back.
    it is thawed before it is shown (thawing a running page is harmless).
 
 Memory pressure has hysteresis: it rises at once and falls one level after
-2 min of calm. Under pressure the load queue also narrows (4 → 2 → 1).
+2 min of calm. Under pressure the load queue also narrows (4 → 2 → 1),
+and so does it with heat and Low Power Mode (serious heat or Low Power: 2;
+critical heat: 1; the strictest signal wins; `LoadLimits`), updated on
+macOS's notifications, without polling.
 
 Every action is logged with its reason (`resource governor: 1a2b3c4d
 hibernated (over-budget)`), kept in the last 300 events, and shown to
@@ -111,7 +114,7 @@ agents in `list_tabs` ("asleep", "frozen").
 ## Background loads
 
 ⌘-click on a folder and agents' loads go through a queue: at most 4 at once
-(2 under warning, 1 under critical), user before agent before bulk before
+(2 under warning, serious heat or Low Power Mode, 1 under critical pressure or heat), user before agent before bulk before
 speculative, duplicates merged, a load that never finishes released after
 10 s. A queued load starts in the window that asked for it. A single tab the user asks for loads at once, as before. Leaving a
 space drops only its speculative loads; a folder the user asked for keeps
@@ -153,4 +156,4 @@ privacy cost in the benchmark first.
 |---|---|
 | **Existed before** | Lazy tab loading, sleeping tabs by age, memory-pressure sleeping, back/forward history across sleep (`PageSession`), keep-awake sites, profiles per space, agent tools (MCP), AI control (CDP). All kept. |
 | **Delivered here** | The policy package and its tests; the governor (budget from measured footprint, frozen state, leases, unsaved-work probe, load queue, picture budget, pressure hysteresis); agent and DevTools leases; residency in `list_tabs`; the everyday-mode benchmark with scenarios and percentiles; the `--governor-test` suite. |
-| **Next** | Move LoadQueue and ByteBudgetLRU into `sydora/integrations` next to RequestGate and BoundedCache (one queue and one cache type, [PERFORMANCE-CONSTITUTION.md](PERFORMANCE-CONSTITUTION.md) rule 9); use thermal state and Low Power Mode as pressure signals (rule 10); Observe DevTools opened from Chrome's own menu; a Pulse panel in the UI; Chromium-level discarding (`WebContents::Discard`, keeps more state than closing) if OpenArch's layer exposes it; adaptive prewarm once measured; per-tab cost from the renderer process instead of the average; a 24 h soak run. |
+| **Next** | Move LoadQueue and ByteBudgetLRU into `sydora/integrations` next to RequestGate and BoundedCache (one queue and one cache type, [PERFORMANCE-CONSTITUTION.md](PERFORMANCE-CONSTITUTION.md) rule 9); Observe DevTools opened from Chrome's own menu; a Pulse panel in the UI; Chromium-level discarding (`WebContents::Discard`, keeps more state than closing) if OpenArch's layer exposes it; adaptive prewarm once measured; per-tab cost from the renderer process instead of the average; a 24 h soak run. |

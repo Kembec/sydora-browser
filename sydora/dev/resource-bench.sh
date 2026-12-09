@@ -12,9 +12,11 @@
 #     --app-args "<args>" more arguments for the app
 #
 # Environment: SETTLE (s, default 150), SWITCHES (60), RESTORES (20),
-# CYCLES (3), PAGE_MB (JS memory each page holds, default 6), PAGE_NODES
-# (DOM elements per page, default 1500), MIN_FREE (abort when the system's
-# free memory falls below this percentage, default 15).
+# CYCLES (3), CYCLE_IDLE (s of idle after each cycle, default 0; a soak run
+# is many cycles with idle time), MAX_SECONDS (the run's limit, default
+# 3600), PAGE_MB (JS memory each page holds, default 6), PAGE_NODES (DOM
+# elements per page, default 1500), MIN_FREE (abort when the system's free
+# memory falls below this percentage, default 15).
 #
 # The app runs with the self-test's own data folder (never your profile), in
 # the background (it does not take the focus), with Chromium's normal
@@ -44,6 +46,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 SETTLE="${SETTLE:-150}" SWITCHES="${SWITCHES:-60}" RESTORES="${RESTORES:-20}" CYCLES="${CYCLES:-3}"
+CYCLE_IDLE="${CYCLE_IDLE:-0}" MAX_SECONDS="${MAX_SECONDS:-3600}"
 PAGE_MB="${PAGE_MB:-6}" PAGE_NODES="${PAGE_NODES:-1500}" MIN_FREE="${MIN_FREE:-15}"
 APP="$(cd "$APP" && pwd)"
 BIN="$APP/Contents/MacOS/$(defaults read "$APP/Contents/Info" CFBundleExecutable)"
@@ -159,7 +162,7 @@ echo "free memory before: $(free_pct)%  swap: $(swap_mb) MB" >&2
 DEVTOOLS=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 # shellcheck disable=SC2086
 "$BIN" --selftest --resource-bench "$SCENARIO" --bench-base "http://127.0.0.1:$PORT/" --bench-dir "$WORK/ack" \
-  --bench-settle "$SETTLE" --bench-switches "$SWITCHES" --bench-restores "$RESTORES" --bench-cycles "$CYCLES" \
+  --bench-settle "$SETTLE" --bench-switches "$SWITCHES" --bench-restores "$RESTORES" --bench-cycles "$CYCLES" --bench-cycle-idle "$CYCLE_IDLE" \
   --remote-debugging-port "$DEVTOOLS" $APP_ARGS > "$OUT/app.log" 2>&1 &
 APP_PID=$!
 
@@ -179,7 +182,7 @@ while kill -0 "$APP_PID" 2>/dev/null; do
     kill "$APP_PID" 2>/dev/null || true
     break
   fi
-  if (( $(date +%s) - START > 3600 )); then aborted="timeout"; kill "$APP_PID" 2>/dev/null || true; break; fi
+  if (( $(date +%s) - START > MAX_SECONDS )); then aborted="timeout"; kill "$APP_PID" 2>/dev/null || true; break; fi
   sleep 1
 done
 for _ in $(seq 1 30); do kill -0 "$APP_PID" 2>/dev/null || break; sleep 0.5; done
@@ -193,7 +196,7 @@ orphans=$({ pgrep -f "$APP/Contents/Frameworks" || true; } | wc -l | tr -d ' ')
 grep -E "\[selftest\] (BENCH|FAIL|DONE)" "$OUT/app.log" > "$OUT/bench.log" || true
 {
   echo "scenario=$SCENARIO label=$LABEL app=$(defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null) commit=$(defaults read "$APP/Contents/Info" OpenArchCommit 2>/dev/null || echo ?)"
-  echo "settle=${SETTLE}s switches=$SWITCHES restores=$RESTORES cycles=$CYCLES page_mb=$PAGE_MB page_nodes=$PAGE_NODES"
+  echo "settle=${SETTLE}s switches=$SWITCHES restores=$RESTORES cycles=$CYCLES cycle_idle=${CYCLE_IDLE}s page_mb=$PAGE_MB page_nodes=$PAGE_NODES"
   echo "machine: $(sysctl -n hw.model) $(sysctl -n hw.ncpu) cores $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, macOS $(sw_vers -productVersion)"
   echo "orphan_helpers_after_quit=$orphans"
   [[ -z "$aborted" ]] || echo "ABORTED: $aborted"

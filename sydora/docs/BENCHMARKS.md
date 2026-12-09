@@ -165,7 +165,7 @@ runs below: a switch to a space whose page was hibernated reloads it
 | Bounded growth per idle tab | Pictures are now bounded (128 MB, before unbounded). Renderer growth from cycling is bounded by the budget only above the high-water mark. Not measured over hours. |
 | 24 h stability | **Not run.** |
 | No orphan processes | Met: 0 helpers left after quitting, in every run. |
-| No loss of protected work, isolation or agent continuity | Met in the self-test (`--governor-test`, 26 checks): typed text, leases, races with showing and agents, profile per space under fast switches. Not tested with a real agent run over MCP. |
+| No loss of protected work, isolation or agent continuity | Met in the self-test (`--governor-test`, 34 checks): typed text, leases, races with showing and agents, profile per space under fast switches, and an agent over the real MCP server with a scripted client (reads a hibernated tab, keeps it across a space switch, releases it when the chat closes, a wrong token gets 401). Not tested with a language model driving the tools. |
 
 Raw results (`results.tsv`, logs) are written to `App/build/bench/`
 (git-ignored); rerun with the commands in "Run it".

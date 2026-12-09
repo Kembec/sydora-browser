@@ -78,6 +78,9 @@ extension SelfTest {
         let restores = Int(Self.argument("--bench-restores") ?? "") ?? 20
         let cycles = Int(Self.argument("--bench-cycles") ?? "") ?? 3
         let settle = Double(Self.argument("--bench-settle") ?? "") ?? 150
+        // Soak runs: idle time after each cycle (the governor's age and
+        // freeze rules act in real time while the app sits there).
+        let cycleIdle = Double(Self.argument("--bench-cycle-idle") ?? "") ?? 0
         var random = BenchRandom(seed: 0x5D0_7A)
 
         // N tabs, round-robin over W spaces, all on one profile.
@@ -191,7 +194,7 @@ extension SelfTest {
             }
             func visit(_ rest: ArraySlice<Item>) {
                 guard let tab = rest.first else {
-                    return checkpoint("cycle-\(number)") { cycle(number + 1, then: next) }
+                    return after(cycleIdle) { checkpoint("cycle-\(number)") { cycle(number + 1, then: next) } }
                 }
                 measureShow(tab, interactive: false) { _, _ in after(0.15) { visit(rest.dropFirst()) } }
             }
