@@ -149,6 +149,43 @@ out from this noise. The cost of reclaiming shows clearly in the artificial
 runs below: a switch to a space whose page was hibernated reloads it
 (content p95 205–271 ms against ~20 ms).
 
+#### Regression gate (same day, later)
+
+The constitution's gate ([PERFORMANCE-CONSTITUTION.md](PERFORMANCE-CONSTITUTION.md#regression-gate)):
+one build (commit `58b9f86`, then `4a7463c` for the second developer
+round), the governor off (`SYDORA_GOVERNOR=off`, the rollback path, which
+runs the previous code) against on, runs interleaved off/on, 3 samples each,
+compared with `sydora/dev/perf-compare.py` (samples from
+`sydora/dev/resource-bench-jsonl.py`). Base and candidate are the same
+binary because the base commit has no benchmark mode. Load average 3–16
+(other sessions on the Mac). macOS raised a real memory-pressure warning
+in every governed *power* run and in two of three *ai* runs.
+
+| Metric (median of 3) | Off | On | Verdict |
+|---|---:|---:|---|
+| power, memory at done | 4,553 MB | 3,737 MB | improved −18 % |
+| power, memory after idle (settle) | 3,981 MB | 3,490 MB | improved −12 % |
+| power, idle CPU | 8.7 % | 6.3 % | improved −28 % |
+| power, switch space UI p95 | 18.7 ms | 21.3 ms | noise |
+| ai, memory at done | 6,800 MB | 5,653 MB | improved −17 % |
+| ai, memory after idle | 5,244 MB | 4,800 MB | improved −8.5 % |
+| ai, switch space UI p95 | 20.4 ms | 22.2 ms | noise |
+| ai, switch space, page interactive p95 | 101 ms | 128 ms | **regression +26 %** |
+| developer, memory at done | 1,843 MB | 1,924 MB | noise |
+| developer, switch space UI p95 | 14.0 ms | 13.2 ms | noise |
+| developer, open tab p95 | 152 ms | 129 ms | improved −15 % |
+
+The first developer round (`58b9f86`) showed small regressions in switch
+latency (UI p95 17.0 → 20.0 ms) although the governor took no action
+there: its 30 s round read every process's rusage and path on the main
+thread. Since `4a7463c` that measurement runs off the main thread; the
+round's main-thread part takes 1.4 ms p50, 2.9 ms max, and the developer
+gate shows no regression (table above). The *ai* interactive regression is
+the price of reclaiming: a space switch that lands on a hibernated or
+recently restored page waits for it to load; the interface itself (UI
+column) is not slower. One base developer run of the first round was lost
+(the script was edited while it ran) and is excluded.
+
 #### Artificial runs (not representative of a day)
 
 | Run | settle MB | done MB | Δ vs before | switch content p95 | Notes |

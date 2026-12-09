@@ -108,7 +108,7 @@
         "duplicate_concurrent_requests": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "LoadQueue merges a second request for a queued or running page (unit tests)."},
         "max_concurrent_requests": {"target": 4, "unit": "count", "status": "measured", "value": 4, "evidence": "--governor-test: a folder of 12 tabs starts 4 loads at once."},
         "extra_renderers": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: it only freezes, thaws, probes and sleeps existing pages."},
-        "warm_workspace_switch_p95_ms": {"target": 50, "unit": "ms", "status": "hypothesis", "evidence": "Interface p95 in single runs (resource-bench, 2026-12-08): 22.0 developer, 53.8 power (under a real pressure warning), 18.2 ai; a control run of the same build with the governor off: 28.2. Not yet measured by the regression gate (>= 3 samples each, perf-compare.py)."},
+        "warm_workspace_switch_p95_ms": {"target": 50, "unit": "ms", "status": "measured", "value": 22.2, "evidence": "Regression gate 2026-12-08 (perf-compare.py, 3 samples each, governor off vs on, same build): interface p95 median developer 13.2 (off 14.0), power 21.3 (off 18.7, noise), ai 22.2 (off 20.4, noise). Page-interactive p95 in ai regressed 101 -> 128 ms (switches onto hibernated pages); sydora/docs/BENCHMARKS.md."},
         "cpu_idle_5min_pct_core": {"target": 0.5, "unit": "%", "status": "hypothesis", "evidence": "One round every 30 s; its cost has not been measured on its own."}
       }
     }
