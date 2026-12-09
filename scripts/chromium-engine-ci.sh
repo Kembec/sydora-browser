@@ -9,6 +9,8 @@
 #   prepare                 select Xcode, free disk space, Metal Toolchain
 #   fetch                   check out Chrome, apply the layer, configure (job 1)
 #   restore                 unpack the tree the previous job packed (jobs 2+)
+#   resume                  job 1 from another run's tree (resume_run): restore,
+#                           check the Chrome version, apply this commit's layer
 #   build                   run ninja until the job's time is nearly up
 #   distrib                 zip Chromium.app, which App/build.sh takes apart
 #   save                    pack the tree for the next job
@@ -262,12 +264,26 @@ restore() {
   echo "Disk: $(disk)"
 }
 
+# Job 1 of a run that carries on from another run's tree (the workflow's
+# resume_run input), instead of fetch: after a layer fix late in a build,
+# only what the fix touches is rebuilt, not all of Chrome. The tree must be
+# the same Chrome version; this commit's layer replaces the one it was
+# built with, and ninja sees which files changed.
+resume() {
+  local have
+  restore
+  have="$(awk -F= 'NF == 2 { printf "%s%s", sep, $2; sep = "." }' "$SRC/chrome/VERSION")"
+  [[ "$have" == "$CHROMIUM_VERSION" ]] || fail "The tree is Chrome $have, not $CHROMIUM_VERSION."
+  "$ROOT/scripts/build-chromium.sh" apply
+  echo "Resumed Chrome $have with this commit's layer, release $RELEASE_TAG"
+}
+
 # Creates the release (or replaces its files) with the archive and its
 # SHA-256, under the tag and name fetch-chromium-engine.sh looks for.
 publish() {
   local file="$DIST_DIR/$DIST_NAME" notes
   (cd "$DIST_DIR" && shasum -a 256 -c "$DIST_NAME.sha256")
-  notes="OpenArch's engine: Chrome $CHROMIUM_VERSION's framework with OpenArch's layer (docs/chromium-engine.md), macOS arm64, official build with H.264/AAC. Taken by scripts/fetch-chromium-engine.sh.
+  notes="Sydora's engine: Chrome $CHROMIUM_VERSION's framework with Sydora's layer (engine/chromium, docs/chromium-engine.md), macOS arm64, official build with H.264/AAC. Taken by scripts/fetch-chromium-engine.sh.
 
 Built from $GITHUB_SHA by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
   if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
@@ -299,6 +315,7 @@ case "${1:-}" in
   prepare) prepare ;;
   fetch) fetch ;;
   restore) restore ;;
+  resume) resume ;;
   build) build ;;
   distrib) distrib ;;
   save) save ;;
