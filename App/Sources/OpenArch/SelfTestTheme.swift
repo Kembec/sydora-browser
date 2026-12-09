@@ -311,8 +311,13 @@ extension SelfTest {
     private func sidebarRightHidden(bounds: NSRect, then done: @escaping () -> Void) {
         browser.toggleSidebar()
         let edge = browser.sidebarLayout.edge ?? .zero
-        expect(edge.maxX == bounds.width && edge.width > 0 && browser.contentRect.minX == BrowserWindowController.contentInset,
-               "hidden, the window's right edge brings the sidebar back (\(edge))")
+        let content = browser.contentRect
+        expect(edge.maxX == bounds.width && edge.width > 0 && browser.sidebarEdgeOnTop,
+               "hidden, the window's right edge brings the sidebar back, over the page (\(edge))")
+        expect(content.minX == 0 && content.maxX == bounds.width && content.minY == 0 && content.maxY == bounds.height - 30
+               && browser.pageCornerRadius == BrowserWindowController.windowCornerRadius
+               && browser.visibleTabs.allSatisfy { $0.pane?.cornerRadius == BrowserWindowController.windowCornerRadius },
+               "hidden, the page reaches the window's edges, its corners the window's (\(content))")
         let floating = browser.floatingSidebar
         floating.mouseLocation = { NSPoint(x: -10_000, y: -10_000) }
         floating.pressedMouseButtons = { 0 }
