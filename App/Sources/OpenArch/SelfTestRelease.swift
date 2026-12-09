@@ -273,19 +273,45 @@ extension SelfTest {
             MainActor.assumeIsolated { crashes.rendererGone(status: status, code: code) }
         }
         let previous = browser.state.activeItem
+        // Sydora (RF-005): a witness tab in another renderer, with state of
+        // its own, must outlive the crash; the crashed tab must load again.
+        let witness = browser.openInNewTab("data:text/html,<title>witness</title>")
         let tab = browser.openInNewTab("https://example.com/about-to-crash")
         after(3) {
+            witness.pane?.executeJavaScript("window.__sydoraWitness = 7")
             tab.pane?.loadURL("chrome://crash")
             after(4) {
                 let event = crashes.pending.first
                 self.expect(event?.process == "Renderer" && event?.kind.hasPrefix("crashed") == true,
                             "a renderer that crashes is noted for a crash report (\(event?.kind ?? "nothing"))")
                 OACPane.renderProcessGoneHandler = handler
-                self.browser.close(tab)
-                if let previous { self.browser.select(previous) }
-                try? FileManager.default.removeItem(at: root)
-                done()
+                self.expect(self.browser.allTabs.contains { $0 === tab } && self.browser.allTabs.contains { $0 === witness },
+                            "a renderer crash removes no tab from the sidebar")
+                self.evaluate("window.__sydoraWitness", in: witness) { value in
+                    self.expect(value as? Int == 7,
+                                "another tab keeps running, with its page state, after a renderer crash (\(String(describing: value)))")
+                    tab.pane?.loadURL("data:text/html,<title>recovered</title>")
+                    after(3) {
+                        self.evaluate("document.title", in: tab) { title in
+                            self.expect(title as? String == "recovered",
+                                        "the crashed tab loads a page again (\(String(describing: title)))")
+                            self.browser.close(tab)
+                            self.browser.close(witness)
+                            if let previous { self.browser.select(previous) }
+                            try? FileManager.default.removeItem(at: root)
+                            done()
+                        }
+                    }
+                }
             }
+        }
+    }
+
+    /// Sydora: |expression|'s value in |tab|'s page (nil without a page).
+    private func evaluate(_ expression: String, in tab: Item, then done: @escaping (Any?) -> Void) {
+        guard let pane = tab.pane else { return done(nil) }
+        pane.callDevToolsMethod("Runtime.evaluate", params: ["expression": expression, "returnByValue": true]) { result in
+            MainActor.assumeIsolated { done((result?["result"] as? [String: Any])?["value"]) }
         }
     }
 

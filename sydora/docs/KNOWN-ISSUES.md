@@ -98,6 +98,25 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
 - A backup taken while Arc runs may show a SQLite freelist warning for
   `Web Data`; a cold backup with Arc quit avoids it.
 
+## A renderer crash ends the whole app
+
+- Reproduced with engine 158.0.8127.91 (`engine.lock`), on unmodified
+  `main` and with `--release-test`: after `chrome://crash` in one tab,
+  Chromium logs `sad_tab_controller.cc:32 Check failed: browser_view.` and
+  the app ends with a segmentation fault. One page's renderer crash should
+  only show that tab's crash page; every other tab and window keeps running.
+- Likely cause: the sad tab looks for the tab's `BrowserView`
+  (`FindContentsWebView`), a check that is not fatal before M162 and is then
+  dereferenced. Sydora's panes live in hidden browsers with no
+  `BrowserView`. Fixing it is an engine change (`engine/chromium/openarch/`,
+  e.g. not creating Chrome's sad tab for Sydora's panes, which already
+  report the crash through `renderProcessGoneHandler`), so it needs an engine
+  rebuild through `ENGINE.md`.
+- Until then `--release-test` ends early at its renderer-crash step, and the
+  checks after it (other tabs keep running, the crashed tab loads again) do
+  not run. Not verified: whether crashes that are not `chrome://crash` (out
+  of memory, a killed renderer) take the same path.
+
 ## Self-test
 
 - `--selftest` has checks that need an idle Mac (focus and keyboard: Peek,

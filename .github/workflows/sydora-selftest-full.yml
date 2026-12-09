@@ -1,5 +1,6 @@
 # The full self-test: every feature, including checks that need window
 # focus and so fail on busy or shared machines (sydora/docs/KNOWN-ISSUES.md).
+# Tier 2 (desktop integration) of sydora/docs/QUALITY.md.
 # Experimental: run it by hand; its result is informative, not a merge gate.
 name: Sydora full self-test (experimental)
 
