@@ -379,7 +379,7 @@ private struct MediaArtwork: View {
                 Rectangle().fill(theme.tile)
                 switch source {
                 case .tab(let item):
-                    FaviconView(item: item, size: 16)
+                    FaviconView(item: item, size: 16, fills: [theme.tileFills[0]])
                 case .spotify:
                     if let icon = SpotifyPlayer.shared.icon {
                         Image(nsImage: icon).resizable().frame(width: 22, height: 22)
@@ -894,7 +894,7 @@ private struct FavoriteTile: View {
         ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 10)
                 .fill(isActive ? theme.selection : (hovering ? theme.tileHover : theme.tile))
-            FaviconView(item: item, size: 20)
+            FaviconView(item: item, size: 20, fills: theme.tileFills)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topTrailing) {
                     AudioButton(browser: browser, item: item, size: 9)
@@ -1029,9 +1029,9 @@ private struct SpaceTitleBar: View {
                     Button("Neuer Agent-Chat") { browser.newAgentChat() }
                 }
                 Menu("GitHub-Live-Ordner") {
-                    Button("Meine Pull Requests") { browser.newLiveFolder(.myPullRequests, name: "Meine Pull Requests") }
+                    Button("Meine Pull Requests") { browser.newLiveFolder(.myPullRequests, name: L("Meine Pull Requests")) }
                     Button("Reviews für mich") { browser.newLiveFolder(.reviewRequests, name: L("Reviews für mich")) }
-                    Button("Meine Issues") { browser.newLiveFolder(.myIssues, name: "Meine Issues") }
+                    Button("Meine Issues") { browser.newLiveFolder(.myIssues, name: L("Meine Issues")) }
                 }
                 Divider()
                 Button("Geteilten Link öffnen …") {
@@ -1253,6 +1253,10 @@ private struct PinnedSection: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(theme.secondary)
                 Rectangle().fill(theme.foreground.opacity(0.10)).frame(height: 1)
+                // Sydora: folders were only in menus; the section shows how
+                // to make one, where it goes.
+                SmallButton(symbol: "folder.badge.plus", help: "Neuer Ordner") { browser.newFolder() }
+                    .foregroundStyle(theme.foreground)
             }
             .frame(height: 24)
             .padding(.leading, 10)
@@ -1334,12 +1338,21 @@ private struct FolderRow: View {
                 ProgressView().controlSize(.mini).opacity(0.6)
             } else if item.live != nil, hovering {
                 SmallButton(symbol: "arrow.clockwise", help: "Jetzt aktualisieren") { LiveFolders.shared.refresh(item) }
+            } else if item.live != nil {
+                // Sydora: a live folder fills itself; it says so at rest, not
+                // only on hover.
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .opacity(0.55)
+                    .help(L("Live-Ordner: aktualisiert sich von GitHub"))
+                    .accessibilityHidden(true)
             }
         }
         .rowStyle(depth: depth, isActive: false, hovering: hovering, theme: theme, dropZone: dropZone,
                   isSelected: browser.state.rows.state(for: item).isSelected)
         // Sydora: VoiceOver opens and closes it like a click (INTERACTION.md).
-        .accessibleActivation(item.displayTitle, children: .contain) {
+        .accessibleActivation(item.live != nil ? L("%@, Live-Ordner", item.displayTitle) : item.displayTitle,
+                              children: .contain) {
             Motion.perform(.sidebar) { browser.click(item, modifiers: []) }
         }
         .onTapGesture {
@@ -1409,11 +1422,13 @@ private struct LiveFolderStatus: View {
     var body: some View {
         switch folder.liveStatus {
         case .signedOut:
-            row(symbol: "person.crop.circle.badge.exclamationmark", text: "Bei GitHub anmelden") {
+            // Sydora: the action the user has to take, so it looks like one
+            // (the accent), not like the dimmed hints around it.
+            row(symbol: "person.crop.circle.badge.exclamationmark", text: "Bei GitHub anmelden", isAction: true) {
                 browser.openInNewTab("https://github.com/login")
             }
         case .failed:
-            row(symbol: "exclamationmark.triangle", text: "GitHub nicht erreichbar, erneut versuchen") {
+            row(symbol: "exclamationmark.triangle", text: "GitHub nicht erreichbar, erneut versuchen", isAction: true) {
                 LiveFolders.shared.refresh(folder)
             }
         case .loading:
@@ -1429,13 +1444,13 @@ private struct LiveFolderStatus: View {
         }
     }
 
-    private func row(symbol: String, text: String, action: @escaping () -> Void) -> some View {
+    private func row(symbol: String, text: String, isAction: Bool = false, action: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 13)).frame(width: 16)
-            Text(L(text)).font(.system(size: 13))
+            Image(systemName: symbol).font(.system(size: 13, weight: isAction ? .semibold : .regular)).frame(width: 16)
+            Text(L(text)).font(.system(size: 13, weight: isAction ? .semibold : .regular))
             Spacer(minLength: 2)
         }
-        .foregroundStyle(theme.secondary)
+        .foregroundStyle(isAction ? theme.actionText : theme.secondary)
         .rowStyle(depth: depth, isActive: false, hovering: hovering, theme: theme, dropZone: nil)
         .accessibleActivation(L(text), action: action)
         .onTapGesture(perform: action)
@@ -1462,7 +1477,7 @@ private struct TabRow: View {
         HStack(spacing: 8) {
             // Sydora: a tab waking up still looks asleep until its page is
             // there (progressive readiness), with the spinner beside it.
-            FaviconView(item: item, size: 16)
+            FaviconView(item: item, size: 16, fills: theme.rowFills)
                 .opacity(item.isAsleep || item.isWaking ? 0.5 : 1)
                 .help(L(item.isAsleep ? "Schläft: lädt neu, wenn du den Tab öffnest" : item.isWaking ? "Wacht auf …" : ""))
             AudioButton(browser: browser, item: item)
@@ -1613,7 +1628,7 @@ private struct SplitRow: View {
             ForEach(item.children) { child in
                 let isActive = rows.state(for: child).isActive
                 HStack(spacing: 7) {
-                    FaviconView(item: child, size: 15)
+                    FaviconView(item: child, size: 15, fills: theme.rowFills)
                     AudioButton(browser: browser, item: child, size: 10)
                     Text(child.displayTitle).font(.system(size: 13)).lineLimit(1)
                 }
@@ -1850,9 +1865,9 @@ private struct SpaceBar: View {
                     Button("Neuer Agent-Chat") { browser.newAgentChat() }
                 }
                 Menu("GitHub-Live-Ordner") {
-                    Button("Meine Pull Requests") { browser.newLiveFolder(.myPullRequests, name: "Meine Pull Requests") }
+                    Button("Meine Pull Requests") { browser.newLiveFolder(.myPullRequests, name: L("Meine Pull Requests")) }
                     Button("Reviews für mich") { browser.newLiveFolder(.reviewRequests, name: L("Reviews für mich")) }
-                    Button("Meine Issues") { browser.newLiveFolder(.myIssues, name: "Meine Issues") }
+                    Button("Meine Issues") { browser.newLiveFolder(.myIssues, name: L("Meine Issues")) }
                 }
                 Divider()
                 Button("Geteilten Link öffnen …") {
@@ -2058,6 +2073,9 @@ private struct CalendarDateIcon: View {
 struct FaviconView: View {
     let item: Item
     var size: CGFloat = 16
+    /// The fills this icon is drawn on (FaviconTone): an icon that would not
+    /// read on one of them gets a plate behind it.
+    var fills: [RGB] = []
 
     var body: some View {
         Group {
@@ -2065,7 +2083,13 @@ struct FaviconView: View {
                 CalendarDateIcon(size: size)
             } else if let image = item.favicon ?? FaviconStore.shared.image(forURL: item.currentURL)
                 ?? FaviconStore.shared.image(forURL: item.savedURL) {
-                Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                if let plate = FaviconTone.plate(for: image, on: fills) {
+                    RoundedRectangle(cornerRadius: size * 0.25).fill(plate.color)
+                        .overlay(Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                                    .padding(size * 0.14))
+                } else {
+                    Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                }
             } else if item.currentURL.hasPrefix("chrome://") {
                 Image(systemName: "gearshape.fill").resizable().aspectRatio(contentMode: .fit).opacity(0.7)
             } else {

@@ -37,8 +37,8 @@ final class PeekController: NSObject, OACPaneDelegate {
         return key === pane?.window || key === backdrop
     }
 
-    /// Room above the card for its bar.
-    static let barRoom: CGFloat = 40
+    /// Room above the card for its bar (its header).
+    static var barRoom: CGFloat { PeekBar.height }
     /// The page's size in a corner (16:10, like a video), and its margin.
     static let miniSize = NSSize(width: 420, height: 262)
     static let miniMargin: CGFloat = 16
@@ -167,15 +167,21 @@ final class PeekController: NSObject, OACPaneDelegate {
         pane.focus()
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let handled = MainActor.assumeIsolated { () -> Bool in
-                guard let self, event.keyCode == 53, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-                      let key = NSApp.keyWindow, key === self.pane?.window || key === self.backdrop else { return false }
-                self.close()
-                return true
-            }
+            let handled = MainActor.assumeIsolated { self?.handleKey(event) ?? false }
             return handled ? nil : event
         }
     }
+
+    /// Escape, while the card or its bar has the keyboard, closes it.
+    func handleKey(_ event: NSEvent) -> Bool {
+        guard event.keyCode == 53, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+              let key = NSApp.keyWindow, key === pane?.window || key === backdrop else { return false }
+        close()
+        return true
+    }
+
+    /// The backdrop window (self-test: its buttons in the accessibility tree).
+    var backdropWindow: NSWindow? { isOpen ? backdrop : nil }
 
     func close() {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
@@ -434,38 +440,48 @@ struct PeekBackdropView: View {
                 if mode != .mini {
                     RoundedRectangle(cornerRadius: 12)
                         .fill(Color.black.opacity(0.25))
-                        .frame(width: card.width, height: card.height)
+                        .frame(width: card.width, height: card.height + PeekBar.height)
                         .shadow(color: .black.opacity(0.45), radius: 30, y: 12)
-                        .offset(x: card.minX, y: top)
+                        .offset(x: card.minX, y: top - PeekBar.height)
                         .allowsHitTesting(false)
                 }
+                // Sydora: the bar is the card's header, flush with the page,
+                // not a strip floating above it.
                 PeekBar(controller: controller, model: model)
-                    .frame(width: card.width, height: 32)
-                    .offset(x: card.minX, y: max(0, top - 36))
+                    .frame(width: card.width, height: PeekBar.height)
+                    .offset(x: card.minX, y: max(0, top - PeekBar.height))
             }
         }
         .ignoresSafeArea()
     }
 }
 
-/// The card's own bar: title and buttons on a solid strip, so nothing of
-/// the page behind runs through them. In a corner it is also the handle.
-private struct PeekBar: View {
+/// The card's header: Close at the leading edge (as a window's), the site
+/// and the page's title, then the actions, on a solid strip flush with the
+/// page. In a corner it is also the handle.
+struct PeekBar: View {
+    static let height: CGFloat = 34
     let controller: PeekController
     let model: PeekModel
+
+    /// The site the card shows, without "www.".
+    static func host(_ url: String) -> String {
+        let host = URL(string: url)?.host() ?? ""
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
 
     var body: some View {
         let mode = model.mode
         HStack(spacing: 6) {
-            Text(model.title.isEmpty ? CommandBarModel.shortURL(model.url) : model.title)
-                .font(.system(size: 12, weight: .semibold))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .foregroundStyle(.white.opacity(0.9))
+            // Away from the other actions: the one that throws the card away.
+            PeekButton(symbol: "xmark", help: "Schließen (Esc)") { controller.close() }
+            heading
             Spacer(minLength: 8)
             if mode != .mini {
                 PeekButton(symbol: "rectangle.split.2x1", help: "Neben dem Tab öffnen") { controller.openAsTab(split: true) }
-                PeekButton(symbol: "macwindow.badge.plus", help: "Als Tab öffnen") { controller.openAsTab() }
+                PeekButton(symbol: "macwindow.badge.plus", help: "Als Tab öffnen", title: "Als Tab öffnen") {
+                    controller.openAsTab()
+                }
                 Divider().frame(height: 16).overlay(Color.white.opacity(0.2))
                 PeekButton(symbol: "pip.enter", help: "In eine Ecke verkleinern") { controller.setMode(.mini) }
             } else {
@@ -476,12 +492,16 @@ private struct PeekBar: View {
             } else {
                 PeekButton(symbol: "arrow.up.left.and.arrow.down.right", help: "Fenster füllen") { controller.setMode(.expanded) }
             }
-            PeekButton(symbol: "xmark", help: "Schließen (Esc)") { controller.close() }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 2)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.1).opacity(0.96)))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+        .padding(.horizontal, 3)
+        .frame(maxHeight: .infinity)
+        // Runs on under the page's rounded top corners, so header and page
+        // read as one card.
+        .background(alignment: .top) {
+            UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12, style: .continuous)
+                .fill(Color(white: 0.1))
+                .frame(height: Self.height + 12)
+        }
         .environment(\.colorScheme, .dark)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { mode == .mini ? controller.setMode(.card) : controller.toggleExpanded() }
@@ -490,23 +510,59 @@ private struct PeekBar: View {
                     .onEnded { _ in controller.dragMini(ended: true) },
                  including: mode == .mini ? .all : .subviews)
     }
+
+    /// The site first, then the page's title dimmed; the whole address and
+    /// what a double-click does on hover.
+    private var heading: some View {
+        let host = Self.host(model.url)
+        let title = model.title
+        let hint = L(model.mode == .mini ? "Ziehen zum Verschieben, Doppelklick für die normale Größe"
+                     : model.mode == .expanded ? "Doppelklick für die normale Größe" : "Doppelklick zum Füllen des Fensters")
+        return HStack(spacing: 6) {
+            Text(verbatim: host.isEmpty ? CommandBarModel.shortURL(model.url) : host)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.95))
+                .layoutPriority(1)
+            if !title.isEmpty, title != host {
+                Text(verbatim: title)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        .lineLimit(1)
+        .truncationMode(.tail)
+        .padding(.leading, 4)
+        .help(model.url + "\n" + hint)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title.isEmpty || title == host ? host : "\(host), \(title)"))
+        .accessibilityHint(Text(verbatim: hint))
+    }
 }
 
 private struct PeekButton: View {
     let symbol: String
     let help: String
+    /// Shown beside the symbol: the card's main way out.
+    var title: String?
     let action: () -> Void
 
     var body: some View {
         // Sydora: the shared control contract (INTERACTION.md) in Peek's
         // white-on-dark look.
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .semibold))
+                if let title {
+                    Text(L(title)).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, title == nil ? 0 : 8)
         }
-        .buttonStyle(ControlButtonStyle(outline: .rounded(7), width: 30, height: 26, hover: Color.white.opacity(0.2),
-                                        pressed: Color.white.opacity(0.32), restOpacity: 1))
+        .buttonStyle(ControlButtonStyle(outline: .rounded(7), width: title == nil ? 30 : nil, height: 26,
+                                        rest: title == nil ? .clear : Color.white.opacity(0.1),
+                                        hover: Color.white.opacity(0.2), pressed: Color.white.opacity(0.32), restOpacity: 1))
         .help(L(help))
         .accessibilityLabel(Text(verbatim: Interaction.spokenLabel(L(help))))
     }

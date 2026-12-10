@@ -2047,6 +2047,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if !isLoading, item.isLoading {
             item.isWaking = false  // Sydora: awake now
             reveal.reveal(item)
+            // Sydora: a GitHub page loaded: its profile may be signed in now.
+            LiveFolders.shared.pageFinishedLoading(item.currentURL, profileID: library.space(containing: item)?.profileID)
         }
         item.isLoading = isLoading
         item.canGoBack = canGoBack
