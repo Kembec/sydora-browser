@@ -114,7 +114,11 @@ Chromium's net log, in the CI build job); **[self-test]** runs in
   only and are capped (2 MB in the app, 8 MB in the engine); with a
   current engine they are size-capped before download and do not follow
   redirects (residual risk 2 for older engines). No fetch waits more than
-  30 s on any engine (`ChromiumFetch.timeout`). Verifiers: `privacy_check.py` (callers listed with a
+  30 s on any engine (`ChromiumFetch.timeout`). With a current engine an
+  authenticated fetch belongs to the requested address's own site, as when
+  the user opens it: that site's SameSite=Lax and Strict cookies go with it
+  (most logins, GitHub's among them), and another site reached by a
+  redirect gets none of those. Verifiers: `privacy_check.py` (callers listed with a
   purpose in `egress.json`) **[CI]**, cross-profile cookie checks against
   the gate's local server **[self-test]**.
 - **PRIV-ID-1** — Sydora never asks Google which account is signed in to a

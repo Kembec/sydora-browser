@@ -70,6 +70,15 @@ OAC_EXPORT
 - (void)fetchURL:(NSString*)url
          headers:(NSDictionary<NSString*, NSString*>*)headers
       completion:(void (^)(NSData* _Nullable data, NSInteger status))completion;
+/// The same, as a visit of |url|'s own site: that site's SameSite=Lax and
+/// Strict cookies are sent too (fetchURL sends only SameSite=None ones, as
+/// for a cross-site request), as when the user opens the address. A
+/// redirect to another site sends that site no Lax or Strict cookies.
+/// Newer engines only: callers check respondsToSelector:
+/// (Swift: ChromiumFetch.authenticated).
+- (void)fetchSiteURL:(NSString*)url
+             headers:(NSDictionary<NSString*, NSString*>*)headers
+          completion:(void (^)(NSData* _Nullable data, NSInteger status))completion;
 /// A public resource: no cookies sent or stored, no HTTP cache, at most
 /// |maxBytes| (and never more than 8 MB), 30 s. Newer engines only: callers
 /// check respondsToSelector: (Swift: ChromiumFetch.publicResource).

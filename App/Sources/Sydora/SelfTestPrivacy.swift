@@ -190,5 +190,25 @@ extension SelfTest {
                "PRIV-NET-1 a public fetch (icons, covers, suggestions) carries no profile's cookies")
         let refused = await ChromiumFetch.publicResource(URL(string: "http://example.com/")!)
         expect(refused.0 == nil && refused.1 == 0, "PRIV-NET-1 a public fetch is https only")
+        await siteCookieChecks(orgA: orgA, orgB: orgB, url: url, names: names)
+    }
+
+    /// An integration's request belongs to the site it asks (GitHub's login
+    /// cookie is SameSite=Lax: without it a Live Folder looks signed out),
+    /// and still never carries another profile's cookie.
+    private func siteCookieChecks(orgA: OACProfile, orgB: OACProfile, url: (String) -> URL,
+                                  names: ((Data?, Int)) -> [String]?) async {
+        guard orgA.responds(to: ChromiumFetch.siteFetch) else {
+            Swift.print("[privacy] site fetch: not in this engine, SameSite=Lax check skipped")
+            return
+        }
+        _ = await ChromiumFetch.authenticated(url("/set-lax/orga"), as: orgA)
+        let laxA = names(await ChromiumFetch.authenticated(url("/probe/lax-a"), as: orgA))
+        let laxB = names(await ChromiumFetch.authenticated(url("/probe/lax-b"), as: orgB))
+        Swift.print("[privacy] SameSite=Lax cookies A=\(laxA ?? ["-"]) B=\(laxB ?? ["-"])")
+        expect(laxA?.contains("sydora_lax_orga") == true,
+               "PRIV-ID-2 an integration's request carries its site's SameSite=Lax login cookie")
+        expect(laxB?.contains("sydora_lax_orga") == false,
+               "PRIV-ID-2 a SameSite=Lax cookie never reaches another profile")
     }
 }
