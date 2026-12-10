@@ -226,7 +226,7 @@ final class LittleSydoraWindowController: NSWindowController, NSWindowDelegate, 
 
     func pane(_ pane: any OACPage, addressDidChange url: String) {
         model.url = url
-        app.history.recordVisit(url: url, title: nil)
+        app.history.recordVisit(url: url, title: nil, profile: profileID)
     }
 
     func pane(_ pane: any OACPage, faviconDidChange favicon: NSImage) {

@@ -74,6 +74,7 @@ extension BrowserWindowController {
     /// Tabs that never sleep: one in a call, and pinned tabs and favorites of
     /// chat and mail sites (Settings › Allgemein › Tabs).
     func keepsAwake(_ tab: Item) -> Bool {
+        if tab.keptAwakeByUser { return true }  // Sydora: TabProtection
         if tab.isInCall || tab.call?.pip.isEmpty == false { return true }
         guard library.settings.keepChatSitesAwake, tab.role == .pinned || tab.role == .favorites else { return false }
         return KeepAwakeSites.contains(tab.currentURL, extra: library.settings.keepAwakeSites)
