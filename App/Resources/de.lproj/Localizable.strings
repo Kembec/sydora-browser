@@ -1094,6 +1094,10 @@
 "Sydora fragt Google nicht, welches Konto hier angemeldet ist." = "Sydora fragt Google nicht, welches Konto hier angemeldet ist.";
 "Vergessen" = "Vergessen";
 
+/* Sydora: tabs opened by Chromium or extensions (ExternalOpenPolicy) */
+"In „%@“ geöffnet" = "In „%@“ geöffnet";
+"Eine Erweiterung wollte eine Seite in einem Profil öffnen, das kein Space verwendet." = "Eine Erweiterung wollte eine Seite in einem Profil öffnen, das kein Space verwendet.";
+
 /* Sydora: security (SafeStorage, AI control) */
 "Sydora konnte deine Daten nicht mit dem Schlüsselbund schützen." = "Sydora konnte deine Daten nicht mit dem Schlüsselbund schützen.";
 "Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet Sydora sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal." = "Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet Sydora sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal.";
@@ -1117,3 +1121,7 @@
 "Verlauf ohne Profil diesem Profil zuordnen" = "Verlauf ohne Profil diesem Profil zuordnen";
 "Verlauf ohne Profil gelöscht" = "Verlauf ohne Profil gelöscht";
 "Verlauf ohne Profil löschen" = "Verlauf ohne Profil löschen";
+"%@ (eigener Build)" = "%@ (eigener Build)";
+"%@ (Build %lld%@)" = "%@ (Build %lld%@)";
+"%@ (Nightly %lld%@)" = "%@ (Nightly %lld%@)";
+"Sidebar anpassen …" = "Sidebar anpassen …";

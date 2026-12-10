@@ -138,6 +138,27 @@ std::map<Profile*, raw_ptr<BrowserWindowInterface>>& HiddenBrowsers() {
 }
 
 void (^g_external_tab_handler_early)(NSString*) = nil;
+// Sydora: the same with the profile the tab was opened in (RF-003).
+void (^g_external_tab_context_handler)(NSString*, NSString*, BOOL) = nil;
+
+// Sydora: hands |url| to the sidebar with the profile of |context|, so a tab
+// an extension opens stays in that profile's space. Without the context
+// handler, the address alone (older apps). Returns whether a handler took it.
+bool HandExternalTab(content::BrowserContext* context, NSString* url) {
+  if (g_external_tab_context_handler) {
+    Profile* profile = context ? Profile::FromBrowserContext(context) : nullptr;
+    BOOL off_the_record = profile && profile->IsOffTheRecord();
+    NSString* directory =
+        profile && !off_the_record ? sydora::ToNSString(profile->GetBaseName().value()) : @"";
+    g_external_tab_context_handler(url, directory, off_the_record);
+    return true;
+  }
+  if (g_external_tab_handler_early) {
+    g_external_tab_handler_early(url);
+    return true;
+  }
+  return false;
+}
 
 // A tab Chrome opened in a hidden window by itself (View Source, an
 // extension's chrome.tabs.create, ...): once its address is known it goes to
@@ -170,16 +191,15 @@ class ChromeTabWatcher : public content::WebContentsObserver {
   }
 
   void Hand(const GURL& url) {
-    void (^handler)(NSString*) = g_external_tab_handler_early;
     content::WebContents* contents = web_contents();
-    if (!handler || !contents) {
+    if ((!g_external_tab_handler_early && !g_external_tab_context_handler) || !contents) {
       return;
     }
     for (BrowserWindowInterface* browser : GetAllBrowserWindowInterfaces()) {
       TabStripModel* tabs = browser->GetTabStripModel();
       int index = tabs->GetIndexOfWebContents(contents);
       if (index != TabStripModel::kNoTab) {
-        handler(sydora::ToNSString(url.spec()));
+        HandExternalTab(contents->GetBrowserContext(), sydora::ToNSString(url.spec()));
         tabs->DetachAndDeleteWebContentsAt(index);  // deletes this
         return;
       }
@@ -2128,7 +2148,15 @@ constexpr int kMaxEntryBytes = 64 * 1024;
 
 // A page for a new Sydora tab (the toolbar's "Erweiterungen verwalten").
 - (void)openInNewTab:(NSString*)url {
-  if (g_external_tab_handler) {
+  // Sydora: with the context handler, in this page's profile. A private
+  // page's tab stays in its own window (the delegate), never the library.
+  Profile* profile = _contents ? Profile::FromBrowserContext(_contents->GetBrowserContext()) : nullptr;
+  bool off_the_record = profile && profile->IsOffTheRecord();
+  if (off_the_record && [_delegate respondsToSelector:@selector(pane:wantsNewTabWithURL:background:)]) {
+    [_delegate pane:self wantsNewTabWithURL:url background:NO];
+  } else if (g_external_tab_context_handler && _contents) {
+    HandExternalTab(_contents->GetBrowserContext(), url);
+  } else if (g_external_tab_handler) {
     g_external_tab_handler(url);
   } else if ([_delegate respondsToSelector:@selector(pane:wantsNewTabWithURL:background:)]) {
     [_delegate pane:self wantsNewTabWithURL:url background:NO];
@@ -2567,6 +2595,14 @@ constexpr int kMaxEntryBytes = 64 * 1024;
 + (void)setExternalTabHandler:(void (^)(NSString*))handler {
   g_external_tab_handler = [handler copy];
   g_external_tab_handler_early = g_external_tab_handler;
+}
+
++ (void (^)(NSString*, NSString*, BOOL))externalTabContextHandler {
+  return g_external_tab_context_handler;
+}
+
++ (void)setExternalTabContextHandler:(void (^)(NSString*, NSString*, BOOL))handler {
+  g_external_tab_context_handler = [handler copy];
 }
 
 + (void (^)(void))aboutPageHandler {

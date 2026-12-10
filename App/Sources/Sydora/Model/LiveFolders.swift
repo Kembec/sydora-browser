@@ -99,6 +99,12 @@ final class LiveFolders {
     private var pressureAt = Date.distantPast
     private var observing = false
 
+    /// The self-test's fixed Mac: it sets focus, power and heat here, so its
+    /// checks do not depend on what the Mac is doing (Low Power Mode and the
+    /// app in the background give the cached state, which has no timer).
+    /// Nil: the real signals.
+    var testConditions: ((inout IntegrationSignals) -> Void)?
+
     var hasTimer: Bool { timer != nil }
     var runningTasks: Int { tasks.count }
 
@@ -167,11 +173,13 @@ final class LiveFolders {
         case .critical: .critical
         @unknown default: .nominal
         }
-        return IntegrationSignals(enabled: true, hasWork: !folders.isEmpty,
-                                  visible: folders.contains { visible.contains($0.space.id) },
-                                  appActive: NSApp.isActive, explicitOperations: explicitOperations,
-                                  pressure: pressure, thermal: thermal,
-                                  lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        var signals = IntegrationSignals(enabled: true, hasWork: !folders.isEmpty,
+                                         visible: folders.contains { visible.contains($0.space.id) },
+                                         appActive: NSApp.isActive, explicitOperations: explicitOperations,
+                                         pressure: pressure, thermal: thermal,
+                                         lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        testConditions?(&signals)
+        return signals
     }
 
     /// Decides the state and applies its limits; dormant releases everything.

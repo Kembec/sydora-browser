@@ -1094,6 +1094,10 @@
 "Sydora fragt Google nicht, welches Konto hier angemeldet ist." = "Sydora non chiede a Google quale account è collegato qui.";
 "Vergessen" = "Dimentica";
 
+/* Sydora: tabs opened by Chromium or extensions (ExternalOpenPolicy) */
+"In „%@“ geöffnet" = "Aperta in “%@”";
+"Eine Erweiterung wollte eine Seite in einem Profil öffnen, das kein Space verwendet." = "Un’estensione ha provato ad aprire una pagina in un profilo che nessuno spazio usa.";
+
 /* Sydora: security (SafeStorage, AI control) */
 "Sydora konnte deine Daten nicht mit dem Schlüsselbund schützen." = "Sydora non è riuscito a proteggere i tuoi dati con il portachiavi.";
 "Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet Sydora sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal." = "Le tue password e i tuoi accessi devono essere cifrati con la chiave «%@» del portachiavi di login. Non ha funzionato (%@); i tuoi dati sono invariati. Senza questa protezione Sydora non li apre. Controlla che ci sia abbastanza spazio libero e riprova.";
@@ -1117,3 +1121,7 @@
 "Verlauf ohne Profil diesem Profil zuordnen" = "Assegna a questo profilo la cronologia senza profilo";
 "Verlauf ohne Profil gelöscht" = "Cronologia senza profilo eliminata";
 "Verlauf ohne Profil löschen" = "Elimina cronologia senza profilo";
+"%@ (eigener Build)" = "%@ (build personale)";
+"%@ (Build %lld%@)" = "%@ (build %lld%@)";
+"%@ (Nightly %lld%@)" = "%@ (Nightly %lld%@)";
+"Sidebar anpassen …" = "Personalizza barra laterale …";

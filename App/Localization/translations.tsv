@@ -1142,3 +1142,8 @@ ca0bf70e98	Keep Tab Awake	Garder l'onglet actif	Mantener pestaña activa	Mantien
 22c0be60c8	Assign History Without Profile to This Profile	Attribuer l'historique sans profil à ce profil	Asignar a este perfil el historial sin perfil	Assegna a questo profilo la cronologia senza profilo
 bbacb72f57	History without profile deleted	Historique sans profil supprimé	Historial sin perfil eliminado	Cronologia senza profilo eliminata
 72791b9fba	Delete History Without Profile	Supprimer l'historique sans profil	Eliminar historial sin perfil	Elimina cronologia senza profilo
+3740cafb76	Light or dark for everything: pages, sidebar, search, menus, and settings. A Space’s color only tints it.	Clair ou sombre pour tout : pages, barre latérale, recherche, menus et réglages. La couleur d’un Space ne fait que teinter.	Claro u oscuro para todo: páginas, barra lateral, búsqueda, menús y ajustes. El color de un Space solo lo tiñe.	Chiaro o scuro per tutto: pagine, barra laterale, ricerca, menu e impostazioni. Il colore di uno Space dà solo una tinta.
+9cf04e654d	Customize Sidebar …	Personnaliser la barre latérale …	Personalizar barra lateral …	Personalizza barra laterale …
+4fbc27bf65	%@ (development build)	%@ (build personnel)	%@ (compilación propia)	%@ (build personale)
+df260e0e31	%@ (build %lld%@)	%@ (build %lld%@)	%@ (compilación %lld%@)	%@ (build %lld%@)
+e88e93331d	%@ (Nightly %lld%@)	%@ (Nightly %lld%@)	%@ (Nightly %lld%@)	%@ (Nightly %lld%@)

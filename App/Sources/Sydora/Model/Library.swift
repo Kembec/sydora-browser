@@ -87,6 +87,23 @@ final class Library {
         return space
     }
 
+    /// A new space with a profile of its own, named like the space: its own
+    /// extensions, logins, cookies and history.
+    @discardableResult
+    func addSpaceWithOwnProfile(name: String, icon: String, colorHex: String) -> Space {
+        let profile = addProfile(name: name)
+        return addSpace(name: name, icon: icon, colorHex: colorHex, profileID: profile.id)
+    }
+
+    /// The space was renamed from |oldName|. Its profile follows while it is
+    /// the space's own (no other space uses it) and still has the old name.
+    func spaceRenamed(_ space: Space, from oldName: String) {
+        guard let profile = profiles.first(where: { $0.id == space.profileID }), profile.name == oldName,
+              !spaces.contains(where: { $0 !== space && $0.profileID == profile.id }) else { return }
+        profile.name = space.name
+        setNeedsSave()
+    }
+
     func removeSpace(_ space: Space) {
         guard spaces.count > 1 else { return }
         for item in space.pinned.allItems + space.today.allItems {

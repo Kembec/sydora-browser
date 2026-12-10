@@ -1,10 +1,12 @@
 # gitleaks findings reviewed and accepted (fingerprint: commit:file:rule:line).
 # Used by sydora-security.yml: gitleaks git -i sydora/security/gitleaks-ignore.txt
 # Add a line only after checking the value is not a secret, with the reason.
+# `file` is the path the file had IN THAT COMMIT: gitleaks scans the whole
+# history, so never rename it when files move (check-gitleaks-ignore.sh).
 #
 # Self-test fixture: a made-up password the keychain self-test stores and
 # reads back in a throwaway keychain item; not a credential of anything.
-67ed72f435003ce9b7823ef3f10f1f73105b8b43:App/Sources/Sydora/SelfTestKeychain.swift:generic-api-key:17
+67ed72f435003ce9b7823ef3f10f1f73105b8b43:App/Sources/OpenArch/SelfTestKeychain.swift:generic-api-key:17
 # Chrome extension manifest "key": the PUBLIC key that fixes the probe
 # extension's id (Chrome derives the id from it); public by design.
 308236deb10c5f5896f2edc4257a6054afae65c0:App/Resources/Extensions/probe/manifest.json:generic-api-key:38

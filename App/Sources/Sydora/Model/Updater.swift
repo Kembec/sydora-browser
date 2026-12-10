@@ -137,11 +137,23 @@ final class Updater {
     /// not update themselves.
     var isDevelopmentBuild: Bool { currentBuild == 0 || !Brand.inAppUpdates }
 
-    var versionDescription: String {
+    /// The version as About and Settings show it, in the app's language.
+    var versionDescription: String { versionDescription(in: nil) }
+
+    /// "1.2.0 (build 512, abc1234)", "1.2.0 (Nightly 512)" or, for a build
+    /// made with App/build.sh, "1.2.0 (development build)". |language|: nil
+    /// for the app's; crash reports ask for English, like the rest of the
+    /// GitHub issue they become.
+    func versionDescription(in language: AppLanguage?) -> String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-        if isDevelopmentBuild { return "\(version) (eigener Build)" }
-        let kind = buildChannel == .stable ? "Build" : "Nightly"
-        return "\(version) (\(kind) \(currentBuild)\(currentCommit.isEmpty ? "" : ", \(currentCommit)"))"
+        if isDevelopmentBuild {
+            return Localization.format("%@ (eigener Build)", language: language, arguments: [version])
+        }
+        // Each key written out in its call, so scripts/localize.py finds it.
+        let arguments: [CVarArg] = [version, currentBuild, currentCommit.isEmpty ? "" : ", \(currentCommit)"]
+        return buildChannel == .stable
+            ? Localization.format("%@ (Build %lld%@)", language: language, arguments: arguments)
+            : Localization.format("%@ (Nightly %lld%@)", language: language, arguments: arguments)
     }
 
     /// Checks shortly after launch and then every six hours.
