@@ -1112,3 +1112,8 @@
 
 "Website-Daten werden gelöscht …" = "Suppression des données du site…";
 "Die Website-Daten konnten nicht gelöscht werden. Lade die Seite neu und versuche es noch einmal." = "Impossible de supprimer les données du site. Rechargez la page et réessayez.";
+"Live-Ordner: aktualisiert sich von GitHub" = "Dossier en direct : se met à jour depuis GitHub";
+"%@, Live-Ordner" = "%@, dossier en direct";
+"Ziehen zum Verschieben, Doppelklick für die normale Größe" = "Faites glisser pour déplacer, double-cliquez pour la taille normale";
+"Doppelklick für die normale Größe" = "Double-cliquez pour la taille normale";
+"Doppelklick zum Füllen des Fensters" = "Double-cliquez pour remplir la fenêtre";

@@ -142,6 +142,35 @@ final class LiveFolders {
         reevaluate()
     }
 
+    /// Sydora: how soon a signed-out folder may be asked again after a hint
+    /// that the user signed in.
+    static let signInRetry: TimeInterval = 5
+
+    /// The user may just have signed in to GitHub: a page of |profileID| on
+    /// github.com finished loading, or Sydora came back to the front (nil:
+    /// every profile). That profile's signed-out folders refresh now, past
+    /// the cache, instead of at the next round (5–15 min later). Only
+    /// signed-out folders, at most once per folder every `signInRetry`.
+    func signInMayHaveChanged(profileID: String?) {
+        let now = Date()
+        for (folder, space) in liveFolders where folder.liveStatus == .signedOut {
+            guard profileID == nil || space.profileID == profileID else { continue }
+            if let last = refreshedAt[folder.id], now.timeIntervalSince(last.date) < Self.signInRetry { continue }
+            refresh(folder, userInitiated: false, maxAge: 0)
+        }
+    }
+
+    /// A page finished loading: a GitHub page may mean a new session.
+    func pageFinishedLoading(_ url: String, profileID: String?) {
+        guard Self.isGitHub(url) else { return }
+        signInMayHaveChanged(profileID: profileID)
+    }
+
+    static func isGitHub(_ url: String) -> Bool {
+        guard let host = URL(string: url)?.host()?.lowercased() else { return false }
+        return host == "github.com" || host.hasSuffix(".github.com")
+    }
+
     // MARK: Lifecycle
 
     private func observe() {
@@ -150,8 +179,13 @@ final class LiveFolders {
         let center = NotificationCenter.default
         for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification,
                      ProcessInfo.thermalStateDidChangeNotification, Notification.Name.NSProcessInfoPowerStateDidChange] {
+            let becameActive = name == NSApplication.didBecomeActiveNotification
             center.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { LiveFolders.shared.reevaluate() }
+                MainActor.assumeIsolated {
+                    // Back from signing in elsewhere (another window, the phone).
+                    if becameActive { LiveFolders.shared.signInMayHaveChanged(profileID: nil) }
+                    LiveFolders.shared.reevaluate()
+                }
             }
         }
     }
@@ -261,7 +295,7 @@ final class LiveFolders {
 
     /// Refreshes one folder now. A newer refresh of the same folder cancels
     /// the older one; an answer for a folder that changed or went is dropped.
-    func refresh(_ folder: Item, userInitiated: Bool = true) {
+    func refresh(_ folder: Item, userInitiated: Bool = true, maxAge: TimeInterval? = nil) {
         guard let library, let source = folder.live, let space = library.space(containing: folder) else { return }
         let identity = library.profile(id: space.profileID).id
         let id = folder.id
@@ -286,7 +320,7 @@ final class LiveFolders {
         tasks[id] = Task {
             let failure = await self.service.refresh(
                 source.liveQuery, identity: identity, priority: userInitiated ? .user : .background,
-                searchMaxAge: userInitiated ? 5 : .infinity,
+                searchMaxAge: maxAge ?? (userInitiated ? 5 : .infinity),
                 entries: { entries, signedIn in
                     guard let folder = current() else { return false }
                     let status: LiveStatus? = signedIn ? nil : .signedOut

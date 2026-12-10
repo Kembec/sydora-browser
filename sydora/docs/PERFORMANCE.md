@@ -299,6 +299,35 @@ until a restart). Only a page's own window (WebKit) is faded now; a
 Chromium page's waking picture lies over it and fades out. No work added:
 the same fades, on fewer layers.
 
+## Interaction audit: favicon plates, Peek header, live-folder sign-in (2026-12-10)
+
+Favicons get a plate where they would not reach 3:1 on a tile (their color
+is measured once per image at 16 × 16 px and cached by image), Peek's bar
+became the card's header, live folders refresh after a GitHub sign-in, and
+the pinned section shows a New Folder button. `sydora/dev/ux-bench.sh`,
+debug, M3 Pro 120 Hz, a Mac in use (load 6–7.6 of 11 cores), before
+(acb4c5b) and after alternating, two pairs. p95 in ms, idle as CPU % p50:
+
+| Action | Before, run 1 / 2 | After, run 1 / 2 | Bodies, run 1 / 2 |
+|---|---|---|---|
+| Resident tab switch, 100 tabs | 16.6 / 16.8 | 16.6 / 16.6 | 4 → 4 / 4 → 4 |
+| Resident tab switch, 1,000 tabs | 25.0 / 16.6 | 16.7 / 16.6 | 2 → 2 / 2 → 2 |
+| Space switch, 100 tabs | 69.8 / 135.1 | 62.4 / 40.6 | 46 → 48 / 46 → 46 |
+| Space switch, 1,000 tabs | 68.5 / 87.1 | 62.0 / 51.1 | 46 → 46 / 46 → 46 |
+| Folder open/close, 500 tabs | 16.7 / 17.2 | 24.1 / 16.7 | 4 → 6 / 4 → 4 |
+| Idle 5 s, 100 / 500 / 1,000 tabs, run 1 | 1.6 / 3.6 / 1.5 | 4.1 / 14.1 / 0.4 | — |
+| Idle 5 s, 100 / 500 / 1,000 tabs, run 2 | 4.5 / 4.7 / 1.6 | 9.1 / 3.9 / 0.5 | — |
+
+Run 2 has the same body evaluations as before for every action; run 1 has
+one or two more in three actions, which run 2 does not repeat. Timings
+move both ways. Idle CPU is higher after in three of six samples and lower
+in the other three: on this Mac the idle measure is not conclusive, and it
+is to be measured again on a quiet one. What the change adds at rest is
+nothing: no timer, observer, task or process. The color of a favicon is
+measured once per image (NSCache), a theme's fills are three blends per
+body, the sign-in refresh runs on a page load of github.com or on app
+activation, only for signed-out folders, at most once per folder every 5 s.
+
 ## Interaction contract: control semantics and hit areas (2026-12-09)
 
 Sydora's controls share one button style, VoiceOver names and roles, larger

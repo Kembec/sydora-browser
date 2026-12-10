@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import SydoraCore
+import SydoraLocalization
 
 /// An ordered list of sidebar items: a profile's favorites, or a space's
 /// pinned or today section.
@@ -254,8 +255,16 @@ final class Item: Identifiable {
         liveURL ?? savedURL
     }
 
+    /// The German default names of live folders (SidebarView's menus).
+    static let liveFolderDefaultNames: Set<String> = ["Meine Pull Requests", "Meine Issues", "Reviews für mich"]
+
     var displayTitle: String {
-        if let customTitle, !customTitle.isEmpty { return customTitle }
+        if let customTitle, !customTitle.isEmpty {
+            // Sydora: live folders made before their default names were
+            // translated keep the German default; it shows translated.
+            if live != nil, Self.liveFolderDefaultNames.contains(customTitle) { return L(customTitle) }
+            return customTitle
+        }
         switch kind {
         case .folder: return "Ordner"
         case .split: return children.map(\.displayTitle).joined(separator: " | ")

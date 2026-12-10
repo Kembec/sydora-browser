@@ -1112,3 +1112,8 @@
 
 "Website-Daten werden gelöscht …" = "Deleting website data…";
 "Die Website-Daten konnten nicht gelöscht werden. Lade die Seite neu und versuche es noch einmal." = "The website data could not be deleted. Reload the page and try again.";
+"Live-Ordner: aktualisiert sich von GitHub" = "Live folder: updates from GitHub";
+"%@, Live-Ordner" = "%@, live folder";
+"Ziehen zum Verschieben, Doppelklick für die normale Größe" = "Drag to move, double-click for normal size";
+"Doppelklick für die normale Größe" = "Double-click for normal size";
+"Doppelklick zum Füllen des Fensters" = "Double-click to fill the window";

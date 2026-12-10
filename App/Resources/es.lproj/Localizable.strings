@@ -1112,3 +1112,8 @@
 
 "Website-Daten werden gelöscht …" = "Eliminando datos del sitio web…";
 "Die Website-Daten konnten nicht gelöscht werden. Lade die Seite neu und versuche es noch einmal." = "No se pudieron eliminar los datos del sitio web. Recarga la página e inténtalo de nuevo.";
+"Live-Ordner: aktualisiert sich von GitHub" = "Carpeta en vivo: se actualiza desde GitHub";
+"%@, Live-Ordner" = "%@, carpeta en vivo";
+"Ziehen zum Verschieben, Doppelklick für die normale Größe" = "Arrastra para mover, doble clic para el tamaño normal";
+"Doppelklick für die normale Größe" = "Doble clic para el tamaño normal";
+"Doppelklick zum Füllen des Fensters" = "Doble clic para llenar la ventana";

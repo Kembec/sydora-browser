@@ -19,6 +19,7 @@ import SydoraLocalization
 extension SelfTest {
     func interactionChecks(then done: @escaping () -> Void) {
         spokenLabelChecks()
+        faviconContrastChecks()
         siteDataClearingChecks {
             guard AXIsProcessTrusted() else {
                 for check in ["control names and roles", "Reload ↔ Stop for VoiceOver", "space switcher for VoiceOver",
@@ -30,21 +31,34 @@ extension SelfTest {
             }
             let toolbar = self.library.settings.showChromeToolbar
             self.library.settings.showChromeToolbar = false
+            // The window must be on the current desktop for the system to
+            // serve its tree; it joins every desktop for the checks, without
+            // taking focus.
+            let behavior = self.browser.window?.collectionBehavior
+            self.browser.window?.collectionBehavior.insert(.canJoinAllSpaces)
+            self.browser.window?.orderFrontRegardless()
+            @MainActor func finish() {
+                self.library.settings.showChromeToolbar = toolbar
+                if let behavior { self.browser.window?.collectionBehavior = behavior }
+                self.deleteSpaceAlertChecks { done() }
+            }
             // The first request makes SwiftUI build its tree; read it after.
             AXProbe.snapshot(pid: getpid()) { _ in
                 after(1) {
+                  self.windowInTree { found in
+                    guard found else { return finish() }
                     self.controlLabelSweep {
                         self.reloadStopChecks {
                             self.spaceSwitcherChecks {
                                 self.tabRowChecks {
                                     self.muteTargetChecks {
-                                        self.library.settings.showChromeToolbar = toolbar
-                                        self.deleteSpaceAlertChecks { done() }
+                                        self.peekBarChecks { finish() }
                                     }
                                 }
                             }
                         }
                     }
+                  }
                 }
             }
         }
@@ -52,9 +66,48 @@ extension SelfTest {
 
     // MARK: Accessibility (what VoiceOver gets)
 
+    /// The nodes inside the browser window's accessibility window (matched
+    /// by frame), not the menu bar, other windows or popovers of other
+    /// windows. Empty when the system does not serve that window.
     private func window(_ nodes: [AXProbe.Node]) -> [AXProbe.Node] {
-        guard let frame = browser.window?.frame else { return nodes }
-        return nodes.filter { frame.insetBy(dx: -1, dy: -1).contains(AXProbe.cocoaFrame($0.frame)) }
+        guard let frame = browser.window?.frame else { return [] }
+        return self.nodes(nodes, in: frame)
+    }
+
+    /// The nodes inside the accessibility window whose frame is |frame|.
+    private func nodes(_ nodes: [AXProbe.Node], in frame: NSRect) -> [AXProbe.Node] {
+        nodes.filter { node in
+            guard let window = node.window else { return false }
+            let cocoa = AXProbe.cocoaFrame(window)
+            return abs(cocoa.minX - frame.minX) < 2 && abs(cocoa.minY - frame.minY) < 2
+                && abs(cocoa.width - frame.width) < 2 && abs(cocoa.height - frame.height) < 2
+        }
+    }
+
+    /// The browser window is in the tree the system serves. If not, one
+    /// failure with what the tree has instead, and the accessibility checks
+    /// do not run (they would only fail on an empty list).
+    private func windowInTree(then next: @escaping (Bool) -> Void) {
+        settled { nodes in
+            let inside = self.window(nodes)
+            let window = self.browser.window
+            let windows = nodes.filter { $0.role == kAXWindowRole as String }
+                .map { "'\($0.name)' \(AXProbe.cocoaFrame($0.frame))" }
+            var ours = "none"
+            if let window {
+                ours = "\(window.frame), visible \(window.isVisible), on this desktop \(window.isOnActiveSpace), "
+                    + "occluded \(!window.occlusionState.contains(.visible))"
+            }
+            self.expect(!inside.isEmpty, "interaction: the browser window is in the accessibility tree "
+                        + "(\(nodes.count) elements, \(inside.count) in the window; AX windows \(windows); browser window \(ours))")
+            if inside.isEmpty {
+                let roles = Dictionary(grouping: nodes, by: \.role).mapValues(\.count)
+                    .sorted { $0.value > $1.value }.prefix(10).map { "\($0.key)=\($0.value)" }
+                let first = nodes.prefix(20).map { "\($0.role)@\(Int($0.frame.minX)),\(Int($0.frame.minY))" }
+                Swift.print("[selftest] interaction: tree roles \(roles), first nodes \(first.joined(separator: " "))")
+            }
+            next(!inside.isEmpty)
+        }
     }
 
     /// The window's controls VoiceOver presents as buttons ("button", "menu
@@ -76,11 +129,12 @@ extension SelfTest {
     }
 
     /// SwiftUI builds its accessibility tree on demand and in parts: look
-    /// until two looks half a second apart see the same buttons (at most 5 s).
+    /// until two looks half a second apart see the same buttons, at least
+    /// one (at most 5 s).
     private func settled(tries: Int = 10, previous: Int = -1, _ check: @escaping @MainActor ([AXProbe.Node]) -> Void) {
         look { nodes in
             let count = self.buttons(nodes).count
-            if count == previous || tries <= 1 { return check(nodes) }
+            if (count > 0 && count == previous) || tries <= 1 { return check(nodes) }
             after(0.5) { self.settled(tries: tries - 1, previous: count, check) }
         }
     }
@@ -97,6 +151,50 @@ extension SelfTest {
         expect(ReloadControl.help(loading: true) != ReloadControl.help(loading: false)
                && ReloadControl.symbol(loading: true) == "xmark",
                "interaction: Reload and Stop have their own symbol and tooltip")
+    }
+
+    /// A white favicon and a black one, on the light and the dark theme's
+    /// favorite tiles (rest, hover, selected): each either reaches 3:1 on
+    /// every fill or gets a plate it reaches 3:1 on.
+    private func faviconContrastChecks() {
+        func icon(_ color: NSColor) -> NSImage {
+            NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+                color.setFill()
+                NSBezierPath(ovalIn: rect.insetBy(dx: 2, dy: 2)).fill()
+                return true
+            }
+        }
+        let white = icon(.white), black = icon(.black)
+        for (name, dark) in [("light", false), ("dark", true)] {
+            let fills = SpaceTheme(ArcImporter.neutralTheme, systemDark: dark).tileFills
+            for (iconName, image) in [("white", white), ("black", black)] {
+                guard let tone = FaviconTone.color(of: image) else {
+                    expect(false, "interaction: a \(iconName) favicon has a measurable color")
+                    continue
+                }
+                let plate = FaviconTone.plate(for: image, on: fills)
+                let worst = fills.map { tone.contrast(with: $0) }.min() ?? 0
+                let readable = plate.map { tone.contrast(with: $0) >= FaviconTone.minimumContrast }
+                    ?? (worst >= FaviconTone.minimumContrast)
+                expect(readable, "interaction: a \(iconName) favicon reads on the \(name) theme's tiles "
+                       + "(worst fill \(String(format: "%.1f", worst)):1, plate \(plate?.hex ?? "none"))")
+            }
+        }
+        // An action row ("Bei GitHub anmelden") reads as an action: full
+        // contrast, not the secondary text's.
+        for dark in [false, true] {
+            let theme = SpaceTheme(ArcImporter.neutralTheme, systemDark: dark)
+            let contrast = theme.actionTextRGB.contrast(with: theme.average)
+            expect(contrast >= 4.5 && theme.secondaryOpacity < 1,
+                   "interaction: an action row's text reaches 4.5:1 on the \(dark ? "dark" : "light") sidebar "
+                   + "(\(String(format: "%.1f", contrast)):1), more than the hints around it")
+        }
+        // The case the plate exists for: white on the light theme's selected tile.
+        let light = SpaceTheme(ArcImporter.neutralTheme, systemDark: false).tileFills
+        expect(FaviconTone.plate(for: white, on: light) != nil,
+               "interaction: a white favicon on the light theme's selected tile gets a plate")
+        expect(FaviconTone.plate(for: black, on: light) == nil,
+               "interaction: a black favicon on the light theme needs no plate")
     }
 
     /// Every button in the window has a name, and not an SF Symbol's
@@ -117,9 +215,13 @@ extension SelfTest {
                     || symbolLike?.firstMatch(in: node.name, range: range) != nil
             }
             self.expect(all.count >= 10, "interaction: the window exposes its buttons to VoiceOver (\(all.count))")
-            self.expect(unnamed.isEmpty, "interaction: every button has a name (\(unnamed.count) of \(all.count) without: "
+            self.expect(!all.isEmpty && unnamed.isEmpty, "interaction: every button has a name (\(unnamed.count) of \(all.count) without: "
                         + unnamed.prefix(6).map { "'\($0.name)'/\($0.help)@\(Int($0.frame.minX)),\(Int($0.frame.minY))" }
                         .joined(separator: " ") + ")")
+            // A folder can be made where folders go, not only from menus.
+            let newFolder = all.first { $0.name == Interaction.spokenLabel(L("Neuer Ordner")) }
+            self.expect(newFolder.map { $0.frame.width >= Interaction.minimumTarget && $0.frame.height >= Interaction.minimumTarget } ?? false,
+                        "interaction: the pinned section shows a New Folder button (\(newFolder.map { "\(Int($0.frame.width))×\(Int($0.frame.height))" } ?? "none"))")
             done()
         }
     }
@@ -227,11 +329,92 @@ extension SelfTest {
 
     /// The speaker on a playing tab: its accessible frame is at least the
     /// minimum target, VoiceOver's press mutes and unmutes, and its name
-    /// follows the state. Whether a pointer click 9 pt beside the symbol
-    /// hits it, and that dragging out of a press cancels, needs real pointer
-    /// events: clicks synthesized inside the process do not reach SwiftUI's
-    /// controls, so a check with them would prove nothing (SKIP, reference
-    /// Mac).
+    /// follows the state. The pointer part (a click 9 pt from the symbol's
+    /// center hits it; dragging out of a press cancels) needs real pointer
+    /// events, because clicks synthesized inside the process do not reach
+    /// SwiftUI's controls: it runs with --real-pointer (it moves the pointer
+    /// and clicks, so only on a Mac set aside for it), and prints SKIP
+    /// otherwise.
+    /// Peek's header: every button named and at least 20 × 20 pt, the site
+    /// first, "Als Tab öffnen" with its words, Close apart from the other
+    /// actions, the bar flush with the card, a double-click hint, and Esc
+    /// (a key event through the app's queue, as typed) closing the card.
+    private func peekBarChecks(then done: @escaping () -> Void) {
+        let peek = browser.peek
+        peek.open("https://example.com/?peek-interaction", from: browser.state.activeItem)
+        func backdropButtons(_ nodes: [AXProbe.Node]) -> [AXProbe.Node] {
+            guard let frame = peek.backdropWindow?.frame else { return [] }
+            return self.nodes(nodes, in: frame).filter { $0.role == kAXButtonRole as String }
+        }
+        func finish() {
+            if peek.isOpen { peek.close() }
+            after(0.3) { done() }
+        }
+        func settle(_ tries: Int, _ previous: Int, _ check: @escaping @MainActor ([AXProbe.Node]) -> Void) {
+            look { nodes in
+                let count = backdropButtons(nodes).count
+                if (count > 0 && count == previous) || tries <= 1 { return check(nodes) }
+                after(0.5) { settle(tries - 1, count, check) }
+            }
+        }
+        after(1) {
+            settle(10, -1) { nodes in
+                let buttons = backdropButtons(nodes)
+                let unnamed = buttons.filter { $0.name.isEmpty }
+                self.expect(!buttons.isEmpty && unnamed.isEmpty,
+                            "interaction: Peek's header buttons have names (\(buttons.count - unnamed.count) of \(buttons.count): "
+                            + "\(buttons.map(\.name).joined(separator: ", ")))")
+                let small = buttons.filter { $0.frame.width < Interaction.minimumTarget || $0.frame.height < Interaction.minimumTarget }
+                self.expect(!buttons.isEmpty && small.isEmpty,
+                            "interaction: Peek's header buttons are at least 20 × 20 pt (\(small.map { "\($0.name) \(Int($0.frame.width))×\(Int($0.frame.height))" }))")
+                let closeName = Interaction.spokenLabel(L("Schließen (Esc)"))
+                let tabName = Interaction.spokenLabel(L("Als Tab öffnen"))
+                guard let close = buttons.first(where: { $0.name == closeName }) else {
+                    self.expect(false, "interaction: Peek's header has Close (\(closeName))")
+                    return finish()
+                }
+                let others = buttons.filter { $0.name != closeName }
+                let nearest = others.map { other -> CGFloat in
+                    max(other.frame.minX - close.frame.maxX, close.frame.minX - other.frame.maxX)
+                }.min() ?? 0
+                self.expect(!others.isEmpty && nearest >= 24,
+                            "interaction: Peek's Close is at least 24 pt from any other action (\(Int(nearest)) pt)")
+                let tab = buttons.first { $0.name == tabName }
+                self.expect((tab?.frame.width ?? 0) >= 60,
+                            "interaction: \"\(tabName)\" shows its words, not only a symbol (\(Int(tab?.frame.width ?? 0)) pt wide)")
+                let heading = self.nodes(nodes, in: peek.backdropWindow?.frame ?? .zero)
+                    .first { $0.name.hasPrefix("example.com") }
+                let hint = L("Doppelklick zum Füllen des Fensters")
+                self.expect(heading != nil, "interaction: Peek's header names the site first (example.com)")
+                self.expect(heading.map { $0.help.contains(hint) } ?? false,
+                            "interaction: Peek's header says what a double-click does (\(heading?.help ?? "no heading"))")
+                if let window = self.browser.window {
+                    let card = window.convertToScreen(peek.cardFrame)
+                    let header = buttons.map { AXProbe.cocoaFrame($0.frame) }
+                    let flush = header.allSatisfy { $0.minY >= card.maxY - 1 && $0.maxY <= card.maxY + PeekBar.height + 1 }
+                    self.expect(!header.isEmpty && flush,
+                                "interaction: Peek's header sits on the card, within \(Int(PeekBar.height)) pt of it")
+                }
+                // Esc, as typed: through the event queue and Peek's key monitor.
+                guard let backdrop = peek.backdropWindow else { return finish() }
+                NSApp.activate(ignoringOtherApps: true)
+                backdrop.makeKey()
+                after(0.3) {
+                    guard let esc = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                     windowNumber: backdrop.windowNumber, context: nil, characters: "\u{1b}",
+                                                     charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)
+                    else { return finish() }
+                    NSApp.postEvent(esc, atStart: false)
+                    after(0.5) {
+                        self.expect(!peek.isOpen, "interaction: Esc closes Peek (key window: "
+                                    + "\(NSApp.keyWindow === backdrop ? "the card" : String(describing: NSApp.keyWindow.map { type(of: $0) })))")
+                        finish()
+                    }
+                }
+            }
+        }
+    }
+
     private func muteTargetChecks(then done: @escaping () -> Void) {
         guard let tab = browser.state.activeItem, tab.pane != nil else {
             expect(false, "interaction: a loaded tab for the mute check")
@@ -244,9 +427,15 @@ extension SelfTest {
         func finish() {
             if tab.isMuted { browser.toggleMute(tab) }
             tab.isAudible = wasAudible
-            Swift.print("[selftest] SKIP interaction: pointer hit area beside the speaker and drag-out cancel: "
-                        + "needs real pointer events; run on a reference Mac")
             after(0.2) { done() }
+        }
+        func pointer() {
+            guard CommandLine.arguments.contains("--real-pointer") else {
+                Swift.print("[selftest] SKIP interaction: pointer hit area beside the speaker and drag-out cancel: "
+                            + "needs real pointer events; run --interaction-test --real-pointer on a Mac set aside for it")
+                return finish()
+            }
+            self.realPointerMuteChecks(tab, mute: mute) { finish() }
         }
         after(0.4) {
             self.look { nodes in
@@ -267,10 +456,49 @@ extension SelfTest {
                             AXProbe.press(again) { _ in
                                 after(0.3) {
                                     self.expect(!tab.isMuted, "interaction: a second press turns the sound back on")
-                                    finish()
+                                    pointer()
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    /// With --real-pointer: real clicks from the window server on the
+    /// speaker. Sydora comes to the front; nothing is clicked unless the
+    /// topmost window at the point is Sydora's; the pointer goes back where
+    /// it was.
+    private func realPointerMuteChecks(_ tab: Item, mute: String, then done: @escaping () -> Void) {
+        NSApp.activate(ignoringOtherApps: true)
+        browser.window?.makeKeyAndOrderFront(nil)
+        let home = CGEvent(source: nil)?.location ?? .zero
+        after(0.6) {
+            self.look { nodes in
+                guard let speaker = self.button(mute, in: nodes) else {
+                    self.expect(false, "interaction: real pointer: the speaker is in the tree")
+                    return done()
+                }
+                let center = CGPoint(x: speaker.frame.midX, y: speaker.frame.midY)
+                // Above the center, outside the symbol (y grows downward).
+                let above = CGPoint(x: center.x, y: center.y - (Interaction.minimumTarget / 2 - 1))
+                let away = CGPoint(x: center.x + 60, y: center.y)
+                guard AXProbe.frontmostWindowIsOurs(at: above), AXProbe.frontmostWindowIsOurs(at: center) else {
+                    self.expect(false, "interaction: real pointer: another window covers the speaker; nothing clicked")
+                    return done()
+                }
+                let before = tab.isMuted
+                AXProbe.click([(.leftMouseDown, above), (.leftMouseUp, above)])
+                after(0.4) {
+                    self.expect(tab.isMuted != before,
+                                "interaction: a real click \(Int(Interaction.minimumTarget / 2 - 1)) pt above the speaker's center toggles it")
+                    let pressed = tab.isMuted
+                    AXProbe.click([(.leftMouseDown, center), (.leftMouseDragged, away), (.leftMouseUp, away)])
+                    after(0.4) {
+                        self.expect(tab.isMuted == pressed, "interaction: a real press dragged out of the speaker does nothing")
+                        CGWarpMouseCursorPosition(home)
+                        done()
                     }
                 }
             }
@@ -382,17 +610,21 @@ enum AXProbe {
         let selected: Bool
         /// The actions an assistive client can perform (AXPress, AXShowMenu).
         let actions: [String]
+        /// The frame of the AXWindow this node is in (nil: menu bar, app).
+        let window: CGRect?
     }
 
     @MainActor static func snapshot(pid: pid_t, limit: Int = 8000, then done: @escaping @MainActor ([Node]) -> Void) {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 5)
         var nodes: [Node] = []
-        var queue: [AXUIElement] = [app]
+        var queue: [(AXUIElement, CGRect?)] = [(app, nil)]
         while !queue.isEmpty, nodes.count < limit {
-            let element = queue.removeFirst()
-            nodes.append(node(element))
-            queue.append(contentsOf: (value(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [])
+            let (element, window) = queue.removeFirst()
+            let item = node(element, window: window)
+            nodes.append(item)
+            let inside = item.role == kAXWindowRole as String ? item.frame : window
+            queue.append(contentsOf: ((value(element, kAXChildrenAttribute) as? [AXUIElement]) ?? []).map { ($0, inside) })
         }
         DispatchQueue.main.async { done(nodes) }
     }
@@ -402,13 +634,43 @@ enum AXProbe {
         DispatchQueue.main.async { done(result == .success) }
     }
 
+    /// Real pointer events through the window server (they move the
+    /// pointer), in global coordinates with the origin at the top left.
+    static func click(_ events: [(CGEventType, CGPoint)]) {
+        let source = CGEventSource(stateID: .hidSystemState)
+        for (type, point) in events {
+            if type == .leftMouseDown {
+                CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?
+                    .post(tap: .cghidEventTap)
+            }
+            let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+            event?.setIntegerValueField(.mouseEventClickState, value: 1)
+            event?.post(tap: .cghidEventTap)
+            usleep(30_000)
+        }
+    }
+
+    /// The topmost normal window at |point| (global, top left origin)
+    /// belongs to this process.
+    static func frontmostWindowIsOurs(at point: CGPoint) -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        for info in list {
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  let bounds = info[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
+            let frame = CGRect(x: bounds["X"] ?? 0, y: bounds["Y"] ?? 0, width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0)
+            if frame.contains(point) { return (info[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+        }
+        return false
+    }
+
     /// |frame| in AppKit's screen coordinates (origin at the bottom left).
     @MainActor static func cocoaFrame(_ frame: CGRect) -> NSRect {
         let height = NSScreen.screens.first?.frame.height ?? 0
         return NSRect(x: frame.minX, y: height - frame.maxY, width: frame.width, height: frame.height)
     }
 
-    private static func node(_ element: AXUIElement) -> Node {
+    private static func node(_ element: AXUIElement, window: CGRect?) -> Node {
         let description = value(element, kAXDescriptionAttribute) as? String ?? ""
         let title = value(element, kAXTitleAttribute) as? String ?? ""
         var origin = CGPoint.zero, size = CGSize.zero
@@ -423,7 +685,8 @@ enum AXProbe {
                     frame: CGRect(origin: origin, size: size),
                     enabled: value(element, kAXEnabledAttribute) as? Bool ?? true,
                     selected: value(element, kAXSelectedAttribute) as? Bool ?? false,
-                    actions: actionNames(element))
+                    actions: actionNames(element),
+                    window: window)
     }
 
     private static func actionNames(_ element: AXUIElement) -> [String] {
