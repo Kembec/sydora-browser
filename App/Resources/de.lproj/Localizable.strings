@@ -1105,6 +1105,22 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten.";
 "Beiseitelegen und leer starten" = "Beiseitelegen und leer starten";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten.";
+
+/* Sydora: per-profile history, prompt egress, tab protection */
+"%d Seiten zugeordnet" = "%d Seiten zugeordnet";
+"Aus: Verlauf, geöffnete und geschlossene Tabs anderer Profile erscheinen nicht. Ein: Eine Seite aus einem anderen Profil öffnet sich in einem Space dieses Profils, nie mit deinem aktuellen Login." = "Aus: Verlauf, geöffnete und geschlossene Tabs anderer Profile erscheinen nicht. Ein: Eine Seite aus einem anderen Profil öffnet sich in einem Space dieses Profils, nie mit deinem aktuellen Login.";
+"Befehlsleiste" = "Befehlsleiste";
+"Der Tab bleibt wach, bis du ihn freigibst oder die App beendest" = "Der Tab bleibt wach, bis du ihn freigibst oder die App beendest";
+"Der Tab darf wieder schlafen" = "Der Tab darf wieder schlafen";
+"Die Befehlsleiste (⌘T) zeigt unter der Suche eine Zeile „Claude fragen“ oder „ChatGPT fragen“. Nur wenn du sie wählst, öffnet sich ein neuer Chat mit deinem Login dort und damit deinem Abo, ohne API-Schlüssel. Enter sucht immer; die Frage wird nicht im Verlauf gespeichert." = "Die Befehlsleiste (⌘T) zeigt unter der Suche eine Zeile „Claude fragen“ oder „ChatGPT fragen“. Nur wenn du sie wählst, öffnet sich ein neuer Chat mit deinem Login dort und damit deinem Abo, ohne API-Schlüssel. Enter sucht immer; die Frage wird nicht im Verlauf gespeichert.";
+"In allen Profilen suchen" = "In allen Profilen suchen";
+"Private Fenster suchen nie im Verlauf." = "Private Fenster suchen nie im Verlauf.";
+"Schon %d Tabs werden wach gehalten. Gib zuerst einen frei (Befehlsleiste: „Tab darf wieder schlafen“)." = "Schon %d Tabs werden wach gehalten. Gib zuerst einen frei (Befehlsleiste: „Tab darf wieder schlafen“).";
+"Tab darf wieder schlafen" = "Tab darf wieder schlafen";
+"Tab wach halten" = "Tab wach halten";
+"Verlauf ohne Profil diesem Profil zuordnen" = "Verlauf ohne Profil diesem Profil zuordnen";
+"Verlauf ohne Profil gelöscht" = "Verlauf ohne Profil gelöscht";
+"Verlauf ohne Profil löschen" = "Verlauf ohne Profil löschen";
 "%@ (eigener Build)" = "%@ (eigener Build)";
 "%@ (Build %lld%@)" = "%@ (Build %lld%@)";
 "%@ (Nightly %lld%@)" = "%@ (Nightly %lld%@)";

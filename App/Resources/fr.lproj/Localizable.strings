@@ -1105,6 +1105,22 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "Les données de %@ sont chiffrées avec une autre clé, par exemple une copie de ton profil quotidien. Les builds de développement ne les ouvrent pas, pour que ta clé quotidienne ne serve jamais hors de ton profil quotidien. Tu peux mettre le dossier de côté (il est renommé, pas supprimé) et démarrer à vide.";
 "Beiseitelegen und leer starten" = "Mettre de côté et démarrer à vide";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Se désactive d’elle-même à %@. D’autres programmes ne peuvent pas l’activer.";
+
+/* Sydora: per-profile history, prompt egress, tab protection */
+"%d Seiten zugeordnet" = "%d pages attribuées";
+"Aus: Verlauf, geöffnete und geschlossene Tabs anderer Profile erscheinen nicht. Ein: Eine Seite aus einem anderen Profil öffnet sich in einem Space dieses Profils, nie mit deinem aktuellen Login." = "Désactivé : l'historique et les onglets ouverts ou fermés des autres profils n'apparaissent pas. Activé : une page d'un autre profil s'ouvre dans un espace de ce profil, jamais avec votre connexion actuelle.";
+"Befehlsleiste" = "Barre de commandes";
+"Der Tab bleibt wach, bis du ihn freigibst oder die App beendest" = "L'onglet reste actif jusqu'à ce que vous le libériez ou quittiez l'app";
+"Der Tab darf wieder schlafen" = "L'onglet peut de nouveau se mettre en veille";
+"Die Befehlsleiste (⌘T) zeigt unter der Suche eine Zeile „Claude fragen“ oder „ChatGPT fragen“. Nur wenn du sie wählst, öffnet sich ein neuer Chat mit deinem Login dort und damit deinem Abo, ohne API-Schlüssel. Enter sucht immer; die Frage wird nicht im Verlauf gespeichert." = "La barre de commandes (⌘T) affiche sous la recherche une ligne « Demander à Claude » ou « Demander à ChatGPT ». Un nouveau chat ne s'ouvre que si vous la choisissez, avec votre connexion et donc votre abonnement, sans clé d'API. Entrée lance toujours une recherche ; la question n'est pas enregistrée dans l'historique.";
+"In allen Profilen suchen" = "Rechercher dans tous les profils";
+"Private Fenster suchen nie im Verlauf." = "Les fenêtres privées ne cherchent jamais dans l'historique.";
+"Schon %d Tabs werden wach gehalten. Gib zuerst einen frei (Befehlsleiste: „Tab darf wieder schlafen“)." = "%d onglets sont déjà maintenus actifs. Libérez-en un d'abord (barre de commandes : « Laisser l'onglet se mettre en veille »).";
+"Tab darf wieder schlafen" = "Laisser l'onglet se mettre en veille";
+"Tab wach halten" = "Garder l'onglet actif";
+"Verlauf ohne Profil diesem Profil zuordnen" = "Attribuer l'historique sans profil à ce profil";
+"Verlauf ohne Profil gelöscht" = "Historique sans profil supprimé";
+"Verlauf ohne Profil löschen" = "Supprimer l'historique sans profil";
 "%@ (eigener Build)" = "%@ (build personnel)";
 "%@ (Build %lld%@)" = "%@ (build %lld%@)";
 "%@ (Nightly %lld%@)" = "%@ (Nightly %lld%@)";

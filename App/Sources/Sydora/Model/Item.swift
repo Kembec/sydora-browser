@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import SydoraCore
+import SydoraIntegrations
 import SydoraLocalization
 
 /// An ordered list of sidebar items: a profile's favorites, or a space's
@@ -123,6 +124,10 @@ final class Item: Identifiable {
     }
     /// Its page was closed to save memory; it loads again when shown.
     var isAsleep = false
+    /// Sydora: the user asked Sydora to keep this tab's page loaded (a
+    /// terminal, an upload, a long generation: work Sydora cannot see).
+    /// Until they take it back or quit; not saved (TabProtection).
+    var keptAwakeByUser = false
     /// Sydora: it was asleep and its page is loading again; the sidebar keeps
     /// it looking asleep until the page is there (sydora/docs/EXPERIENCE.md).
     var isWaking = false
@@ -319,7 +324,8 @@ final class Item: Identifiable {
         // library and starting over with an empty one.
         return ItemData(id: id, kind: kind == .agent ? .tab : kind,
                  title: title,
-                 url: kind == .tab ? (role == .today ? currentURL : savedURL) : nil,
+                 // Sydora: a chat question in the address is not saved.
+                 url: kind == .tab ? ServiceRegistry.persistableURL(role == .today ? currentURL : savedURL) : nil,
                  customTitle: customTitle,
                  children: hasChildren ? children.map(\.data) : nil,
                  isExpanded: kind == .folder ? isExpanded : nil,

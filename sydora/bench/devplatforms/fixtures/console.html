@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>console</title>
+<script src="common.js" data-name="console"></script>
+<style>body{font:13px system-ui;margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px}canvas{width:100%;height:120px;background:#fafafa}#tail{grid-column:1/-1;height:200px;overflow:auto;font:12px ui-monospace;background:#111;color:#9f9}form{grid-column:1/-1}</style>
+<script>
+// Cloud console shape (Cloudflare, GCP, AWS, Azure): many chart widgets
+// redrawn on a poll timer, an optional live log tail (SSE), an optional
+// edit form (DNS record, Access policy: unsaved input).
+const charts = +param("charts", 10), pollSeconds = +param("poll", 15);
+const canvases = [];
+addEventListener("DOMContentLoaded", () => {
+  for (let i = 0; i < charts; i++) { const c = document.createElement("canvas"); c.width = 300; c.height = 120; document.body.append(c); canvases.push(c); }
+  if (param("form", "") === "dns") document.body.insertAdjacentHTML("beforeend", `<form><input name=name placeholder="record name"><input name=value placeholder="value"><button type=button>Save</button></form>`);
+  draw(); setInterval(poll, pollSeconds * 1000);
+  if (param("tail", "0") === "1") {
+    const tail = document.createElement("div"); tail.id = "tail"; document.body.append(tail);
+    const source = new EventSource(`/sse/tail?rate=${param("tail_rate", "2")}`);
+    source.onmessage = e => { const l = document.createElement("div"); l.textContent = e.data; tail.append(l); if (tail.childElementCount > 500) tail.firstChild.remove(); };
+  }
+  benchState("ready", { polls: 0 });
+});
+function draw(seed = 1) {
+  for (const [i, c] of canvases.entries()) { const g = c.getContext("2d"); g.clearRect(0, 0, 300, 120); g.beginPath();
+    for (let x = 0; x < 300; x += 6) g.lineTo(x, 60 + Math.sin((x + seed * 13 + i * 40) / 25) * 40); g.stroke(); }
+}
+function poll() { fetch(`/api/poll?name=${param("name", "console")}`).then(r => r.json()).then(j => { window.__bench.polls++; draw(j.value); }); }
+</script>

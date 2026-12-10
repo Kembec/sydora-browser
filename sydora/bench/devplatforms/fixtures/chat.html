@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>chat</title>
+<script src="common.js" data-name="chat"></script>
+<style>body{font:14px system-ui;max-width:760px;margin:auto}.m{padding:8px;margin:6px 0;border-radius:8px;background:#f4f4f6}.u{background:#e7f0ff}pre{background:#222;color:#ddd;padding:8px;overflow:auto}</style>
+<main id="log"></main><footer><input type="file"><button id="up">upload</button><textarea id="draft" placeholder="Message"></textarea></footer>
+<script>
+// AI chat shape (ChatGPT, Claude, Gemini): a long conversation with code
+// blocks, a streamed answer (SSE), an optional slow upload.
+const log = document.getElementById("log");
+const messages = +param("messages", 100);
+for (let i = 0; i < messages; i++) {
+  const m = document.createElement("div"); m.className = "m" + (i % 2 ? "" : " u");
+  m.innerHTML = i % 2 ? `<p>Answer ${i}: synthetic text `.repeat(6) + `</p><pre>function f${i}(x) {\n  return x * ${i};\n}</pre>` : `Question ${i}`;
+  log.append(m);
+}
+benchState("ready", { tokens: 0 });
+if (param("stream", "0") === "1") {
+  const answer = document.createElement("div"); answer.className = "m"; log.append(answer);
+  const total = +param("tokens", 600);
+  const source = new EventSource(`/sse/stream?tokens=${total}&rate=${param("rate", "20")}`);
+  source.onmessage = e => { answer.textContent += e.data; window.__bench.tokens++; if (window.__bench.tokens % 50 === 0) benchState(`streaming ${window.__bench.tokens}/${total}`); };
+  source.addEventListener("done", () => { source.close(); benchState("stream done"); });
+  source.onerror = () => { if (window.__bench.state !== "stream done") benchState("stream interrupted"); source.close(); };
+}
+function upload() {
+  const blob = new Blob([new Uint8Array(+param("upload_mb", 8) * 1048576)]);
+  benchState("uploading");
+  fetch("/api/upload", { method: "POST", body: blob }).then(() => benchState("upload done"), () => benchState("upload interrupted"));
+}
+document.getElementById("up").onclick = upload;
+if (param("upload", "0") === "1") upload();
+</script>

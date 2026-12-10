@@ -96,7 +96,7 @@ enum BrowserImportApplier {
             applied.profileIDs[source.sourceKey] = space.profileID
             merge(source.items, into: space.pinned, folder: nil, library: library, report: &report)
             if let history, !source.visits.isEmpty {
-                report.history += history.importVisits(source.visits)
+                report.history += history.importVisits(source.visits, profile: space.profileID)
             }
             report.skips = source.skips
             report.unreadable = source.unreadable.map { "\(source.name): \($0)" }

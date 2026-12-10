@@ -1105,6 +1105,22 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "I dati in %@ sono cifrati con un’altra chiave, per esempio come copia del tuo profilo quotidiano. Le build di sviluppo non li aprono, così la tua chiave quotidiana non viene mai usata fuori dal tuo profilo quotidiano. Puoi mettere da parte la cartella (viene rinominata, non eliminata) e partire da vuoto.";
 "Beiseitelegen und leer starten" = "Metti da parte e parti da vuoto";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Si disattiva da sola alle %@. Altri programmi non possono attivarla.";
+
+/* Sydora: per-profile history, prompt egress, tab protection */
+"%d Seiten zugeordnet" = "%d pagine assegnate";
+"Aus: Verlauf, geöffnete und geschlossene Tabs anderer Profile erscheinen nicht. Ein: Eine Seite aus einem anderen Profil öffnet sich in einem Space dieses Profils, nie mit deinem aktuellen Login." = "Disattivato: cronologia e schede aperte o chiuse di altri profili non compaiono. Attivato: una pagina di un altro profilo si apre in uno spazio di quel profilo, mai con il tuo accesso attuale.";
+"Befehlsleiste" = "Barra dei comandi";
+"Der Tab bleibt wach, bis du ihn freigibst oder die App beendest" = "La scheda resta attiva finché non la rilasci o chiudi l'app";
+"Der Tab darf wieder schlafen" = "La scheda può tornare a dormire";
+"Die Befehlsleiste (⌘T) zeigt unter der Suche eine Zeile „Claude fragen“ oder „ChatGPT fragen“. Nur wenn du sie wählst, öffnet sich ein neuer Chat mit deinem Login dort und damit deinem Abo, ohne API-Schlüssel. Enter sucht immer; die Frage wird nicht im Verlauf gespeichert." = "La barra dei comandi (⌘T) mostra sotto la ricerca una riga «Chiedi a Claude» o «Chiedi a ChatGPT». Solo se la scegli si apre una nuova chat, con il tuo accesso e quindi il tuo abbonamento, senza chiave API. Invio cerca sempre; la domanda non viene salvata nella cronologia.";
+"In allen Profilen suchen" = "Cerca in tutti i profili";
+"Private Fenster suchen nie im Verlauf." = "Le finestre private non cercano mai nella cronologia.";
+"Schon %d Tabs werden wach gehalten. Gib zuerst einen frei (Befehlsleiste: „Tab darf wieder schlafen“)." = "%d schede sono già tenute attive. Rilasciane prima una (barra dei comandi: «Lascia dormire la scheda»).";
+"Tab darf wieder schlafen" = "Lascia dormire la scheda";
+"Tab wach halten" = "Mantieni scheda attiva";
+"Verlauf ohne Profil diesem Profil zuordnen" = "Assegna a questo profilo la cronologia senza profilo";
+"Verlauf ohne Profil gelöscht" = "Cronologia senza profilo eliminata";
+"Verlauf ohne Profil löschen" = "Elimina cronologia senza profilo";
 "%@ (eigener Build)" = "%@ (build personale)";
 "%@ (Build %lld%@)" = "%@ (build %lld%@)";
 "%@ (Nightly %lld%@)" = "%@ (Nightly %lld%@)";

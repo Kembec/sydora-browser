@@ -136,7 +136,8 @@ final class CommandBarModel {
             shownText = nil
             // Only while typing on, not while deleting, as in Chrome.
             if site == nil, query.count > oldValue.count, query.lowercased().hasPrefix(oldValue.lowercased()),
-               let found = browser.history.inlineCompletion(for: query), found.text.lowercased().hasPrefix(query.lowercased()) {
+               let found = browser.history.inlineCompletion(for: query, profile: historyProfile),
+               found.text.lowercased().hasPrefix(query.lowercased()) {
                 completion = InlineCompletion(text: found.text, url: found.url)
             } else {
                 completion = nil
@@ -310,7 +311,8 @@ final class CommandBarModel {
 
         // "new doc", "neues ticket" …: the new document is the first row.
         let creates = QuickCreate.matching(text) { [browser] in
-            QuickCreate.jiraHost(in: browser.history.search("atlassian.net", limit: 3).map(\.url))
+            QuickCreate.jiraHost(in: browser.history.search("atlassian.net", in: .profile(browser.state.space.profileID), limit: 3)
+                .map(\.url))
         }
         if !creates.isEmpty {
             completion = nil
@@ -335,9 +337,10 @@ final class CommandBarModel {
                 seenURLs.insert(url)
             }
         } else if let ask = askResult(text) {
-            // A sentence or a question goes to the chat; a few words stay a
-            // search, with the chat one row down.
-            results += AIChat.readsLikeQuestion(text) ? [ask, searchResult(text)] : [searchResult(text), ask]
+            // Sydora: Enter searches; the chat is its own row below, picked
+            // on purpose. What was typed is never sent to a chat by guessing
+            // that it reads like a question (IDENTITY-ISOLATION.md, egress).
+            results += [searchResult(text), ask]
         } else {
             results.append(searchResult(text))
         }
@@ -368,16 +371,16 @@ final class CommandBarModel {
         let skills = ClaudeSkills.commandResults(text, browser: browser)
         results.insert(contentsOf: skills, at: text.hasPrefix("/") ? 0 : results.count)
 
-        for entry in browser.history.search(text, limit: 8) where !seenURLs.contains(entry.url) {
+        for entry in browser.history.search(text, in: historyScope, limit: 8) where !seenURLs.contains(entry.url) {
+            guard let row = historyResult(entry) else { continue }
             seenURLs.insert(entry.url)
-            results.append(CommandResult(id: "history:\(entry.url)", icon: .url(entry.url),
-                                         title: entry.title.isEmpty ? entry.url : entry.title,
-                                         subtitle: Self.shortURL(entry.url),
-                                         action: { [unowned self] in self.open(entry.url) }))
+            results.append(row)
             if results.count >= 12 { break }
         }
 
-        let archived = browser.library.archive.filter { matches(text, $0.title, $0.url) && !seenURLs.contains($0.url) }
+        let archived = browser.library.archive.filter {
+            matches(text, $0.title, $0.url) && !seenURLs.contains($0.url) && isInScope(archived: $0)
+        }
         for tab in archived.prefix(2) {
             seenURLs.insert(tab.url)
             results.append(CommandResult(id: "archive:\(tab.url)", icon: .url(tab.url), title: tab.title,
@@ -400,11 +403,9 @@ final class CommandBarModel {
                                      subtitle: L("%@ durchsuchen", site.name),
                                      action: { [unowned self] in self.open(site.url(for: text)) })]
         let host = site.host.replacingOccurrences(of: "www.", with: "")
-        for entry in browser.history.search(text, limit: 20) where !host.isEmpty && entry.url.contains(host) {
-            results.append(CommandResult(id: "history:\(entry.url)", icon: .url(entry.url),
-                                         title: entry.title.isEmpty ? entry.url : entry.title,
-                                         subtitle: Self.shortURL(entry.url),
-                                         action: { [unowned self] in self.open(entry.url) }))
+        for entry in browser.history.search(text, in: historyScope, limit: 20) where !host.isEmpty && entry.url.contains(host) {
+            guard let row = historyResult(entry) else { continue }
+            results.append(row)
             if results.count >= 5 { break }
         }
         for suggestion in suggestions.prefix(5) where suggestion.lowercased() != text.lowercased() {
@@ -424,11 +425,64 @@ final class CommandBarModel {
     }
 
     /// A new chat on Claude or ChatGPT with the input as the question.
+    /// Sydora: the question is put into the address only when this row is
+    /// run; while typing the row shows a symbol, so nothing is fetched from
+    /// the chat's site (not even its icon). Not offered in a private
+    /// window, whose question would go to the chat signed in elsewhere.
     private func askResult(_ text: String) -> CommandResult? {
         let chat = browser.library.settings.askAI
-        guard let url = chat.url(for: text) else { return nil }
-        return CommandResult(id: "ask:\(text)", icon: .url(url), title: text, subtitle: L("%@ fragen", chat.name),
-                             action: { [unowned self] in self.open(url) })
+        guard !browser.isPrivate, chat != .off else { return nil }
+        return CommandResult(id: "ask:\(text)", icon: .symbol("bubble.left.and.text.bubble.right"), title: text,
+                             subtitle: L("%@ fragen", chat.name),
+                             action: { [unowned self] in
+                                 if let url = chat.url(for: text) { self.open(url) }
+                             })
+    }
+
+    // MARK: Profiles (sydora/docs/IDENTITY-ISOLATION.md)
+
+    /// The profile whose pages this window's command bar reads; "" in a
+    /// private window, which reads none.
+    private var historyProfile: String {
+        browser.isPrivate ? "" : browser.state.space.profileID
+    }
+
+    /// Only the current profile, unless the user chose every profile.
+    private var historyScope: History.Scope {
+        guard !browser.isPrivate, browser.library.settings.historyAcrossProfiles else { return .profile(historyProfile) }
+        return .allProfiles
+    }
+
+    private var acrossProfiles: Bool { historyScope == .allProfiles }
+
+    private func isInScope(archived tab: ArchivedTab) -> Bool {
+        if acrossProfiles { return true }
+        // A closed tab from before spaces were noted belongs to no known profile.
+        guard let id = tab.spaceID, let space = browser.library.space(id: id) else { return false }
+        return space.profileID == historyProfile
+    }
+
+    /// A page from the history. One visited in another profile (only shown
+    /// when the user chose every profile) opens in a space of that profile,
+    /// so it is not loaded signed in as someone else; nil when that profile
+    /// has no space to open it in.
+    private func historyResult(_ entry: History.Entry) -> CommandResult? {
+        var other: Space?
+        if entry.profile != historyProfile {
+            other = browser.library.spaces.first { $0.profileID == entry.profile }
+            if other == nil { return nil }
+        }
+        let subtitle = other.map { L("%@ · %@", $0.name, Self.shortURL(entry.url)) } ?? Self.shortURL(entry.url)
+        return CommandResult(id: "history:\(entry.url)", icon: .url(entry.url),
+                             title: entry.title.isEmpty ? entry.url : entry.title, subtitle: subtitle,
+                             action: { [unowned self] in
+                                 if let other {
+                                     self.browser.switchSpace(to: other)
+                                     self.browser.openInNewTab(entry.url)
+                                 } else {
+                                     self.open(entry.url)
+                                 }
+                             })
     }
 
     /// A new agent chat (Claude Code in the sidebar) with the input as its
@@ -482,7 +536,10 @@ final class CommandBarModel {
             return browser.state.space.today.allTabs.filter { matches(text, $0.displayTitle, $0.currentURL) }
         }
         let profileFavorites = browser.library.profile(id: browser.state.space.profileID).favorites.allTabs
-        let spaces = [browser.state.space] + browser.library.spaces.filter { $0 !== browser.state.space }
+        // Sydora: other spaces of the same profile; every profile only when chosen.
+        let spaces = [browser.state.space] + browser.library.spaces.filter {
+            $0 !== browser.state.space && (acrossProfiles || $0.profileID == browser.state.space.profileID)
+        }
         let all = profileFavorites + spaces.flatMap { $0.today.allTabs + $0.pinned.allTabs }
         return all.filter { matches(text, $0.displayTitle, $0.currentURL) || matches(text, $0.savedTitle, $0.savedURL) }
             .sorted { lhs, rhs in
@@ -600,10 +657,32 @@ final class CommandBarModel {
                 tabCommands.insert(contentsOf: bookmarkCommands, at: 1)
             }
             commands += tabCommands
+            // Sydora: work Sydora cannot see stays loaded on request (TabProtection).
+            if active.pane != nil || active.isAsleep {
+                let keepAwake: Command = (active.keptAwakeByUser ? "Tab darf wieder schlafen" : "Tab wach halten",
+                                          active.keptAwakeByUser ? "moon.zzz" : "bolt.shield", nil,
+                                          { browser.toggleKeepAwake(active) })
+                commands.append(keepAwake)
+            }
             if active.split != nil {
                 let unsplit: Command = ("Split View aufheben", "rectangle", #selector(AppDelegate.unsplitView(_:)), { browser.unsplit() })
                 commands.append(unsplit)
             }
+        }
+        // Sydora: pages of the old shared history that no profile could be
+        // shown to own are only reached by the user's choice.
+        if !browser.isPrivate, browser.history.unattributedCount > 0 {
+            let profile = browser.state.space.profileID
+            commands += [
+                ("Verlauf ohne Profil diesem Profil zuordnen", "clock.arrow.circlepath", nil, { @MainActor in
+                    let moved = browser.history.adoptUnattributed(into: profile)
+                    browser.showToast(L("%d Seiten zugeordnet", moved))
+                }),
+                ("Verlauf ohne Profil löschen", "trash", nil, { @MainActor in
+                    browser.history.discardUnattributed()
+                    browser.showToast(L("Verlauf ohne Profil gelöscht"))
+                }),
+            ]
         }
         for space in browser.library.spaces where space !== browser.state.space && !browser.isStandalone {
             let switchSpace: Command = (L("Zu Space „%@“ wechseln", space.name), "square.stack", nil, { browser.switchSpace(to: space) })
