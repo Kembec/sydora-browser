@@ -2,12 +2,21 @@ import AppKit
 
 /// Sydora: how pages come into view (sydora/docs/EXPERIENCE.md).
 ///
-/// - A space switch fades the window (its colors and the sidebar) from one
-///   space to the next, and the new space's page in over it, instead of
-///   cutting from one to the other.
+/// - A space switch fades the window (its colors, the sidebar and its
+///   pages) from one space to the next, instead of cutting from one to the
+///   other.
 /// - A tab waking from sleep shows its last picture at once, where its page
-///   will be, and the live page fades in over it once it has loaded (or
-///   after `wakeCap`), instead of an empty area while it reloads.
+///   will be, and the live page takes its place with a fade once it has
+///   loaded (or after `wakeCap`), instead of an empty area while it reloads.
+///
+/// Two kinds of page: a Chromium page is a view in Sydora's own window (its
+/// `window` is that window), a WebKit page a borderless child window of its
+/// own. Only a page's own window is ever faded: fading Sydora's window
+/// faded everything, and one left at 0 stayed invisible (2026-12-09). A
+/// Chromium page fades with the window's own transition, and its waking
+/// picture lies over it and fades out. Every window faded is set opaque
+/// again through the reference kept when it was faded, never looked up
+/// again: a hidden page has no window to look up.
 ///
 /// Every fade is Core Animation's, run by the render server: nothing runs
 /// per frame on the main thread and no timer stays alive (one delayed call
@@ -19,8 +28,9 @@ final class PageReveal {
     static let wakeCap: TimeInterval = 1.2
 
     private unowned let root: NSView
-    /// Pictures lie just above this view (the empty page area), under the
-    /// sidebar, the focus ring and the loading line; on top until it is set.
+    /// A WebKit page's picture lies just above this view (the empty page
+    /// area), under the sidebar, the focus ring, the loading line and its
+    /// page's window; a Chromium page's lies on top, over its page's view.
     weak var floor: NSView?
     private var covers: [ObjectIdentifier: Cover] = [:]
     /// The pages the next layout shows fade in (a space switch).
@@ -29,6 +39,9 @@ final class PageReveal {
     private struct Cover {
         weak var tab: Item?
         let view: NSView
+        /// The page's own window, hidden under the picture; nil for a page
+        /// that lies under it.
+        weak var page: NSWindow?
     }
 
     init(root: NSView) {
@@ -61,48 +74,56 @@ final class PageReveal {
         fadesNextPages = false
         guard root.window?.isVisible == true else { return }
         for (tab, frame) in shown {
-            guard let page = tab.pane?.window else { continue }
+            guard tab.pane?.isVisible == true else { continue }
+            let page = ownWindow(tab)
             if tab.isWaking, let picture = tab.snapshot {
-                cover(tab, with: picture, frame: frame, cornerRadius: cornerRadius)
-                page.alphaValue = 0
+                cover(tab, with: picture, frame: frame, cornerRadius: cornerRadius, page: page)
+                page?.alphaValue = 0
                 after(Self.wakeCap) { [weak self, weak tab] in
                     guard let self, let tab else { return }
                     self.reveal(tab)
                 }
-            } else if fades {
+            } else if fades, let page {
+                // A Chromium page fades with the window's transition.
                 page.alphaValue = 0
-                fadeIn(page)
+                Motion.run(.spaceChange) { _ in page.animator().alphaValue = 1 }
             }
         }
     }
 
-    /// The tab has loaded (or was hidden, slept or closed): its live page
-    /// takes the place of its picture.
+    /// The tab has loaded (or the cap is over): its live page takes the
+    /// place of its picture.
     func reveal(_ tab: Item) {
         guard let cover = covers.removeValue(forKey: ObjectIdentifier(tab)) else { return }
-        if let page = tab.pane?.window, page.alphaValue < 1 {
-            fadeIn(page) { cover.view.removeFromSuperview() }
-        } else {
-            cover.view.removeFromSuperview()
-        }
+        let view = cover.view
+        Motion.run(.spaceChange, { _ in
+            if let page = cover.page {
+                page.animator().alphaValue = 1
+            } else {
+                view.animator().alphaValue = 0
+            }
+        }, completion: {
+            cover.page?.alphaValue = 1
+            view.removeFromSuperview()
+        })
     }
 
     /// The page |tab| leaves on a space switch stays under the arriving one
     /// until that has faded in, so the switch never shows an empty area;
-    /// with no page arriving, it fades out. Then it is hidden, unless it was
-    /// shown again meanwhile. Returns false when the caller hides it now.
+    /// with no page arriving, it fades out (a Chromium page with the
+    /// window). Then it is hidden, unless it was shown again meanwhile.
+    /// Returns false when the caller hides it now.
     func hideAfterSwitch(_ tab: Item, arriving: Bool, isShown: @escaping @MainActor () -> Bool) -> Bool {
-        guard fadesNextPages, root.window?.isVisible == true, let page = tab.pane?.window, page.isVisible else {
-            return false
-        }
+        guard fadesNextPages, root.window?.isVisible == true, tab.pane?.isVisible == true else { return false }
+        let page = ownWindow(tab)
+        if !arriving && page == nil { return false }
         let finish: @MainActor () -> Void = { [weak tab] in
-            guard let tab else { return }
-            if !isShown() { tab.pane?.hide() }
-            tab.pane?.window?.alphaValue = 1
+            if let tab, !isShown() { tab.pane?.hide() }
+            page?.alphaValue = 1
         }
         if arriving {
             after(Motion.Token.spaceChange.duration, finish)
-        } else {
+        } else if let page {
             Motion.run(.spaceChange, { _ in page.animator().alphaValue = 0 }, completion: finish)
         }
         return true
@@ -111,8 +132,11 @@ final class PageReveal {
     /// The tab left the window: no picture of it stays, its page is opaque
     /// again for wherever it shows next.
     func forget(_ tab: Item) {
-        covers.removeValue(forKey: ObjectIdentifier(tab))?.view.removeFromSuperview()
-        tab.pane?.window?.alphaValue = 1
+        if let cover = covers.removeValue(forKey: ObjectIdentifier(tab)) {
+            cover.view.removeFromSuperview()
+            cover.page?.alphaValue = 1
+        }
+        ownWindow(tab)?.alphaValue = 1
     }
 
     /// Keeps a picture where its page is while the window resizes.
@@ -125,8 +149,17 @@ final class PageReveal {
     var isFadingSpace: Bool { root.layer?.animation(forKey: kCATransition) is CATransition }
     var diagnosis: String { "visible \(root.window?.isVisible == true), layer \(root.layer != nil)" }
 
-    private func cover(_ tab: Item, with picture: NSImage, frame: NSRect, cornerRadius: CGFloat) {
-        covers.removeValue(forKey: ObjectIdentifier(tab))?.view.removeFromSuperview()
+    /// The window that is |tab|'s page alone (a WebKit page), never
+    /// Sydora's window, which a Chromium page names as its own.
+    private func ownWindow(_ tab: Item) -> NSWindow? {
+        guard let window = tab.pane?.window, window !== root.window else { return nil }
+        return window
+    }
+
+    private func cover(_ tab: Item, with picture: NSImage, frame: NSRect, cornerRadius: CGFloat, page: NSWindow?) {
+        if let old = covers.removeValue(forKey: ObjectIdentifier(tab)) {
+            old.view.removeFromSuperview()
+        }
         let view = NSView(frame: frame)
         view.wantsLayer = true
         view.layer?.contents = picture.cgImage(forProposedRect: nil, context: nil, hints: nil)
@@ -134,11 +167,12 @@ final class PageReveal {
         view.layer?.cornerRadius = cornerRadius
         view.layer?.masksToBounds = true
         view.layer?.backgroundColor = NSColor.white.cgColor
-        root.addSubview(view, positioned: .above, relativeTo: floor)
-        covers[ObjectIdentifier(tab)] = Cover(tab: tab, view: view)
-    }
-
-    private func fadeIn(_ page: NSWindow, completion: (@MainActor () -> Void)? = nil) {
-        Motion.run(.spaceChange, { _ in page.animator().alphaValue = 1 }, completion: completion)
+        if page != nil {
+            root.addSubview(view, positioned: .above, relativeTo: floor)
+        } else {
+            // Over the page's view, which went on top when it showed.
+            root.addSubview(view, positioned: .above, relativeTo: nil)
+        }
+        covers[ObjectIdentifier(tab)] = Cover(tab: tab, view: view, page: page)
     }
 }

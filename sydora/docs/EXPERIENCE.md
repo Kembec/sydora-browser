@@ -54,8 +54,11 @@ thread), the sidebar comes in 36 pt from the side of the space it shows
 (the next from the right, the one before from the left; a swipe's 70 pt),
 and the page left stays under the arriving one until it has faded in, so
 no empty area shows. A tab waking from sleep shows its last picture at
-once, and its live page fades in over it once loaded (at most 1.2 s).
-None of it delays the first frame of the new space.
+once, and its live page takes its place with a fade once loaded (at most
+1.2 s). None of it delays the first frame of the new space. Only a page's
+own window is ever faded (a WebKit page's); a Chromium page is a view in
+Sydora's window and fades with it. Fading Sydora's window itself made
+everything blink, and once left it invisible (2026-12-09).
 
 ## Budgets
 
