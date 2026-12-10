@@ -191,6 +191,44 @@ recently restored page waits for it to load; the interface itself (UI
 column) is not slower. One base developer run of the first round was lost
 (the script was edited while it ran) and is excluded.
 
+#### Soak and stress (2026-12-08/09)
+
+Build `02f6c78` (the tree merged as #11), debug, 18 GB Mac shared with
+other sessions (builds, installs and self-tests ran during both).
+
+**Soak**: the *developer* scenario (50 tabs, 5 spaces), then cycles of
+visits and switches, each followed by 10 minutes idle (`CYCLES=200
+CYCLE_IDLE=600 MAX_SECONDS=86400`). It ran **20.6 hours, 113 cycles**, and
+was then cut short because the disk filled up (the script could not write
+a temporary file); the app did not crash and left no processes behind.
+
+| Cycles | Mean footprint | Mean CPU |
+|---|---:|---:|
+| 1–20 | 1,092 MB | 0.5 % |
+| 21–40 | 464 MB | 0.2 % |
+| 41–60 | 911 MB | 0.4 % |
+| 61–80 | 542 MB | 0.5 % |
+| 81–100 | 603 MB | 0.6 % |
+| 101–113 | 742 MB | 0.4 % |
+
+Footprint ranged 276–1,714 MB (the high end is the first cycles, before
+idle pages were first frozen and hibernated); renderers went from 51 to 23.
+No upward drift over 20 hours. A single run: it shows no leak at this
+scale, not a bound.
+
+**Stress** (500 tabs, 20 spaces, one cycle, one run each, under load 8–12):
+
+| | Governor on | Governor off |
+|---|---|---|
+| Outcome | finished in 384 s | aborted at the 1 h limit, stuck in the space-switch phase |
+| Footprint after idle (settle) | 5,224 MB, 157 renderers | 6,499 MB, 201 renderers |
+| At the end | 6,305 MB, 190 renderers | — |
+| Switch space, UI p95 | 24.6 ms | not reached |
+| Switch space, page interactive p95 | 130 ms | not reached |
+| Orphan processes after quit | 0 | 0 |
+
+One run per side on a busy Mac: an indication, not a gate result.
+
 #### Artificial runs (not representative of a day)
 
 | Run | settle MB | done MB | Δ vs before | switch content p95 | Notes |
@@ -204,8 +242,8 @@ column) is not slower. One base developer run of the first round was lost
 |---|---|
 | Warm space switch p95 < 100 ms | **Met** for the interface (≤ 54 ms in every everyday run). When the space's page was hibernated the switch is not warm: content p95 205–271 ms in the artificial runs. |
 | ≥ 30 % less memory than the comparable baseline | **Not met** at 18 GB without pressure (−3 % developer, −9 % ai). −23 % under a real pressure warning; −41 % with an 8 GB budget. The governor reclaims only when over budget or under pressure, by design. |
-| Bounded growth per idle tab | Pictures are now bounded (128 MB, before unbounded). Renderer growth from cycling is bounded by the budget only above the high-water mark. Not measured over hours. |
-| 24 h stability | **Not run.** |
+| Bounded growth per idle tab | Pictures are now bounded (128 MB, before unbounded). Renderer growth from cycling is bounded by the budget only above the high-water mark. Over 20.6 hours of cycles (soak above) the footprint showed no upward drift. |
+| 24 h stability | **Partly met**: 20.6 h soak (113 cycles, developer scenario), no upward drift, then cut short by a full disk. |
 | No orphan processes | Met: 0 helpers left after quitting, in every run. |
 | No loss of protected work, isolation or agent continuity | Met in the self-test (`--governor-test`, 34 checks): typed text, leases, races with showing and agents, profile per space under fast switches, and an agent over the real MCP server with a scripted client (reads a hibernated tab, keeps it across a space switch, releases it when the chat closes, a wrong token gets 401). Not tested with a language model driving the tools. |
 
