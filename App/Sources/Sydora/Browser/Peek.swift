@@ -496,19 +496,18 @@ private struct PeekButton: View {
     let symbol: String
     let help: String
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
+        // Sydora: the shared control contract (INTERACTION.md) in Peek's
+        // white-on-dark look.
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 26)
-                .contentShape(Rectangle())
-                .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(hovering ? 0.2 : 0)))
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .buttonStyle(ControlButtonStyle(outline: .rounded(7), width: 30, height: 26, hover: Color.white.opacity(0.2),
+                                        pressed: Color.white.opacity(0.32), restOpacity: 1))
         .help(L(help))
+        .accessibilityLabel(Text(verbatim: Interaction.spokenLabel(L(help))))
     }
 }

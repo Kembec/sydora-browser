@@ -188,6 +188,7 @@ final class LittleSydoraWindowController: NSWindowController, NSWindowDelegate, 
     }
 
     func reload() { pane.reload() }
+    func stopLoading() { pane.stopLoading() }
 
     /// Chrome's toolbar: extension buttons, downloads, site settings.
     func toggleToolbar() {
@@ -348,7 +349,11 @@ private struct LittleSydoraBar: View {
                 IconButton(symbol: "arrow.right", help: "Vorwärts (⌘])") { controller.historyButtonClicked(offset: 1) }
                     .disabled(!model.canGoForward)
                     .secondaryClickMenu { controller.historyMenu(direction: 1) }
-                IconButton(symbol: model.isLoading ? "xmark" : "arrow.clockwise", help: "Neu laden (⌘R)") { controller.reload() }
+                // Sydora: while loading it shows ✕, says "stop" and stops
+                // (it used to reload); ReloadControl keeps the three together.
+                IconButton(symbol: ReloadControl.symbol(loading: model.isLoading), help: ReloadControl.help(loading: model.isLoading)) {
+                    if model.isLoading { controller.stopLoading() } else { controller.reload() }
+                }
             }
             if model.isEditing {
                 TextField("Suchen oder URL eingeben", text: $text)

@@ -19,7 +19,7 @@ LOG="${LOG:-$ROOT/App/build/selftest.log}"
 pid=$!
 for _ in $(seq 1 "${TIMEOUT:-420}"); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
 if kill -0 "$pid" 2>/dev/null; then kill "$pid"; echo "Timed out; log: $LOG"; fi
-grep "^\[selftest\]" "$LOG" | grep -E "FAIL|DONE" || true
+grep "^\[selftest\]" "$LOG" | grep -E "FAIL|SKIP|DONE" || true
 echo "$(grep -c '^\[selftest\] ok' "$LOG") checks passed. Log: $LOG"
 # Sydora: every DONE line counts (the keychain test prints one per launch
 # and a summary); one with failures fails the run.

@@ -430,20 +430,17 @@ private struct PlayPauseButton: View {
     let playing: Bool
     let theme: SpaceTheme
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             Image(systemName: playing ? "pause.fill" : "play.fill")
                 .font(.system(size: 13, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(hovering ? theme.selection : theme.tile))
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .buttonStyle(ControlButtonStyle(outline: .circle, width: 30, height: 30, rest: theme.tile, hover: theme.selection,
+                                        pressed: theme.foreground.opacity(0.22), restOpacity: 1))
         .help(L(playing ? "Pause" : "Abspielen"))
+        .accessibilityLabel(Text(verbatim: L(playing ? "Pause" : "Abspielen")))
     }
 }
 
@@ -755,7 +752,9 @@ private struct SidebarTopBar: View {
                 IconButton(symbol: "arrow.right", help: "Vorwärts (⌘])") { browser.historyButtonClicked(offset: 1) }
                     .disabled(!(active?.canGoForward ?? false))
                     .secondaryClickMenu { browser.historyMenu(direction: 1) }
-                IconButton(symbol: active?.isLoading == true ? "xmark" : "arrow.clockwise", help: "Neu laden (⌘R)") {
+                // Sydora: symbol, tooltip and action change together (ReloadControl).
+                let loading = active?.isLoading == true
+                IconButton(symbol: ReloadControl.symbol(loading: loading), help: ReloadControl.help(loading: loading)) {
                     if active?.isLoading == true { browser.activePane?.stopLoading() } else { browser.reload() }
                 }
                 .disabled(active == nil)
@@ -778,28 +777,24 @@ private struct SidebarTopBar: View {
     }
 }
 
+/// Sydora: hover, pressed and disabled come from `ControlButtonStyle`
+/// (sydora/docs/INTERACTION.md); VoiceOver reads the tooltip's action.
 struct IconButton: View {
-    static let width: CGFloat = 28
+    static let width: CGFloat = Interaction.referenceTarget
 
     let symbol: String
     var help: String = ""
     var size: CGFloat = 13
     let action: () -> Void
-    @State private var hovering = false
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
-                .frame(width: Self.width, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(hovering && isEnabled ? 0.1 : 0)))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 0.75 : 0.3)
-        .onHover { hovering = $0 }
+        .buttonStyle(ControlButtonStyle(width: Self.width, height: 24))
         .help(L(help))
+        .accessibilityLabel(Text(verbatim: Interaction.spokenLabel(L(help))))
     }
 }
 
@@ -838,6 +833,10 @@ private struct AddressPill: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9))
         }
         .contentShape(Rectangle())
+        .accessibleActivation(url.map(displayHost) ?? L("Suchen oder URL eingeben"), children: .contain) {
+            browser.commandBar.show(mode: .editURL)
+        }
+        .accessibilityHint(Text(verbatim: Interaction.spokenLabel(L("URL bearbeiten (⌘L)"))))
         .onTapGesture { browser.commandBar.show(mode: .editURL) }
         .onHover { hovering = $0 }
         .help("URL bearbeiten (⌘L)")
@@ -912,6 +911,7 @@ private struct FavoriteTile: View {
         }
         .frame(height: 42)
         .contentShape(Rectangle())
+        .accessibleActivation(item.displayTitle, selected: isActive, children: .contain) { browser.click(item, modifiers: []) }
         .onTapGesture { browser.click(item) }
         .onMiddleClick { if item.pane != nil { browser.close(item) } }
         .onHover { hovering = $0 }
@@ -996,6 +996,11 @@ private struct SpaceTitleBar: View {
                 .frame(height: 26)
                 .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? theme.hover : .clear))
                 .contentShape(Rectangle())
+                // Sydora: one control named after the space. VoiceOver read
+                // each part as a menu button of its own ("Briefcase", the
+                // name, "Go Down").
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: browser.state.agentsVisible ? "Agents" : space.name))
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -1038,6 +1043,7 @@ private struct SpaceTitleBar: View {
                 Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
                     .frame(width: IconButton.width, height: 24)
                     .contentShape(Rectangle())
+                    .accessibilityLabel(Text(verbatim: L("Neuer Space")))
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -1332,6 +1338,10 @@ private struct FolderRow: View {
         }
         .rowStyle(depth: depth, isActive: false, hovering: hovering, theme: theme, dropZone: dropZone,
                   isSelected: browser.state.rows.state(for: item).isSelected)
+        // Sydora: VoiceOver opens and closes it like a click (INTERACTION.md).
+        .accessibleActivation(item.displayTitle, children: .contain) {
+            Motion.perform(.sidebar) { browser.click(item, modifiers: []) }
+        }
         .onTapGesture {
             browser.state.folderPreviewID = nil
             // Sydora: the folder opening is the only thing animated (and not
@@ -1427,6 +1437,7 @@ private struct LiveFolderStatus: View {
         }
         .foregroundStyle(theme.secondary)
         .rowStyle(depth: depth, isActive: false, hovering: hovering, theme: theme, dropZone: nil)
+        .accessibleActivation(L(text), action: action)
         .onTapGesture(perform: action)
         .onHover { hovering = $0 }
     }
@@ -1486,6 +1497,11 @@ private struct TabRow: View {
         }
         .rowStyle(depth: depth, isActive: isActive, hovering: hovering, theme: theme, dropZone: dropZone,
                   isSelected: row.isSelected)
+        // Sydora: a gesture (drag, ⇧/⌘-selection, menus), exposed as a button.
+        .accessibleActivation(item.displayTitle, selected: isActive, children: .contain) {
+            browser.tabPreview.hide()
+            browser.click(item, modifiers: [])
+        }
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame = $0 }
         .onTapGesture {
             browser.tabPreview.hide()
@@ -1554,6 +1570,7 @@ private struct AgentRow: View {
         }
         .rowStyle(depth: depth, isActive: isActive, hovering: hovering, theme: theme, dropZone: dropZone,
                   isSelected: row.isSelected)
+        .accessibleActivation(item.displayTitle, selected: isActive, children: .contain) { browser.click(item, modifiers: []) }
         .onTapGesture { browser.click(item) }
         .onHover { hovering = $0 }
         .onDrag { browser.dragProvider(for: item) }
@@ -1604,6 +1621,9 @@ private struct SplitRow: View {
                 .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 7).fill(isActive && isShown ? theme.foreground.opacity(0.14) : .clear))
                 .contentShape(Rectangle())
+                .accessibleActivation(child.displayTitle, selected: isActive && isShown, children: .contain) {
+                    browser.click(child, modifiers: [])
+                }
                 .onTapGesture { browser.click(child) }
                 .onMiddleClick { browser.close(child) }
                 .contextMenu {
@@ -1794,6 +1814,7 @@ private struct NewTabRow: View {
         }
         .foregroundStyle(theme.secondary)
         .rowStyle(depth: 0, isActive: false, hovering: hovering, theme: theme, dropZone: nil)
+        .accessibleActivation(L("Neuer Tab"), children: .contain) { browser.commandBar.show(mode: .newTab) }
         .onTapGesture { browser.commandBar.show(mode: .newTab) }
         .onHover { hovering = $0 }
     }
@@ -2063,20 +2084,17 @@ private struct SmallButton: View {
     let symbol: String
     let help: String
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 10, weight: .bold))
-                .frame(width: 20, height: 20)
-                .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(hovering ? 0.15 : 0)))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .opacity(0.7)
-        .onHover { hovering = $0 }
+        .buttonStyle(ControlButtonStyle(outline: .rounded(5), width: Interaction.minimumTarget, height: Interaction.minimumTarget,
+                                        hover: Color.primary.opacity(0.15), pressed: Color.primary.opacity(0.24),
+                                        restOpacity: 0.7))
         .help(L(help))
+        .accessibilityLabel(Text(verbatim: Interaction.spokenLabel(L(help))))
     }
 }
 
@@ -2138,19 +2156,22 @@ private struct AudioButton: View {
     let browser: BrowserWindowController
     let item: Item
     var size: CGFloat = 11
-    @State private var hovering = false
 
     var body: some View {
         if item.isAudible || item.isMuted {
+            let help = L(item.isMuted ? "Ton einschalten" : "Stummschalten")
             Button { browser.toggleMute(item) } label: {
                 Image(systemName: item.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: size, weight: .semibold))
-                    .opacity(hovering ? 1 : 0.7)
-                    .contentShape(Rectangle())
+                    // Sydora: the speaker stays small; the area a click hits
+                    // does not (Interaction.minimumTarget), and the row keeps
+                    // its layout.
+                    .hitTarget(visual: size)
             }
-            .buttonStyle(.plain)
-            .onHover { hovering = $0 }
-            .help(L(item.isMuted ? "Ton einschalten" : "Stummschalten"))
+            .buttonStyle(ControlButtonStyle(outline: .rounded(4), hover: .clear, pressed: .clear,
+                                            restOpacity: 0.7, activeOpacity: 1, outlineIsHitArea: false))
+            .help(help)
+            .accessibilityLabel(Text(verbatim: help))
         }
     }
 }

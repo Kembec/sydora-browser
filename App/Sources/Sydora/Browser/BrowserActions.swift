@@ -307,14 +307,21 @@ extension BrowserWindowController {
 
     func deleteSpace(_ space: Space) {
         guard library.spaces.count > 1 else { return }
+        guard deleteSpaceAlert(space).runModal() == .alertFirstButtonReturn else { return }
+        removeSpace(space)
+    }
+
+    /// The question before deleting |space|. "Löschen" is marked destructive,
+    /// so it has no Return key and Escape cancels (INTERACTION.md; checked
+    /// with real keys by --interaction-test).
+    func deleteSpaceAlert(_ space: Space) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = L("Space „%@“ löschen?", space.name)
         alert.informativeText = deleteSpaceMessage(space)
         alert.addButton(withTitle: L("Löschen"))
         alert.addButton(withTitle: L("Abbrechen"))
         alert.buttons[0].hasDestructiveAction = true
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        removeSpace(space)
+        return alert
     }
 
     /// What deleting |space| does to its tabs, for the question before.

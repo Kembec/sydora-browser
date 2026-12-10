@@ -299,6 +299,32 @@ until a restart). Only a page's own window (WebKit) is faded now; a
 Chromium page's waking picture lies over it and fades out. No work added:
 the same fades, on fewer layers.
 
+## Interaction contract: control semantics and hit areas (2026-12-09)
+
+Sydora's controls share one button style, VoiceOver names and roles, larger
+hit areas without layout changes, and site-data clearing that joins
+duplicate requests (sydora/docs/INTERACTION.md). `sydora/dev/ux-bench.sh`,
+100, 500 and 1,000 tabs, debug, M3 Pro 120 Hz, a Mac in use (load 5–7 of
+11 cores), before (71eaa77) and after alternating, two pairs. p95 in ms:
+
+| Action | Before, run 1 / 2 | After, run 1 / 2 | Bodies |
+|---|---|---|---|
+| Resident tab switch, 100 tabs | 16.7 / 16.6 | 8.3 / 16.7 | 4 → 4 |
+| Resident tab switch, 1,000 tabs | 16.6 / 16.6 | 16.6 / 16.6 | 2 → 2 |
+| Space switch, 100 tabs | 30.0 / 43.4 | 40.4 / 43.2 | 46 → 46 |
+| Space switch, 1,000 tabs | 48.4 / 43.0 | 43.9 / 41.1 | 46 → 46 |
+| Folder open/close, 500 tabs | 18.9 / 18.6 | 10.7 / 16.6 | 4 → 4 |
+| Idle 5 s, CPU % (p50), 500 tabs | 5.5 / 2.7 | 2.6 / 1.5 | — |
+
+SwiftUI body evaluations are the same for every action (a new page varies
+by one in both builds). Timings move both ways by about a frame, within
+the noise of a loaded Mac; one idle sample (100 tabs, run 2: 7 % CPU) is an
+outlier the other five idle samples of the candidate do not repeat. The
+contract adds no timer, observer, task or process: accessibility modifiers
+are evaluated with the body they belong to, hover stays `onHover` state,
+and site-data clearing keeps at most 32 results and one one-shot timeout
+per clear in progress.
+
 ## Open items, by expected impact
 
 1. The Swift layer ships unoptimised because of the Swift 6.2 crash

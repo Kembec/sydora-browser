@@ -57,7 +57,9 @@ Rules:
 
 Candidates, added once they pass on a runner: library recovery and
 navigation-state persistence (`--reliability-test`), the resource governor
-(`--governor-test`). CI's build job also runs the privacy regression gate
+(`--governor-test`), the interaction contract (`--interaction-test`,
+`INTERACTION.md`; without the Accessibility permission its accessibility
+checks print SKIP, never ok). CI's build job also runs the privacy regression gate
 (`sydora/dev/privacy-gate.sh`), owned by the security standard.
 
 ### Tier 2: renderer crashes
