@@ -288,6 +288,13 @@ server, and the main thread's part of a switch stays at 3–4 ms. The
 waking picture is one layer with the tab's existing JPEG (no capture, no
 encoding); a one-shot delayed call per waking tab caps it at 1.2 s.
 
+Fix (same day): the page fades set the alpha of `pane.window`, which for a
+Chromium page is Sydora's own window, so every switch faded the whole
+window in, and a switch to a space with no page left it at 0 (invisible
+until a restart). Only a page's own window (WebKit) is faded now; a
+Chromium page's waking picture lies over it and fades out. No work added:
+the same fades, on fewer layers.
+
 ## Open items, by expected impact
 
 1. The Swift layer ships unoptimised because of the Swift 6.2 crash
