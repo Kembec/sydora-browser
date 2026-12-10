@@ -75,7 +75,11 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   (`CreatePopupHost`, an `ExtensionView` of Sydora's, 25×25 to 800×600);
   side panels (`openPanelOnActionClick`) right of the page, 360 pt.
 - Tabs Chrome opens by itself (View Source, `chrome.tabs.create`) go to
-  `OACPane.externalTabHandler` and close in Chrome.
+  `OACPane.externalTabHandler` and close in Chrome. Sydora: with
+  `externalTabContextHandler` set, they go there instead, with the profile
+  they were opened in (directory name, or private), so the app keeps them in
+  that profile's space (`ExternalOpenPolicy`). Engines built before it lack
+  the selector; the app checks `respondsToSelector:` first.
 - Pictures of hidden tabs for the tab switcher: a capturer count, the view
   lent to the window underneath for the moment.
 - A tab's history for the page that takes its place (`sessionState`,
@@ -125,7 +129,10 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   Chrome's hooked files back as Chrome ships them, applies this commit's
   layer (a file that comes out the same keeps its time) and reruns gn; a
   tree whose out folder had another name is moved to `out/Sydora`. 159's
-  FindBar fix took 2 h 15 min this way instead of a ~17 h rebuild.
+  FindBar fix took 2 h 15 min this way instead of a ~17 h rebuild. The job
+  that finishes keeps its tree too when it has 70 minutes left, so a small
+  layer change after a published engine resumes from that run (a tree two
+  thirds built took 7 h 45 min, with the rename's rebuild on top).
 
 ## Building it
 
@@ -139,7 +146,11 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   (ThinLTO, PGO, H.264/AAC; ninja instead of siso, so a job can stop and the
   next one carry on), a chain of up to 20 jobs of five hours with the tree
   passed on as an artifact, ~15–17 hours in all. It publishes
-  `Chromium.app`, zipped, as the pre-release `engine-<version>-<key>`.
+  `Chromium.app`, zipped, as the pre-release `engine-<version>-<key>`,
+  with the dSYMs of its binaries (`scripts/chromium-engine-symbols.sh`,
+  made from the unstripped copies the official build keeps; function names,
+  no line numbers). Reading a crash report with them: "Symbols and crash
+  reports" in `sydora/docs/ENGINE.md`.
 - The key (`scripts/fetch-chromium-engine.sh --key`) is a hash of what the
   engine is built from here: `engine/chromium` (the layer, hooks,
   `apply.sh`), the bridge's headers and the build scripts. A push to main or
@@ -163,6 +174,9 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   a panel).
 - Incremental CI builds (keeping the finished tree, so a layer change
   rebuilds only its files).
+- Line numbers in the engine's dSYMs (`symbol_level = 1`,
+  `enable_dsyms = true`): cost in tree size, link time and the six-hour job
+  not measured yet.
 - Branding: Chrome's helpers are still called "Chromium Helper".
 - Flaky self-test checks: ⌘⇧C, Escape on the downloads and the switcher's
   pictures fail together in some runs (key events and focus while the Mac

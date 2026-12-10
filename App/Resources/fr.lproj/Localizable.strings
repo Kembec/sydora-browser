@@ -1094,6 +1094,10 @@
 "Sydora fragt Google nicht, welches Konto hier angemeldet ist." = "Sydora ne demande pas à Google quel compte est connecté ici.";
 "Vergessen" = "Oublier";
 
+/* Sydora: tabs opened by Chromium or extensions (ExternalOpenPolicy) */
+"In „%@“ geöffnet" = "Ouvert dans « %@ »";
+"Eine Erweiterung wollte eine Seite in einem Profil öffnen, das kein Space verwendet." = "Une extension a voulu ouvrir une page dans un profil qu’aucun espace n’utilise.";
+
 /* Sydora: security (SafeStorage, AI control) */
 "Sydora konnte deine Daten nicht mit dem Schlüsselbund schützen." = "Sydora n’a pas pu protéger tes données avec le trousseau.";
 "Deine Passwörter und Logins sollen mit dem Schlüssel „%@“ aus deinem Anmelde-Schlüsselbund verschlüsselt werden. Das hat nicht geklappt (%@); deine Daten sind unverändert. Ohne diesen Schutz öffnet Sydora sie nicht. Prüfe, ob genug Speicherplatz frei ist, und versuch es noch einmal." = "Tes mots de passe et identifiants doivent être chiffrés avec la clé « %@ » de ton trousseau de session. Cela n’a pas fonctionné (%@) ; tes données sont inchangées. Sans cette protection, Sydora ne les ouvre pas. Vérifie qu’il reste assez d’espace disque et réessaie.";
@@ -1101,3 +1105,4 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "Les données de %@ sont chiffrées avec une autre clé, par exemple une copie de ton profil quotidien. Les builds de développement ne les ouvrent pas, pour que ta clé quotidienne ne serve jamais hors de ton profil quotidien. Tu peux mettre le dossier de côté (il est renommé, pas supprimé) et démarrer à vide.";
 "Beiseitelegen und leer starten" = "Mettre de côté et démarrer à vide";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Se désactive d’elle-même à %@. D’autres programmes ne peuvent pas l’activer.";
+"Sidebar anpassen …" = "Personnaliser la barre latérale …";

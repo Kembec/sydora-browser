@@ -56,6 +56,13 @@ enum KeychainSelfTest {
         rollbackAndResume()
         for phase in 1...3 {
             Swift.print("[selftest] STEP keychain launch \(phase)")
+            if phase == 3 {
+                // The app was renamed since launch 2: its marker has the
+                // earlier name. Launch 3 must adopt it, not move the data again.
+                let fm = FileManager.default
+                try? fm.moveItem(at: chromium.appendingPathComponent(SafeStorage.markerName),
+                                 to: chromium.appendingPathComponent(earlierMarkerName))
+            }
             let process = Process()
             process.executableURL = Bundle.main.executableURL
             process.arguments = ["--selftest", "--keychain-test-phase", "\(phase)"] + (phase > 1 ? ["--keep-data"] : [])
@@ -107,7 +114,15 @@ enum KeychainSelfTest {
                "after launch \(phase) the cookie is encrypted with the keychain's key, not the mock key")
         expect(marker, "the data folder is marked as moved to the keychain")
         expect(backup == (phase == 2), phase == 2 ? "launch 2 kept a backup of the old databases" : "launch 3 removed the backup")
+        if phase == 3 {
+            // A second move would have left a backup (checked above).
+            expect(FileManager.default.fileExists(atPath: chromium.appendingPathComponent(earlierMarkerName).path),
+                   "launch 3 adopted the marker saved under an earlier app name and kept it")
+        }
     }
+
+    /// The marker as an earlier name of the app saved it.
+    private static let earlierMarkerName = "Earlier Name Keychain.json"
 
     /// A move that fails puts every byte back; one that was interrupted
     /// (backup still there, no marker) starts over from the backup instead of

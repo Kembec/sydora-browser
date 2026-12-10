@@ -139,6 +139,21 @@ public enum LaunchPolicy {
         return markerService == service
     }
 
+    /// The marker's file name carries the app's name, so renaming the app
+    /// renamed it: a folder moved to the keychain under the earlier name has
+    /// only that file. Without it the launch would think the data still
+    /// on the mock key and move it again, garbling the values that happen
+    /// to decrypt with the mock key. Of |names| (the data folder's files),
+    /// the first other "… Keychain.json" whose item (|item|) is |service|;
+    /// nil when |current| is there or none names this item.
+    public static func earlierMarker(names: [String], current: String, service: String,
+                                     item: (String) -> String?) -> String? {
+        guard !names.contains(current) else { return nil }
+        return names.first { name in
+            name != current && name.hasSuffix(" Keychain.json") && item(name) == service && !service.isEmpty
+        }
+    }
+
     // MARK: Command line
 
     /// The process arguments Chromium may see. Production: only the

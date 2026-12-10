@@ -3,7 +3,8 @@
 # The chain and what each job proves: sydora/docs/RELEASE-SECURITY.md.
 #
 # - secret-scan: gitleaks over the whole history (all fetched refs); reviewed
-#   false positives by fingerprint in sydora/security/gitleaks-ignore.txt.
+#   false positives by fingerprint in sydora/security/gitleaks-ignore.txt,
+#   whose paths check-gitleaks-ignore.sh keeps true to their commits.
 # - actions-hardening: SHA-pinned actions, no pull_request_target,
 #   least-privilege permissions in sydora-*.yml (sydora/scripts/check-actions.sh).
 # - dependency-pins: no @latest / unpinned npx / curl|sh / unpinned pip,
@@ -54,9 +55,11 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
           echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
-      - name: Scan the full history
+      - name: Reviewed findings still name their commit's files
+        run: sydora/scripts/check-gitleaks-ignore.sh
+      - name: Scan the full history (findings listed with the secret redacted)
         run: |
-          "$RUNNER_TEMP/gitleaks" git --log-opts="--all" --redact --no-banner \
+          "$RUNNER_TEMP/gitleaks" git --log-opts="--all" --redact --verbose --no-banner \
             --gitleaks-ignore-path sydora/security/gitleaks-ignore.txt --exit-code 1 .
 
   actions-hardening:

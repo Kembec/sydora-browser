@@ -22,6 +22,9 @@ extension Motion.Token {
     static let sidebar = Self(duration: 0.20, moves: true, curve: .easeOut)
     /// One space giving way to another (swipe released).
     static let workspace = Self(duration: 0.26, moves: true, curve: .spring(bounce: 0.12))
+    /// One space's colors, sidebar and page fading into the next's; a
+    /// waking tab's live page fading in over its picture.
+    static let spaceChange = Self(duration: 0.20, moves: false, curve: .easeOut)
     /// Progress filling up, a status fading out.
     static let progress = Self(duration: 0.25, moves: false, curve: .easeOut)
 }
