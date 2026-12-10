@@ -100,3 +100,6 @@ to debug, `KNOWN-ISSUES.md`), on an idle machine: the report records the
 load average for that reason.
 
 Results: `sydora/docs/PERFORMANCE.md`, section "Experience".
+
+How each control behaves (states, hit areas, VoiceOver, confirmations) is
+in [INTERACTION.md](INTERACTION.md).

@@ -16,9 +16,12 @@ struct SiteControls: View {
     @State private var values: [OACSitePermission: OACPermissionValue] = [:]
     @State private var zoom = 100
     @State private var confirmingClear = false
-    @State private var cleared = false
+    /// The clear this popover asked for (SiteDataClearing key).
+    @State private var clearKey: String?
     @State private var extensions: [OACExtensionInfo] = []
     @State private var shot = false
+    /// A capture in flight: further clicks join it (no duplicate request).
+    @State private var shooting = false
     @State private var copied = false
 
     private var origin: String? { SiteControls.origin(of: item.currentURL) }
@@ -98,7 +101,10 @@ struct SiteControls: View {
     }
 
     private func screenshot() {
-        item.pane?.callDevToolsMethod("Page.captureScreenshot", params: ["format": "png"]) { result in
+        guard !shooting, let pane = item.pane else { return NSSound.beep() }
+        shooting = true
+        pane.callDevToolsMethod("Page.captureScreenshot", params: ["format": "png"]) { result in
+            MainActor.assumeIsolated { shooting = false }
             guard let base64 = result?["data"] as? String, let data = Data(base64Encoded: base64),
                   let image = NSImage(data: data) else { return NSSound.beep() }
             MainActor.assumeIsolated {
@@ -251,15 +257,27 @@ struct SiteControls: View {
                 browser.copyURL()
                 dismiss()
             }
-            ActionRow(symbol: cleared ? "checkmark" : "trash", title: cleared ? "Website-Daten gelöscht" : "Website-Daten löschen …",
-                      isDestructive: !cleared) {
+            // Sydora: in progress, confirmed or failed, for this profile and
+            // origin only (SiteDataClearing); a failure can be retried.
+            let phase = currentClearKey.flatMap { SiteDataClearing.shared.phase($0) }
+            let shownPhase = phase == .clearing || currentClearKey == clearKey ? phase : nil
+            ActionRow(symbol: shownPhase == .cleared ? "checkmark" : shownPhase == .clearing ? "hourglass" : "trash",
+                      title: shownPhase == .cleared ? "Website-Daten gelöscht"
+                          : shownPhase == .clearing ? "Website-Daten werden gelöscht …" : "Website-Daten löschen …",
+                      isDestructive: shownPhase == nil || shownPhase == .failed) {
                 confirmingClear = true
             }
-            .disabled(origin == nil || cleared)
+            .disabled(origin == nil || shownPhase == .cleared || shownPhase == .clearing)
             .confirmationDialog("Cookies und gespeicherte Daten dieser Website löschen?", isPresented: $confirmingClear) {
                 Button("Löschen", role: .destructive, action: clearData)
             } message: {
                 Text(L("Du wirst auf %@ abgemeldet. Die Seite lädt danach neu.", URL(string: item.currentURL)?.host() ?? L("der Website")))
+            }
+            if shownPhase == .failed {
+                Text(L("Die Website-Daten konnten nicht gelöscht werden. Lade die Seite neu und versuche es noch einmal."))
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 32)
             }
         }
     }
@@ -287,13 +305,25 @@ struct SiteControls: View {
         after(0.1) { zoom = item.pane?.zoomPercent ?? 100 }
     }
 
+    private var currentClearKey: String? {
+        guard let origin, let pane = item.pane else { return nil }
+        return SiteDataClearing.key(origin: origin, profile: profile?.directoryName ?? "page-\(ObjectIdentifier(pane))")
+    }
+
     private func clearData() {
-        guard let origin, let pane = item.pane else { return }
-        pane.callDevToolsMethod("Storage.clearDataForOrigin", params: ["origin": origin, "storageTypes": "all"]) { result in
-            guard result != nil else { return NSSound.beep() }
-            cleared = true
-            pane.reload()
-        }
+        guard let origin, let pane = item.pane, let key = currentClearKey else { return }
+        if let previous = clearKey, previous != key { SiteDataClearing.shared.forget(previous) }
+        clearKey = key
+        let item = item
+        SiteDataClearing.shared.clear(key, perform: { finish in
+            pane.callDevToolsMethod("Storage.clearDataForOrigin", params: ["origin": origin, "storageTypes": "all"]) { result in
+                MainActor.assumeIsolated { finish(result != nil) }
+            }
+        }, done: { phase in
+            // Reload only the site that was cleared: not a page that moved
+            // to another origin, or another page, meanwhile.
+            if phase == .cleared, item.pane === pane, SiteControls.origin(of: item.currentURL) == origin { pane.reload() }
+        })
     }
 
     /// "https://example.com" for a web page, nil for Sydora's and Chrome's
@@ -358,10 +388,9 @@ private struct ActionRow: View {
     let title: String
     var isDestructive = false
     let action: () -> Void
-    @State private var hovering = false
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
+        // Sydora: the shared control contract (INTERACTION.md).
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).frame(width: 20)
@@ -371,12 +400,9 @@ private struct ActionRow: View {
             .foregroundStyle(isDestructive ? Color.red : Color.primary)
             .padding(.horizontal, 4)
             .frame(height: 28)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(hovering && isEnabled ? 0.08 : 0)))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.4)
-        .onHover { hovering = $0 }
+        .buttonStyle(ControlButtonStyle(hover: Color.primary.opacity(0.08), pressed: Color.primary.opacity(0.14),
+                                        restOpacity: 1, disabledOpacity: 0.4))
     }
 }
 
@@ -394,16 +420,11 @@ private struct QuickActionLabel: View {
     }
 }
 
-private struct QuickActionStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(isEnabled ? Color.primary : Color.secondary.opacity(0.5))
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(configuration.isPressed ? 0.14 : 0.07)))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
+/// Sydora: the shared control contract (INTERACTION.md) on Arc's big tiles:
+/// it now answers hover too.
+private func QuickActionStyle() -> ControlButtonStyle {
+    ControlButtonStyle(outline: .continuous(10), rest: Color.primary.opacity(0.07), hover: Color.primary.opacity(0.1),
+                       pressed: Color.primary.opacity(0.14), restOpacity: 1, disabledOpacity: 0.45)
 }
 
 /// An extension in the grid: its icon on a tile, a pin when it is pinned to

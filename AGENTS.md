@@ -83,6 +83,10 @@ it does not track). Anyone can read and build it. Read `README.md`,
   in `UI/Motion.swift`, budgets). UI changes keep `sydora/dev/selftest.sh
   --ux-test` passing and compare `sydora/dev/ux-bench.sh` before and after;
   no permanent animation, timer or display link without a budget.
+- Interaction: Sydora's own controls follow `sydora/docs/INTERACTION.md`
+  (the control contract in `UI/Interaction.swift`: states, hit areas,
+  VoiceOver names, destructive and asynchronous actions). Control changes
+  keep `sydora/dev/selftest.sh --interaction-test` passing.
 - UI strings are German source strings with translations in
   `App/Resources/*.lproj/Localizable.strings` (the inherited convention);
   add every new string to all five.

@@ -1109,3 +1109,6 @@
 "%@ (Build %lld%@)" = "%@ (build %lld%@)";
 "%@ (Nightly %lld%@)" = "%@ (Nightly %lld%@)";
 "Sidebar anpassen …" = "Personnaliser la barre latérale …";
+
+"Website-Daten werden gelöscht …" = "Suppression des données du site…";
+"Die Website-Daten konnten nicht gelöscht werden. Lade die Seite neu und versuche es noch einmal." = "Impossible de supprimer les données du site. Rechargez la page et réessayez.";
