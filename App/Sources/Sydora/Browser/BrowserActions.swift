@@ -299,7 +299,8 @@ extension BrowserWindowController {
     func addSpace() {
         let used = Set(library.spaces.map(\.colorHex))
         let color = spaceColorPresets.first { !used.contains($0) } ?? spaceColorPresets[library.spaces.count % spaceColorPresets.count]
-        let space = library.addSpace(name: L("Neuer Space"), icon: "star.fill", colorHex: color, profileID: state.space.profileID)
+        // Sydora: every space has a profile of its own (extensions, logins).
+        let space = library.addSpaceWithOwnProfile(name: L("Neuer Space"), icon: "star.fill", colorHex: color)
         switchSpace(to: space)
         state.editingSpaceID = space.id
     }

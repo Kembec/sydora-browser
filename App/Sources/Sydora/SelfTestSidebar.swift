@@ -11,6 +11,7 @@ extension SelfTest {
         selectionTest()
         profileIndicatorTest()
         manageSpacesTest()
+        ownProfileTest()
         folderPreviewTest {
             self.multiDragTest {
                 self.peekShiftClickTest(then: done)
@@ -219,6 +220,38 @@ extension SelfTest {
                "a deleted space's tabs go into the archive")
         manage.hide()
         expect(!manage.isOpen, "the card closes")
+    }
+
+    /// Every new space gets a profile of its own, so its extensions, logins
+    /// and history are its own; the profile follows the space's name while
+    /// no other space uses it.
+    private func ownProfileTest() {
+        let before = browser.state.space
+        let profiles = Set(library.profiles.map(\.id))
+        browser.addSpace()
+        let space = browser.state.space
+        let profile = library.profile(id: space.profileID)
+        expect(space !== before && !profiles.contains(space.profileID) && profile.id == space.profileID,
+               "a new space gets a new profile of its own (\(space.profileID))")
+        expect(profile.name == space.name, "the new profile carries the space's name (\(profile.name))")
+        let old = space.name
+        space.name = "Eigenes Profil"
+        library.spaceRenamed(space, from: old)
+        expect(profile.name == "Eigenes Profil", "renaming the space renames its own profile (\(profile.name))")
+
+        let shared = library.profile(id: before.profileID)
+        let sharedName = shared.name
+        let sibling = library.addSpace(name: sharedName, profileID: shared.id)
+        sibling.name = "Geteilt"
+        library.spaceRenamed(sibling, from: sharedName)
+        expect(shared.name == sharedName, "a profile other spaces use keeps its name (\(shared.name))")
+
+        browser.state.editingSpaceID = nil
+        browser.switchSpace(to: before)
+        browser.removeSpace(sibling)
+        browser.removeSpace(space)
+        expect(library.profiles.contains { $0.id == profile.id },
+               "deleting the space keeps its profile, with its logins and cookies")
     }
 
     /// Peek fills the window, shrinks into a corner (where only the small

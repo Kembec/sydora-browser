@@ -212,8 +212,8 @@ final class Sharing {
         if asSpace {
             let used = Set(library.spaces.map(\.colorHex))
             let color = payload.color ?? spaceColorPresets.first { !used.contains($0) } ?? spaceColorPresets[0]
-            let added = library.addSpace(name: payload.name, icon: payload.icon ?? "person.2.fill", colorHex: color,
-                                         profileID: space.profileID)
+            let added = library.addSpaceWithOwnProfile(name: payload.name, icon: payload.icon ?? "person.2.fill",
+                                                       colorHex: color)
             added.pinned.replace(with: items(from: payload.items, key: key))
             targetID = added.id
             browser?.switchSpace(to: added)
