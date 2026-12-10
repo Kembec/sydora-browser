@@ -198,7 +198,7 @@ extension SelfTest {
     /// and still never carries another profile's cookie.
     private func siteCookieChecks(orgA: OACProfile, orgB: OACProfile, url: (String) -> URL,
                                   names: ((Data?, Int)) -> [String]?) async {
-        guard orgA.responds(to: ChromiumFetch.siteFetch) else {
+        guard orgA.fetchesAsSite else {
             Swift.print("[privacy] site fetch: not in this engine, SameSite=Lax check skipped")
             return
         }
