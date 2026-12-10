@@ -1105,6 +1105,22 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "The data in %@ is encrypted with another key, for example as a copy of your everyday profile. Development builds do not open it, so that your everyday key is never used outside your everyday profile. You can set the folder aside (it is renamed, not deleted) and start empty.";
 "Beiseitelegen und leer starten" = "Set Aside and Start Empty";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Turns itself off at %@. Other programs cannot turn it on.";
+
+/* Sydora: per-profile history, prompt egress, tab protection */
+"%d Seiten zugeordnet" = "%d pages assigned";
+"Aus: Verlauf, geöffnete und geschlossene Tabs anderer Profile erscheinen nicht. Ein: Eine Seite aus einem anderen Profil öffnet sich in einem Space dieses Profils, nie mit deinem aktuellen Login." = "Off: history, open and closed tabs of other profiles don't appear. On: a page from another profile opens in a space of that profile, never with your current sign-in.";
+"Befehlsleiste" = "Command Bar";
+"Der Tab bleibt wach, bis du ihn freigibst oder die App beendest" = "The tab stays awake until you release it or quit the app";
+"Der Tab darf wieder schlafen" = "The tab may sleep again";
+"Die Befehlsleiste (⌘T) zeigt unter der Suche eine Zeile „Claude fragen“ oder „ChatGPT fragen“. Nur wenn du sie wählst, öffnet sich ein neuer Chat mit deinem Login dort und damit deinem Abo, ohne API-Schlüssel. Enter sucht immer; die Frage wird nicht im Verlauf gespeichert." = "The Command Bar (⌘T) shows a row \"Ask Claude\" or \"Ask ChatGPT\" below the search. Only when you pick it does a new chat open, with your sign-in there and so your subscription, no API key. Enter always searches; the question is not saved in the history.";
+"In allen Profilen suchen" = "Search in all profiles";
+"Private Fenster suchen nie im Verlauf." = "Private windows never search the history.";
+"Schon %d Tabs werden wach gehalten. Gib zuerst einen frei (Befehlsleiste: „Tab darf wieder schlafen“)." = "%d tabs are already kept awake. Release one first (Command Bar: \"Let Tab Sleep Again\").";
+"Tab darf wieder schlafen" = "Let Tab Sleep Again";
+"Tab wach halten" = "Keep Tab Awake";
+"Verlauf ohne Profil diesem Profil zuordnen" = "Assign History Without Profile to This Profile";
+"Verlauf ohne Profil gelöscht" = "History without profile deleted";
+"Verlauf ohne Profil löschen" = "Delete History Without Profile";
 "%@ (eigener Build)" = "%@ (development build)";
 "%@ (Build %lld%@)" = "%@ (build %lld%@)";
 "%@ (Nightly %lld%@)" = "%@ (Nightly %lld%@)";

@@ -447,7 +447,7 @@ final class OnboardingController: NSObject {
         case .success(var summary):
             summary.historyEntries = profiles.values.sorted().reduce(0) { total, target in
                 total + app.history.importChromiumHistory(from: AppPaths.chromiumData.appendingPathComponent(target)
-                    .appendingPathComponent("History"))
+                    .appendingPathComponent("History"), profile: target)
             }
             model.loginsResult = summary.text
             applySidebar(data, arc: arcSummary)

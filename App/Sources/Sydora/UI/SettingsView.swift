@@ -530,6 +530,16 @@ private struct ProfilesPage: View {
         } label: {
             Label("Neues Profil …", systemImage: "plus")
         }
+        // Sydora: each profile's command bar sees only its own pages
+        // (sydora/docs/IDENTITY-ISOLATION.md).
+        Section(title: "Befehlsleiste",
+                footer: "Aus: Verlauf, geöffnete und geschlossene Tabs anderer Profile erscheinen nicht. Ein: Eine Seite aus einem anderen Profil öffnet sich in einem Space dieses Profils, nie mit deinem aktuellen Login.") {
+            Row(symbol: "rectangle.stack.badge.person.crop", color: .indigo, title: "In allen Profilen suchen",
+                detail: "Private Fenster suchen nie im Verlauf.", showsDivider: false) {
+                Toggle("", isOn: $library.settings.historyAcrossProfiles).labelsHidden().toggleStyle(.switch)
+            }
+        }
+        .onChange(of: library.settings) { library.setNeedsSave() }
     }
 
     private func profileColor(_ index: Int) -> Color {
@@ -656,7 +666,7 @@ private struct AskAISection: View {
 
     var body: some View {
         Section(title: "Fragen in der Befehlsleiste",
-                footer: "Ein Satz oder eine Frage in der Befehlsleiste (⌘T) öffnet mit Enter einen neuen Chat, mit deinem Login dort und damit deinem Abo, ganz ohne API-Schlüssel. Kurze Suchen bleiben bei der Suchmaschine, der Chat steht eine Zeile darunter.") {
+                footer: "Die Befehlsleiste (⌘T) zeigt unter der Suche eine Zeile „Claude fragen“ oder „ChatGPT fragen“. Nur wenn du sie wählst, öffnet sich ein neuer Chat mit deinem Login dort und damit deinem Abo, ohne API-Schlüssel. Enter sucht immer; die Frage wird nicht im Verlauf gespeichert.") {
             Row(symbol: "bubble.left.and.text.bubble.right", color: .purple, title: "Fragen an",
                 detail: "Claude öffnet claude.ai, ChatGPT öffnet chatgpt.com.", showsDivider: false) {
                 Picker("", selection: $library.settings.askAI) {

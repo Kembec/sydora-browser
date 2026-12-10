@@ -189,9 +189,15 @@ extension SelfTest {
         expect(fxItems.first?.savedURL == "https://example.org/fx" && fxItems.dropFirst().first?.children.first?.savedURL == "https://example.org/fx-folder"
                && fxItems.last?.customTitle == L("Weitere Lesezeichen"),
                "other browsers: Firefox's toolbar from places.sqlite, its folders, and „Weitere Lesezeichen“")
-        expect(app.history.entry(for: "https://example.com/chrome-history")?.visitCount == 7
-               && app.history.entry(for: "https://example.org/fx") != nil && app.history.entry(for: "chrome://settings") == nil,
-               "other browsers: Chrome's and Firefox's history goes to the command bar")
+        // Sydora: each source profile's pages go to the profile made for it, and no other.
+        let chromeProfile = chromeSpace?.profileID ?? "?"
+        let firefoxProfile = created.first { $0.name == "Firefox" }?.profileID ?? "?"
+        expect(app.history.entry(for: "https://example.com/chrome-history", profile: chromeProfile)?.visitCount == 7
+               && app.history.entry(for: "https://example.org/fx", profile: firefoxProfile) != nil
+               && app.history.entry(for: "https://example.org/fx", profile: chromeProfile) == nil
+               && app.history.entry(for: "https://example.com/chrome-history", profile: firefoxProfile) == nil
+               && app.history.entry(for: "chrome://settings", profile: chromeProfile) == nil,
+               "other browsers: Chrome's and Firefox's history goes to the command bar of its own profile")
 
         // Again: nothing new. Then with one bookmark more in the folder.
         let again = BrowserImportApplier.apply(BrowserImporter.read(chrome, profiles: chrome.profiles, bookmarks: true, history: true),

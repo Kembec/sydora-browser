@@ -178,6 +178,19 @@ final class SelfTest {
             }
             return
         }
+        // --profile-history-test: per-profile history, prompt egress and
+        // manual tab protection (SelfTestProfileHistory.swift).
+        if CommandLine.arguments.contains("--profile-history-test") {
+            populate()
+            after(0.5) { self.selectToday() }
+            after(3) {
+                self.profileHistoryFeatures {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
         // --import-test: only the import from other browsers (SelfTestImport.swift).
         if CommandLine.arguments.contains("--import-test") {
             populate()
@@ -2065,9 +2078,10 @@ final class SelfTest {
     /// selected, Backspace takes it away, → keeps it, Return opens it.
     private func inlineCompletion() {
         let history = browser.history
-        for _ in 0..<3 { history.recordVisit(url: "https://github.com/cors-gmbh/shared-workflows/pull/26", title: "PR 26") }
-        history.recordVisit(url: "https://github.com/cors-gmbh/shared-workflows", title: "shared-workflows")
-        history.recordVisit(url: "https://www.gitlab.example/", title: "GitLab")
+        let profile = browser.state.space.profileID
+        for _ in 0..<3 { history.recordVisit(url: "https://github.com/cors-gmbh/shared-workflows/pull/26", title: "PR 26", profile: profile) }
+        history.recordVisit(url: "https://github.com/cors-gmbh/shared-workflows", title: "shared-workflows", profile: profile)
+        history.recordVisit(url: "https://www.gitlab.example/", title: "GitLab", profile: profile)
         browser.commandBar.show(mode: .newTab)
         let model = browser.commandBar.model
         model.query = "g"
@@ -2703,13 +2717,19 @@ final class SelfTest {
         expect(model.tab() && model.site?.name == "Wikipedia", "typing a site's name and Tab works too")
         model.reset(mode: .newTab)
 
-        // A sentence asks Claude first; a few words stay a search with the
-        // chat below; off, there is no chat at all.
+        // Sydora: Enter always searches; the chat is its own row below, for
+        // a sentence too; off (the default), there is no chat at all.
         let saved = library.settings.askAI
+        expect(Settings().askAI == .off, "asking a chat is off until the user picks one")
         library.settings.askAI = .claude
         model.query = "haben gestern may day geschaut, guter film, gib mir alternativen dazu"
-        expect(model.results.first?.subtitle == L("%@ fragen", "Claude") && model.results.dropFirst().first?.id.hasPrefix("search:") == true,
-               "a sentence in the command bar asks Claude first")
+        expect(model.results.first?.id.hasPrefix("search:") == true && model.results.dropFirst().first?.subtitle == L("%@ fragen", "Claude"),
+               "a sentence stays a search; asking Claude is the row below, picked on purpose")
+        if case .symbol? = model.results.dropFirst().first?.icon {
+            expect(true, "the chat row fetches nothing while typing (a symbol, not the site's icon)")
+        } else {
+            expect(false, "the chat row fetches nothing while typing (a symbol, not the site's icon)")
+        }
         model.query = "may day film"
         expect(model.results.first?.id.hasPrefix("search:") == true && model.results.dropFirst().first?.subtitle == L("%@ fragen", "Claude"),
                "a few words stay a search, with Claude one row down")
@@ -3003,7 +3023,7 @@ final class SelfTest {
         let tab = privateWindow.openInNewTab("https://example.com/private-window")
         after(3) {
             self.expect(tab.pane?.profile.directoryName == "" && self.library.space(containing: tab) == nil
-                        && self.browser.history.search("private-window", limit: 5).isEmpty && tab.currentURL.contains("private-window"),
+                        && self.browser.history.search("private-window", in: .allProfiles, limit: 5).isEmpty && tab.currentURL.contains("private-window"),
                         "a private window loads pages in its own profile without history")
             // The focus goes into the private window's page (a tab's window,
             // which never becomes main): ⌘W acts there, not in the window

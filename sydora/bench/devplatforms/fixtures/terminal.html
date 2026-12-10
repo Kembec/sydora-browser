@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>terminal</title>
+<script src="common.js" data-name="terminal"></script>
+<style>body{margin:0;background:#000;color:#ddd;font:12px ui-monospace}#out{white-space:pre;padding:8px;height:90vh;overflow:auto}input{width:100%;background:#111;color:#fff;border:0;font:inherit}</style>
+<div id="out"></div><input id="in" placeholder="$ ">
+<script>
+// Remote terminal shape (Cloud Shell in GCP, AWS, Azure): a WebSocket
+// session whose state lives on the server and in memory; nothing on the
+// page says it is busy. Closing the socket ends the session.
+const out = document.getElementById("out");
+const ws = new WebSocket(`ws://${location.host}/ws?mode=terminal`);
+let lines = 0;
+ws.onopen = () => benchState("connected", { lines: 0 });
+ws.onmessage = e => { lines++; window.__bench.lines = lines; out.textContent += e.data + "\n"; if (lines % 10 === 0) benchState(`connected ${lines}`); };
+ws.onclose = () => benchState("session closed");
+document.getElementById("in").addEventListener("keydown", e => { if (e.key === "Enter") { ws.send(e.target.value); e.target.value = ""; } });
+</script>

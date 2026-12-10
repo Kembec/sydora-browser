@@ -3,6 +3,7 @@ import Observation
 import SydoraCore
 import SydoraLocalization
 import SydoraShared
+import SydoraIntegrations
 
 /// Everything the user keeps: profiles, spaces, favorites, pinned folders and
 /// the open "today" tabs. Saved as JSON in Application Support.
@@ -146,8 +147,11 @@ final class Library {
         let space = space(containing: item) ?? home
         let index = space.map { root.container === $0.today } == true ? root.indexInParent : nil
         // Its page's history, or the one it went to sleep with.
-        let session = item.pane.flatMap { PageSession(of: $0, at: item.currentURL) } ?? item.session
-        archive.insert(ArchivedTab(title: item.displayTitle, url: item.currentURL, date: Date(),
+        // Sydora: a page opened with a chat question keeps no history on
+        // disk (it holds the question) and comes back without it.
+        let session = ServiceRegistry.carriesPrompt(item.currentURL) ? nil
+            : item.pane.flatMap { PageSession(of: $0, at: item.currentURL) } ?? item.session
+        archive.insert(ArchivedTab(title: item.displayTitle, url: ServiceRegistry.persistableURL(item.currentURL), date: Date(),
                                    spaceID: space?.id, index: index,
                                    sessionID: session.flatMap(ClosedTabSessions.save)), at: 0)
         if archive.count > Self.archiveLimit {
@@ -475,8 +479,14 @@ struct Settings: Codable, Equatable {
     /// Links from pinned tabs and favorites to other sites, and ⇧-clicks on
     /// any link, open in Peek.
     var peek = true
-    /// Where the command bar sends a question.
-    var askAI = AIChat.claude
+    /// Where the command bar sends a question. Sydora: off until the user
+    /// picks a chat; even then a question goes there only from its own row,
+    /// never by guessing from what was typed (sydora/docs/IDENTITY-ISOLATION.md).
+    var askAI = AIChat.off
+    /// Sydora: the command bar shows pages, open tabs and closed tabs of
+    /// every profile, not only the current one. Off: each profile sees
+    /// only its own (sydora/docs/IDENTITY-ISOLATION.md).
+    var historyAcrossProfiles = false
     /// Minutes after which a tab nobody looks at goes to sleep (its page is
     /// closed until you come back to it); 0 = never.
     var sleepAfterMinutes = 120
@@ -592,6 +602,8 @@ struct Settings: Codable, Equatable {
         pictureInPictureFrame = try container.decodeIfPresent(CGRect.self, forKey: .pictureInPictureFrame)
         peek = try container.decodeIfPresent(Bool.self, forKey: .peek) ?? defaults.peek
         askAI = try container.decodeIfPresent(AIChat.self, forKey: .askAI) ?? defaults.askAI
+        historyAcrossProfiles = try container.decodeIfPresent(Bool.self, forKey: .historyAcrossProfiles)
+            ?? defaults.historyAcrossProfiles
         sleepAfterMinutes = try container.decodeIfPresent(Int.self, forKey: .sleepAfterMinutes) ?? defaults.sleepAfterMinutes
         keepChatSitesAwake = try container.decodeIfPresent(Bool.self, forKey: .keepChatSitesAwake) ?? defaults.keepChatSitesAwake
         keepAwakeSites = try container.decodeIfPresent([String].self, forKey: .keepAwakeSites) ?? defaults.keepAwakeSites
@@ -746,7 +758,8 @@ enum AIChat: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// A new chat with |question| in it, or nil when off.
+    /// A new chat with |question| in it, or nil when off. Sydora keeps the
+    /// question out of what it saves (ServiceRegistry.persistableURL).
     func url(for question: String) -> String? {
         let template = switch self {
         case .off: ""
@@ -757,10 +770,6 @@ enum AIChat: String, Codable, CaseIterable, Identifiable {
         return SiteSearch(name: name, keyword: "", url: template).url(for: question)
     }
 
-    /// A sentence or a question rather than a few search words.
-    static func readsLikeQuestion(_ text: String) -> Bool {
-        text.hasSuffix("?") || text.split(whereSeparator: \.isWhitespace).count >= 5
-    }
 }
 
 /// A link rule: links from other apps whose address matches |pattern| open

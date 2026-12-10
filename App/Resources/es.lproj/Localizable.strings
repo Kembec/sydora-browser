@@ -1105,6 +1105,22 @@
 "Die Daten in %@ sind mit einem anderen Schlüssel verschlüsselt, etwa als Kopie deines Alltagsprofils. Entwicklungs-Builds öffnen sie nicht, damit dein Alltagsschlüssel nie außerhalb deines Alltagsprofils benutzt wird. Du kannst den Ordner beiseitelegen (er wird umbenannt, nicht gelöscht) und leer starten." = "Los datos de %@ están cifrados con otra clave, por ejemplo como copia de tu perfil diario. Las compilaciones de desarrollo no los abren, para que tu clave diaria nunca se use fuera de tu perfil diario. Puedes apartar la carpeta (se renombra, no se borra) y empezar vacío.";
 "Beiseitelegen und leer starten" = "Apartar y empezar vacío";
 "Schaltet sich um %@ von selbst ab. Andere Programme können sie nicht einschalten." = "Se desactiva sola a las %@. Otros programas no pueden activarla.";
+
+/* Sydora: per-profile history, prompt egress, tab protection */
+"%d Seiten zugeordnet" = "%d páginas asignadas";
+"Aus: Verlauf, geöffnete und geschlossene Tabs anderer Profile erscheinen nicht. Ein: Eine Seite aus einem anderen Profil öffnet sich in einem Space dieses Profils, nie mit deinem aktuellen Login." = "Desactivado: el historial y las pestañas abiertas o cerradas de otros perfiles no aparecen. Activado: una página de otro perfil se abre en un espacio de ese perfil, nunca con tu sesión actual.";
+"Befehlsleiste" = "Barra de comandos";
+"Der Tab bleibt wach, bis du ihn freigibst oder die App beendest" = "La pestaña permanece activa hasta que la liberes o cierres la app";
+"Der Tab darf wieder schlafen" = "La pestaña puede volver a dormir";
+"Die Befehlsleiste (⌘T) zeigt unter der Suche eine Zeile „Claude fragen“ oder „ChatGPT fragen“. Nur wenn du sie wählst, öffnet sich ein neuer Chat mit deinem Login dort und damit deinem Abo, ohne API-Schlüssel. Enter sucht immer; die Frage wird nicht im Verlauf gespeichert." = "La barra de comandos (⌘T) muestra bajo la búsqueda una fila «Preguntar a Claude» o «Preguntar a ChatGPT». Solo si la eliges se abre un chat nuevo, con tu sesión allí y por tanto tu suscripción, sin clave de API. Intro siempre busca; la pregunta no se guarda en el historial.";
+"In allen Profilen suchen" = "Buscar en todos los perfiles";
+"Private Fenster suchen nie im Verlauf." = "Las ventanas privadas nunca buscan en el historial.";
+"Schon %d Tabs werden wach gehalten. Gib zuerst einen frei (Befehlsleiste: „Tab darf wieder schlafen“)." = "Ya hay %d pestañas activas a petición. Libera una primero (barra de comandos: «Dejar dormir la pestaña»).";
+"Tab darf wieder schlafen" = "Dejar dormir la pestaña";
+"Tab wach halten" = "Mantener pestaña activa";
+"Verlauf ohne Profil diesem Profil zuordnen" = "Asignar a este perfil el historial sin perfil";
+"Verlauf ohne Profil gelöscht" = "Historial sin perfil eliminado";
+"Verlauf ohne Profil löschen" = "Eliminar historial sin perfil";
 "%@ (eigener Build)" = "%@ (compilación propia)";
 "%@ (Build %lld%@)" = "%@ (compilación %lld%@)";
 "%@ (Nightly %lld%@)" = "%@ (Nightly %lld%@)";

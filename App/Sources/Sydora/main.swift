@@ -60,7 +60,14 @@ default: break
 SafeStorage.prepare(chromiumData: AppPaths.chromiumData, arguments: safeStorageArguments)
 
 // A full import from Arc replaces the profile before Chromium opens it.
-ArcProfileImport.runIfPending(chromiumData: AppPaths.chromiumData) { History().importChromiumHistory(from: $0) }
+ArcProfileImport.runIfPending(chromiumData: AppPaths.chromiumData) {
+    // <profile>/History: its pages are that profile's.
+    History().importChromiumHistory(from: $0, profile: $0.deletingLastPathComponent().lastPathComponent)
+}
+// Sydora: the command bar's index was shared by every profile before; its
+// pages go to the profiles whose own history has them, while Chromium has
+// not opened those databases yet (History.attributeLegacyVisits).
+History().attributeLegacyVisits(chromiumData: AppPaths.chromiumData)
 // Logins and passwords from other browsers or a CSV file, the same way.
 if !AppPaths.isSelfTest {
     CredentialImport.runIfPending(chromiumData: AppPaths.chromiumData)

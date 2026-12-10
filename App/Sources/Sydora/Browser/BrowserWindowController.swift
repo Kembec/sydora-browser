@@ -1,6 +1,7 @@
 import AppKit
 import SydoraCore
 import SydoraLocalization
+import SydoraIntegrations
 import SwiftUI
 import SydoraRuntime
 
@@ -1432,9 +1433,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     }
 
     func sleep(_ tab: Item) {
-        let url = tab.liveURL, title = tab.liveTitle
+        let title = tab.liveTitle
+        // Sydora: a page opened with a chat question wakes up at the chat
+        // without it, so waking never sends the question again.
+        // (Its address may still be the one it was opened with: savedURL.)
+        let carriesPrompt = ServiceRegistry.carriesPrompt(tab.currentURL)
+        let url = carriesPrompt ? ServiceRegistry.persistableURL(tab.currentURL) : tab.liveURL
         // Back and forward still work when it wakes up.
-        let session = tab.pane.flatMap { PageSession(of: $0, at: tab.currentURL) }
+        let session = carriesPrompt ? nil : tab.pane.flatMap { PageSession(of: $0, at: tab.currentURL) }
         unload(tab)
         tab.liveURL = url
         tab.liveTitle = title
@@ -1979,6 +1985,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         itemsByPane[ObjectIdentifier(pane)]
     }
 
+    /// Sydora: the profile |item|'s page runs in (its space's), for the
+    /// per-profile history index; "" in a private window.
+    func profileID(of item: Item) -> String {
+        if isPrivate { return "" }
+        return library.space(containing: item)?.profileID ?? state.space.profileID
+    }
+
     func registerPane(_ pane: any OACPage, for item: Item) {
         itemsByPane[ObjectIdentifier(pane)] = item
     }
@@ -2001,7 +2014,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     func pane(_ pane: any OACPage, titleDidChange title: String) {
         guard let item = item(for: pane) else { return }
         item.liveTitle = title
-        if !isPrivate { history.updateTitle(url: item.currentURL, title: title) }
+        if !isPrivate { history.updateTitle(url: item.currentURL, title: title, profile: profileID(of: item)) }
         library.setNeedsSave()
     }
 
@@ -2017,7 +2030,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         if !state.sidebarVisible, visibleTabs.contains(where: { $0 === item }) {
             samplePageColorSoon(item)
         }
-        if !isPrivate { history.recordVisit(url: url, title: nil) }
+        if !isPrivate { history.recordVisit(url: url, title: nil, profile: profileID(of: item)) }
         library.setNeedsSave()
     }
 

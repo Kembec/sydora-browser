@@ -15,7 +15,9 @@
     "open_from_cache_p95_ms": "Opening the integration's UI from cache, p95, ms",
     "warm_workspace_switch_p95_ms": "Warm workspace switch, p95, ms",
     "workspace_switch_interactive_p95_ms": "Workspace switch until the shown page is interactive, p95, ms",
-    "interaction_p95_ms": "Visual response to interaction, p95, ms"
+    "interaction_p95_ms": "Visual response to interaction, p95, ms",
+    "command_bar_keystroke_p95_ms": "Local work of one command bar keystroke (history, tabs, commands; suggestions off), p95, ms",
+    "cross_profile_results": "Results from another profile shown while searching across profiles is off (synthetic profiles)"
   },
   "integrations": [
     {
@@ -112,6 +114,31 @@
         "warm_workspace_switch_p95_ms": {"target": 50, "unit": "ms", "status": "hypothesis", "evidence": "Gate run 2026-12-08 that falls short of the constitution's gate (3 samples each, not 5; load average 3-16): interface p95 median developer 13.2 (off 14.0), power 21.3 (off 18.7), ai 22.2 (off 20.4), within the base spread; sydora/docs/BENCHMARKS.md."},
         "workspace_switch_interactive_p95_ms": {"target": 106, "unit": "ms", "status": "exceeded", "value": 128, "evidence": "Target = governor off (101 ms, ai scenario, median of 3) + 5 %. Measured 128 ms (+26 %, 3 samples each, under load): a switch that lands on a hibernated page waits for it to load. Accepted by the owner on 2026-12-08 as the cost of hibernation (memory at the end -17 % in the same runs). Follow-up: wake the next space's top page on switch intent."},
         "cpu_idle_5min_pct_core": {"target": 0.5, "unit": "%", "status": "hypothesis", "evidence": "One round every 30 s; its cost has not been measured on its own."}
+      }
+    },
+    {
+      "id": "profile-history",
+      "sources": [
+        "App/Sources/Sydora/Model/History.swift",
+        "App/Sources/Sydora/UI/CommandBar.swift",
+        "App/Sources/Sydora/main.swift"
+      ],
+      "lifecycle": ["dormant", "active"],
+      "resources": "One SQLite index (History.sqlite) read on the main thread by the command bar; a one-time attribution of the old shared index at launch.",
+      "initializes": "At launch, before Chromium opens its profiles: a schema check (one PRAGMA) and, once, the attribution of legacy pages (each profile's Chromium History attached read-only and immutable).",
+      "starts_work": "A page visit (one upsert) or a command bar keystroke (one indexed query in the current profile).",
+      "stops_work": "When the statement returns; no timer, observer or background task.",
+      "memory": "Search cache: at most 64 result lists keyed by scope and query, emptied by every write; no other cache.",
+      "disk": "History.sqlite: pages visited once are pruned after 90 days at launch; legacy pages no profile owns stay until the user adopts or deletes them.",
+      "cancellation": "Nothing long-running: each query is one bounded statement (LIMIT); attribution is one statement per profile.",
+      "pressure": "None of its own.",
+      "shared_infrastructure": "ServiceRegistry (sydora/integrations) strips prompts before a URL is stored. The search cache stays a reset-on-write dictionary: BoundedCache evicts by use, not by write.",
+      "essential_under_degradation": "Typing and Enter work without history results; a profile whose Chromium history cannot be read keeps its pages apart and is retried next launch.",
+      "measurement": "selftest.sh --profile-history-test (migration, scopes, restarts, private windows, cache isolation, prompts in storage, keystroke p50/p95/p99 over 2 x 20 000 pages); sydora/dev/egress-check.sh.",
+      "budgets": {
+        "timers_when_dormant": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: no timer, observer or task; not measured."},
+        "command_bar_keystroke_p95_ms": {"target": 50, "unit": "ms", "status": "measured", "value": 10.1, "evidence": "--profile-history-test, 2 x 20 000 pages, 240 keystrokes: p95 11.2, 7.7, 10.1 ms (median 10.1; p99 median 19.7), debug build on a shared Mac, 2026-12-09; sydora/docs/DEVELOPER-WORKLOAD.md."},
+        "cross_profile_results": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "--profile-history-test (3 runs): history, inline completion, open and archived tabs of another synthetic profile never shown while searching across profiles is off; private windows read nothing."}
       }
     }
   ]

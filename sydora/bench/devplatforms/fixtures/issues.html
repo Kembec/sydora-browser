@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>issues</title>
+<script src="common.js" data-name="issues"></script>
+<style>body{font:13px system-ui;margin:0}#list div{padding:4px 12px;border-bottom:1px solid #eee}#list .sel{background:#e8e6ff}textarea{width:90%;height:60px}</style>
+<header><b>Issues</b> · j/k move · c compose</header><div id="composer" hidden><textarea placeholder="New issue"></textarea></div><div id="list"></div>
+<script>
+// Issue tracker shape (Linear): a long list, keyboard navigation, a
+// composer (unsaved text), and an idle sync WebSocket.
+const n = +param("n", 2000), list = document.getElementById("list"), rows = [];
+const frag = document.createDocumentFragment();
+for (let i = 0; i < n; i++) { const d = document.createElement("div"); d.textContent = `ENG-${i} Synthetic issue ${i} · ${["Todo","In Progress","Done"][i % 3]}`; rows.push(d); frag.append(d); }
+list.append(frag);
+let sel = 0; rows[0]?.classList.add("sel");
+addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  if (e.key === "j" || e.key === "k") { rows[sel].classList.remove("sel"); sel = Math.max(0, Math.min(n - 1, sel + (e.key === "j" ? 1 : -1))); rows[sel].classList.add("sel"); rows[sel].scrollIntoView({block: "nearest"}); }
+  if (e.key === "c") { document.getElementById("composer").hidden = false; document.querySelector("textarea").focus(); e.preventDefault(); }
+});
+const ws = new WebSocket(`ws://${location.host}/ws?mode=sync`);
+ws.onopen = () => benchState("synced");
+ws.onclose = () => benchState("sync closed");
+</script>
