@@ -26,6 +26,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "net/base/load_flags.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -35,6 +36,7 @@
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace {
 
@@ -290,6 +292,18 @@ void ApplyPreference(Profile* profile, NSString* name, id value) {
   [self fetchURL:url
           headers:headers
       credentials:YES
+        firstParty:NO
+         maxBytes:kMaxFetchBytes
+       completion:completion];
+}
+
+- (void)fetchSiteURL:(NSString*)url
+             headers:(NSDictionary<NSString*, NSString*>*)headers
+          completion:(void (^)(NSData*, NSInteger))completion {
+  [self fetchURL:url
+          headers:headers
+      credentials:YES
+        firstParty:YES
          maxBytes:kMaxFetchBytes
        completion:completion];
 }
@@ -300,12 +314,13 @@ void ApplyPreference(Profile* profile, NSString* name, id value) {
             completion:(void (^)(NSData*, NSInteger))completion {
   size_t limit = maxBytes > 0 ? std::min(static_cast<size_t>(maxBytes), kMaxFetchBytes)
                               : kMaxFetchBytes;
-  [self fetchURL:url headers:headers credentials:NO maxBytes:limit completion:completion];
+  [self fetchURL:url headers:headers credentials:NO firstParty:NO maxBytes:limit completion:completion];
 }
 
 - (void)fetchURL:(NSString*)url
          headers:(NSDictionary<NSString*, NSString*>*)headers
      credentials:(BOOL)credentials
+      firstParty:(BOOL)firstParty
         maxBytes:(size_t)maxBytes
       completion:(void (^)(NSData*, NSInteger))completion {
   void (^done)(NSData*, NSInteger) = [completion copy];
@@ -324,6 +339,17 @@ void ApplyPreference(Profile* profile, NSString* name, id value) {
     request->url = target;
     if (credentials) {
       request->credentials_mode = network::mojom::CredentialsMode::kInclude;
+      if (firstParty) {
+        // As if the user opened the address: the request belongs to the
+        // address's own site, so that site's SameSite=Lax and Strict cookies
+        // (most sites' login, GitHub's among them) go with it. Without a
+        // site for cookies the browser-process request counts as cross-site
+        // and only SameSite=None cookies are sent. A redirect keeps this
+        // site: another site reached by a redirect gets no Lax or Strict
+        // cookies.
+        request->site_for_cookies = net::SiteForCookies::FromUrl(target);
+        request->request_initiator = url::Origin::Create(target);
+      }
     } else {
       request->credentials_mode = network::mojom::CredentialsMode::kOmit;
       request->load_flags = net::LOAD_DISABLE_CACHE;

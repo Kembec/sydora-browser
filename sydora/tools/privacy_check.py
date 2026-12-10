@@ -92,7 +92,7 @@ def check(root):
     authenticated = set(code.get("authenticated_callers", {}))
     door = "App/Sources/Sydora/Model/ChromiumFetch.swift"
     for path, text in swift.items():
-        for number, found in matches(text, r"\bfetchURL\b|\bfetchPublicURL\b"):
+        for number, found in matches(text, r"\bfetchURL\b|\bfetchSiteURL\b|\bfetchPublicURL\b"):
             if path not in fetch_callers:
                 problems.append(f"PRIV-NET-1 {path}:{number}: raw Chromium fetch outside ChromiumFetch "
                                 "(register it in egress.json code.fetch_callers with its purpose)")
@@ -145,7 +145,7 @@ def check(root):
     # registered with a purpose. Hosts used only to recognise pages (badges,
     # titles, picture-in-picture) send nothing and are not listed.
     allowed = code.get("google_hosts", {})
-    egress = re.compile(r"\bChromiumFetch\b|\bfetchURL\b|\bfetchPublicURL\b|SimpleURLLoader|\bURLSession\b|\buseFetch\b")
+    egress = re.compile(r"\bChromiumFetch\b|\bfetchURL\b|\bfetchSiteURL\b|\bfetchPublicURL\b|SimpleURLLoader|\bURLSession\b|\buseFetch\b")
     for path, text in {**swift, **engine}.items():
         if "/SelfTest" in path or not egress.search(text):
             continue
@@ -200,6 +200,7 @@ def self_test():
         ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f() { ChromiumFetch.publicResource(URL(string: \"https://clients1.google.com/x\")!) { _ in } }", "PRIV-HOST-1"),
         ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc hover() { GoogleAccounts.shared.check(\"Default\") }", "PRIV-ID-1"),
         ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(p: OACProfile) { p.fetchURL(\"https://x\") { _, _ in } }", "PRIV-NET-1"),
+        ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(p: OACProfile) { p.fetchSiteURL(\"https://x\", headers: [:]) { _, _ in } }", "PRIV-NET-1"),
         ("App/Sources/Sydora/main.swift", "import AppKit", "import AppKit\nlet s = \"variations-server-url\"", "PRIV-TEL-1"),
         ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc hover(_ id: String) { let g = GoogleAccounts.shared; g.check(id) }", "PRIV-ID-1"),
         ("App/Sources/Sydora/UI/SidebarView.swift", "import AppKit", "import AppKit\nfunc f(_ p: OACProfile) async { _ = await ChromiumFetch\n    .authenticated(URL(string: \"https://x.googleapis.com\")!, as: p) }", "PRIV-NET-1"),

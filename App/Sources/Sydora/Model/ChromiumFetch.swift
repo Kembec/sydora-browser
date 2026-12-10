@@ -48,8 +48,17 @@ enum ChromiumFetch {
     static func authenticated(_ url: URL, as profile: OACProfile, headers: [String: String] = [:]) async -> (Data?, Int) {
         // https only; plain http just for the self-test's local server.
         guard url.scheme == "https" || (AppPaths.isSelfTest && url.host() == "127.0.0.1") else { return (nil, 0) }
+        // Engines with the site fetch send the site's own SameSite=Lax and
+        // Strict cookies, as when the user opens the address (GitHub's login
+        // is Lax: without them a Live Folder looks signed out). Older
+        // engines send only SameSite=None cookies.
+        let siteFetch = profile.fetchesAsSite
         return await bounded { finish in
-            profile.fetchURL(url.absoluteString, headers: headers) { finish($0, $1) }
+            if siteFetch {
+                profile.fetchSiteURL(url.absoluteString, headers: headers) { finish($0, $1) }
+            } else {
+                profile.fetchURL(url.absoluteString, headers: headers) { finish($0, $1) }
+            }
         }
     }
 
@@ -73,4 +82,10 @@ enum ChromiumFetch {
             after(timeout) { finish(nil, 0) }
         }
     }
+}
+
+extension OACProfile {
+    /// Whether this engine's credentialed fetch can belong to the requested
+    /// site (fetchSiteURL): its SameSite=Lax and Strict cookies go along.
+    var fetchesAsSite: Bool { responds(to: #selector(OACProfile.fetchSiteURL(_:headers:completion:))) }
 }

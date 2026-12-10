@@ -73,6 +73,12 @@ class Handler(BaseHTTPRequestHandler):
             # SameSite=None: the browser-process request has no first-party site.
             cookie = f"sydora_gate_{parts[1]}=1; Path=/; Max-Age=600; SameSite=None; Secure"
             return self.send(200, "{}", "application/json", {"Set-Cookie": cookie})
+        if len(parts) == 2 and parts[0] == "set-lax" and TAG.match(parts[1]):
+            self.record(200, names)
+            # SameSite=Lax, like most sites' login (GitHub's): only a request
+            # that belongs to this site may set or send it (a site fetch).
+            cookie = f"sydora_lax_{parts[1]}=1; Path=/; Max-Age=600; SameSite=Lax"
+            return self.send(200, "{}", "application/json", {"Set-Cookie": cookie})
         if len(parts) == 2 and parts[0] == "probe" and TAG.match(parts[1]):
             self.record(200, names)
             return self.send(200, json.dumps({"label": parts[1], "cookies": names}), "application/json")
