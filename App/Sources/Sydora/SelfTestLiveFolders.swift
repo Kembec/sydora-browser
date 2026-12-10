@@ -11,6 +11,17 @@ import SydoraIntegrations
 extension SelfTest {
     func liveFoldersPerformance(then done: @escaping () -> Void) {
         Task { @MainActor in
+            // The Mac as the checks assume it: the app in front, no Low
+            // Power Mode, no memory pressure, no heat. The real signals
+            // (the self-test's window stays behind; a laptop on battery)
+            // would give the cached state, which has no timer.
+            LiveFolders.shared.testConditions = { signals in
+                signals.appActive = true
+                signals.lowPower = false
+                signals.pressure = .normal
+                signals.thermal = .nominal
+            }
+            defer { LiveFolders.shared.testConditions = nil }
             if let mode = CommandLine.arguments.first(where: { $0.hasPrefix("--livefolders-memory=") }) {
                 await self.liveFoldersMemory(live: mode.hasSuffix("=live"))
             } else {
