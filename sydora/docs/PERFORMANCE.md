@@ -268,6 +268,26 @@ measurement on the main thread slowing switches; fixed (off the main
 thread, the round's main-thread part 1.4 ms p50) and verified by a second
 round. Details: [BENCHMARKS.md](BENCHMARKS.md#regression-gate-same-day-later).
 
+## Per-profile history and the developer workload (2026-12-09)
+
+The command bar's history index became one index per profile
+(`sydora/docs/IDENTITY-ISOLATION.md`): every query carries the profile
+(`WHERE profile = ?` on the `(profile, last_visit)` index), the search
+cache is keyed by scope, and prompts are stripped from addresses before
+they are stored. Measured with `selftest.sh --profile-history-test`
+(2 synthetic profiles × 20 000 pages, 240 keystrokes, debug build,
+shared Mac): p50 0.5 ms, **p95 10.1 ms** (samples 11.2, 7.7, 10.1),
+p99 19.7 ms; budget p95 ≤ 50 ms.
+
+The developer fixture benchmark (`sydora/dev/devplatform-bench.sh`,
+13 tabs of issue lists, streaming chats, consoles and WebSocket
+terminals; 3 alternating rounds against `main` 85e8f01): total footprint
+median 548 MB vs 559 MB, same 16 renderers, same 18 requests and polls
+in 60 s of idle, every page still in its working state — no regression.
+Chrome could not be compared on that Mac: under macOS's memory-pressure
+warning it discarded the tabs. Details and conditions:
+`sydora/docs/DEVELOPER-WORKLOAD.md`.
+
 ## Open items, by expected impact
 
 1. The Swift layer ships unoptimised because of the Swift 6.2 crash

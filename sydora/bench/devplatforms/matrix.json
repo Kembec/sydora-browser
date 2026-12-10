@@ -1,0 +1,42 @@
+{
+  "about": "Developer workload matrix (RF-012). 'fixture' rows are local, deterministic shapes of each service's traffic served by server.py; they say nothing about the real service. 'real' rows need an authorized test account and are NOT RUN until one is available. Status values: PASS, FAIL, NOT RUN, N/A. Results live in sydora/docs/DEVELOPER-WORKLOAD.md, never here.",
+  "fixture_scenarios": {
+    "developer": ["linear-issues", "linear-project", "chatgpt-stream", "claude-stream", "claude-artifact", "gemini-conversation", "cloudflare-dns", "gcp-logs", "gcp-shell", "aws-console", "aws-shell", "azure-console", "azure-shell"],
+    "idle": ["linear-issues", "chatgpt-long", "gcp-logs", "aws-console", "azure-shell"]
+  },
+  "platforms": [
+    {"service": "linear", "fixture": [
+      {"id": "linear-issues", "path": "issues.html?n=2000", "shape": "long list, keyboard navigation, idle sync WebSocket"},
+      {"id": "linear-project", "path": "issues.html?n=300&view=project", "shape": "project view"}],
+     "real": ["Issues", "Projects", "Navigation", "Keyboard shortcuts"]},
+    {"service": "chatgpt", "fixture": [
+      {"id": "chatgpt-stream", "path": "chat.html?messages=400&stream=1&tokens=1200&rate=20", "shape": "long conversation, streamed answer (SSE)"},
+      {"id": "chatgpt-long", "path": "chat.html?messages=800", "shape": "very long conversation, idle"},
+      {"id": "chatgpt-upload", "path": "chat.html?upload=1&upload_mb=8", "shape": "file upload in progress"}],
+     "real": ["Streaming", "Long conversations", "Files"]},
+    {"service": "claude", "fixture": [
+      {"id": "claude-stream", "path": "chat.html?messages=200&stream=1&tokens=1200&rate=20&project=1", "shape": "project chat, streamed answer"},
+      {"id": "claude-artifact", "path": "canvas.html", "shape": "chat beside an animated sandboxed preview"}],
+     "real": ["Projects", "Artifacts", "Streaming"]},
+    {"service": "gemini", "fixture": [
+      {"id": "gemini-conversation", "path": "chat.html?messages=100", "shape": "conversation"},
+      {"id": "gemini-canvas", "path": "canvas.html?canvas=doc", "shape": "Canvas preview"}],
+     "real": ["Sign-in", "Conversations", "Canvas"]},
+    {"service": "cloudflare", "fixture": [
+      {"id": "cloudflare-dns", "path": "console.html?charts=4&form=dns&name=cloudflare", "shape": "dashboard, DNS form (unsaved input), 15 s poll"},
+      {"id": "cloudflare-workers", "path": "console.html?charts=8&name=workers", "shape": "Workers analytics widgets"}],
+     "real": ["Dashboard", "DNS", "Workers", "Access", "Turnstile"]},
+    {"service": "gcp", "fixture": [
+      {"id": "gcp-logs", "path": "console.html?charts=12&tail=1&name=gcp", "shape": "console widgets, live log tail (SSE)"},
+      {"id": "gcp-shell", "path": "terminal.html?shell=gcp", "shape": "Cloud Shell: WebSocket terminal"}],
+     "real": ["Console", "Logs Explorer", "Cloud Shell"]},
+    {"service": "aws", "fixture": [
+      {"id": "aws-console", "path": "console.html?charts=10&name=aws", "shape": "console widgets (CloudWatch), 15 s poll"},
+      {"id": "aws-shell", "path": "terminal.html?shell=aws", "shape": "CloudShell: WebSocket terminal"}],
+     "real": ["Console", "Switch role", "CloudShell", "CloudWatch"]},
+    {"service": "azure", "fixture": [
+      {"id": "azure-console", "path": "console.html?charts=10&name=azure", "shape": "Portal widgets (Monitor), 15 s poll"},
+      {"id": "azure-shell", "path": "terminal.html?shell=azure", "shape": "Cloud Shell: WebSocket terminal"}],
+     "real": ["Portal", "Switch tenant", "Cloud Shell", "Monitor"]}
+  ]
+}
