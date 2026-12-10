@@ -78,6 +78,26 @@ final class LaunchPolicyTests: XCTestCase {
         XCTAssertTrue(LaunchPolicy.markerMatches(markerService: nil, service: development))
     }
 
+    /// A rename of the app renames its marker: the folder's data is on the
+    /// keychain key already, and moving it again from the mock key would
+    /// garble the values that happen to decrypt with it.
+    func testMarkerSavedUnderAnEarlierNameIsAdopted() {
+        let service = LaunchPolicy.safeStorageService(brand: "Sydora", kind: .production)
+        let items = ["Old Keychain.json": service, "Other Keychain.json": "Other Safe Storage", "Bare Keychain.json": ""]
+        let item: (String) -> String? = { items[$0] }
+        let names = ["Default", "Other Keychain.json", "Old Keychain.json", "Local State"]
+        XCTAssertEqual(LaunchPolicy.earlierMarker(names: names, current: "Sydora Keychain.json", service: service, item: item),
+                       "Old Keychain.json")
+        // The current marker is there: nothing to adopt.
+        XCTAssertNil(LaunchPolicy.earlierMarker(names: names + ["Sydora Keychain.json"], current: "Sydora Keychain.json",
+                                                service: service, item: item))
+        // Another item's marker, or one that names no item, is never adopted.
+        XCTAssertNil(LaunchPolicy.earlierMarker(names: ["Other Keychain.json", "Bare Keychain.json"], current: "Sydora Keychain.json",
+                                                service: service, item: item))
+        XCTAssertNil(LaunchPolicy.earlierMarker(names: ["Keychain.json.bak"], current: "Sydora Keychain.json",
+                                                service: service, item: { _ in service }))
+    }
+
     func testProductionDropsEveryCallerArgument() {
         let argv = ["/Applications/Sydora.app/Contents/MacOS/Sydora", "--remote-debugging-port=9333",
                     "--remote-allow-origins=*", "--load-extension=/tmp/evil", "-aiControlEnabled", "YES", "https://example.com"]
