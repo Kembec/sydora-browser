@@ -253,7 +253,11 @@ no latency change could be shown in the everyday runs. A switch to a space
 whose page was hibernated reloads it (205–271 ms p95 in artificial runs).
 Tab-switcher pictures are bounded (128 MB), before unbounded. Not met: the
 30 % reduction without pressure on a large Mac (by design the governor does
-not reclaim under budget); not run: 24 h.
+not reclaim under budget). Soak: 20.6 h of developer cycles with 10 min
+idle each (113 cycles), no upward drift (276–1,714 MB, idle CPU ≤ 0.6 %),
+cut short by a full disk. Stress (500 tabs, one run each): finished with
+the governor in 384 s; without it the run did not finish within 1 h.
+Details: [BENCHMARKS.md](BENCHMARKS.md#soak-and-stress-2026-120809).
 
 Regression gate, short of the constitution's (3 samples each instead of
 5, under load; governor off vs on, `perf-compare.py`):
