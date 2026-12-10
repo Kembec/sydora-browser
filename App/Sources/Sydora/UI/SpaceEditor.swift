@@ -14,7 +14,10 @@ struct SpaceEditor: View {
             TextField("Name", text: $space.name)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 14, weight: .semibold))
-                .onChange(of: space.name) { library.setNeedsSave() }
+                .onChange(of: space.name) { old, _ in
+                    library.spaceRenamed(space, from: old)
+                    library.setNeedsSave()
+                }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Symbol").font(.caption).foregroundStyle(.secondary)
