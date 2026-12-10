@@ -73,6 +73,7 @@ enum SafeStorage {
     @MainActor
     static func prepare(chromiumData: URL, arguments: [String]) {
         let marker = chromiumData.appendingPathComponent(markerName)
+        adoptEarlierMarker(in: chromiumData, as: marker)
         let moved = FileManager.default.fileExists(atPath: marker.path)
         let teamSigned = signingTeam() != nil
         // Sydora: the launch kind decides (production: login keychain, always).
@@ -298,6 +299,23 @@ enum SafeStorage {
     }
 
     /// The folder's marker names the item its data was moved to.
+    /// A marker saved under an earlier app name (LaunchPolicy.earlierMarker)
+    /// is copied to this name before the launch reads it; the old file stays.
+    private static func adoptEarlierMarker(in chromiumData: URL, as marker: URL) {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: chromiumData.path),
+              let earlier = LaunchPolicy.earlierMarker(names: names, current: markerName, service: service, item: { name in
+                  let data = try? Data(contentsOf: chromiumData.appendingPathComponent(name))
+                  let info = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                  return info?["keychainItem"] as? String
+              }) else { return }
+        do {
+            try FileManager.default.copyItem(at: chromiumData.appendingPathComponent(earlier), to: marker)
+            log("Safe Storage: adopted the marker \(earlier)")
+        } catch {
+            log("Safe Storage: could not adopt the marker \(earlier): \(error)")
+        }
+    }
+
     private static func markerMatches(_ marker: URL) -> Bool {
         let info = (try? Data(contentsOf: marker)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         return LaunchPolicy.markerMatches(markerService: info?["keychainItem"] as? String, service: service)
