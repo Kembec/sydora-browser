@@ -254,6 +254,10 @@ extension SelfTest {
                "a crash report has the process, how it ended and the crashing thread's functions")
         expect(!text.contains("secret") && !text.contains("http") && !text.contains("/Users/") && !text.contains(bundle),
                "a crash report has no addresses, paths or page content")
+        let englishVersion = Updater.shared.versionDescription(in: .english)
+        expect(text.hasPrefix("Sydora \(englishVersion), ") && !text.contains("eigener Build")
+               && (!Updater.shared.isDevelopmentBuild || englishVersion.hasSuffix(" (development build)")),
+               "a crash report names the version in English, whatever the app's language (\(englishVersion))")
         expect(url.hasPrefix(CrashReports.issueURL + "?title=Crash") && url.count < 7600,
                "a crash report becomes a prefilled GitHub issue (\(url.count) characters)")
 
