@@ -18,6 +18,20 @@ import Testing
         #expect(lifecycle.transitions == 0, "dormant from the start: no transition")
     }
 
+    /// On screen but the app in the background (as the self-test's window
+    /// is), on a Mac in Low Power Mode: nothing periodic, so no timer. The
+    /// live-folders self-test fixes these signals for that reason.
+    @Test func lowPowerWithTheAppInTheBackgroundIsCached() {
+        var lifecycle = IntegrationLifecycle(id: "t", policy: policy)
+        let behind = IntegrationSignals(hasWork: true, visible: true, appActive: false, lowPower: true)
+        #expect(lifecycle.update(behind, now: 0) == .cached)
+        #expect(lifecycle.schedule.refreshInterval == nil && lifecycle.schedule.keepsCache)
+        var inFront = behind
+        inFront.appActive = true
+        #expect(lifecycle.update(inFront, now: 1) == .active, "in front, Low Power Mode only stretches the interval")
+        #expect(lifecycle.schedule.refreshInterval != nil)
+    }
+
     @Test func activeWhenShownBackgroundAfterHysteresis() {
         var lifecycle = IntegrationLifecycle(id: "t", policy: policy)
         #expect(lifecycle.update(shown, now: 0) == .active)
