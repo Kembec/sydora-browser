@@ -6,6 +6,10 @@ name: Sydora full self-test (experimental)
 
 on:
   workflow_dispatch:
+    inputs:
+      args:
+        description: Self-test arguments (e.g. --release-test)
+        default: ""
 
 permissions:
   contents: read
@@ -21,4 +25,9 @@ jobs:
           SIGN_IDENTITY: "-"
         run: CONFIG=release App/build.sh
       - name: Full self-test
-        run: TIMEOUT=240 sydora/dev/selftest.sh
+        env:
+          SELFTEST_ARGS: ${{ inputs.args }}
+        run: |
+          TIMEOUT=240 sydora/dev/selftest.sh $SELFTEST_ARGS || rc=$?
+          grep -E "selftest\]|Check failed|Segmentation|sad_tab|renderer" App/build/selftest.log | tail -120 || true; tail -15 App/build/selftest.log || true
+          exit ${rc:-0}
