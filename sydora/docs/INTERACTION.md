@@ -43,8 +43,10 @@ the others are review rules.
   tooltip, without the shortcut ("Neu laden (⌘R)" → "Neu laden").
 - `ReloadControl`: symbol and tooltip of Reload/Stop, used by every toolbar
   that has the button.
-- `.hitTarget(visual:)`: grows the clickable area to the minimum without
-  changing the layout.
+- `.hitTarget(visual:)`: makes the clickable area at least the minimum; the
+  symbol keeps its size and the control's frame grows to the area (on macOS
+  a click outside a view's frame does not reach it, whatever its content
+  shape says; a real-pointer run caught this).
 - `.accessibleActivation(_:selected:children:action:)`: for views that a
   click activates through a gesture because they are also dragged,
   multi-selected or have a menu (tab rows, favorites). They stay
@@ -124,7 +126,10 @@ the app's process (through the window, the event queue or posted to the
 process) do not reach SwiftUI's controls, so the self-test does not claim
 them. `--interaction-test --real-pointer` sends real HID events (it moves
 the pointer and clicks, after checking no other window covers the target)
-and runs them; without it they print `SKIP`, never `ok`.
+and runs them; without it they print `SKIP`, never `ok`. It needs an
+unlocked screen and the row on screen: it scrolls the row into view and
+clicks nothing outside the window, the screen, or while the screen is
+locked (macOS then serves no windows to accessibility clients either).
 
 A check over a list fails on an empty list: "every button has a name" with
 no buttons found is a failure (the window missing from the accessibility

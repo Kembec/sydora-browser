@@ -2188,8 +2188,7 @@ private struct AudioButton: View {
                 Image(systemName: item.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: size, weight: .semibold))
                     // Sydora: the speaker stays small; the area a click hits
-                    // does not (Interaction.minimumTarget), and the row keeps
-                    // its layout.
+                    // is Interaction.minimumTarget, inside the 32-point row.
                     .hitTarget(visual: size)
             }
             .buttonStyle(ControlButtonStyle(outline: .rounded(4), hover: .clear, pressed: .clear,

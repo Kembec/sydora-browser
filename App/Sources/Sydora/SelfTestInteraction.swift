@@ -96,7 +96,7 @@ extension SelfTest {
             var ours = "none"
             if let window {
                 ours = "\(window.frame), visible \(window.isVisible), on this desktop \(window.isOnActiveSpace), "
-                    + "occluded \(!window.occlusionState.contains(.visible))"
+                    + "occluded \(!window.occlusionState.contains(.visible)), screen locked \(AXProbe.screenIsLocked)"
             }
             self.expect(!inside.isEmpty, "interaction: the browser window is in the accessibility tree "
                         + "(\(nodes.count) elements, \(inside.count) in the window; AX windows \(windows); browser window \(ours))")
@@ -126,6 +126,26 @@ extension SelfTest {
 
     private func look(_ check: @escaping @MainActor ([AXProbe.Node]) -> Void) {
         AXProbe.snapshot(pid: getpid(), then: check)
+    }
+
+    /// |frame| (accessibility coordinates: top left of the main screen) lies
+    /// inside the browser window and on a screen: a real click there lands
+    /// where it is aimed.
+    private func visible(_ frame: CGRect) -> Bool {
+        guard let window = browser.window?.frame else { return false }
+        let cocoa = AXProbe.cocoaFrame(frame)
+        let point = NSPoint(x: cocoa.midX, y: cocoa.midY)
+        return window.insetBy(dx: 1, dy: 1).contains(point) && NSScreen.screens.contains { $0.frame.contains(point) }
+    }
+
+    /// Looks until a button named |name| is in the window (at most 5 s): the
+    /// tree is rebuilt in parts after the window changes. The check decides
+    /// what its absence means.
+    private func lookFor(_ name: String, tries: Int = 10, _ check: @escaping @MainActor ([AXProbe.Node]) -> Void) {
+        look { nodes in
+            if self.button(name, in: nodes) != nil || tries <= 1 { return check(nodes) }
+            after(0.5) { self.lookFor(name, tries: tries - 1, check) }
+        }
     }
 
     /// SwiftUI builds its accessibility tree on demand and in parts: look
@@ -270,7 +290,7 @@ extension SelfTest {
             expect(false, "interaction: two spaces for the space switcher check")
             return done()
         }
-        look { nodes in
+        lookFor(start.name) { nodes in
             let all = self.buttons(nodes)
             guard let switcher = all.first(where: { $0.name == start.name }) else {
                 self.expect(false, "interaction: the space switcher is a control named after the space ('\(start.name)')")
@@ -286,7 +306,7 @@ extension SelfTest {
                         "interaction: the space switcher is at least \(Int(Interaction.minimumTarget)) pt tall (\(switcher.frame.size))")
             self.browser.switchSpace(to: other)
             after(0.5) {
-                self.look { nodes in
+                self.lookFor(other.name) { nodes in
                     self.expect(self.button(other.name, in: nodes) != nil && self.button(start.name, in: nodes) == nil,
                                 "interaction: the space switcher's name follows a switch")
                     self.browser.switchSpace(to: start)
@@ -400,6 +420,13 @@ extension SelfTest {
                 NSApp.activate(ignoringOtherApps: true)
                 backdrop.makeKey()
                 after(0.3) {
+                    // Esc goes to the key window, and an app macOS keeps in
+                    // the background has none: not a pass, not a failure.
+                    guard NSApp.isActive else {
+                        Swift.print("[selftest] SKIP interaction: Esc closes Peek: Sydora is not in front (macOS refused "
+                                    + "the activation while another app is in use); --real-pointer brings it forward with a click")
+                        return finish()
+                    }
                     guard let esc = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
                                                      windowNumber: backdrop.windowNumber, context: nil, characters: "\u{1b}",
                                                      charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)
@@ -471,34 +498,132 @@ extension SelfTest {
     /// topmost window at the point is Sydora's; the pointer goes back where
     /// it was.
     private func realPointerMuteChecks(_ tab: Item, mute: String, then done: @escaping () -> Void) {
+        guard !AXProbe.screenIsLocked else {
+            expect(false, "interaction: real pointer: the screen is locked; nothing clicked")
+            return done()
+        }
         NSApp.activate(ignoringOtherApps: true)
         browser.window?.makeKeyAndOrderFront(nil)
         let home = CGEvent(source: nil)?.location ?? .zero
-        after(0.6) {
-            self.look { nodes in
-                guard let speaker = self.button(mute, in: nodes) else {
-                    self.expect(false, "interaction: real pointer: the speaker is in the tree")
-                    return done()
+        // A frame saved on another display can leave the window mostly off
+        // the screens there are: put it on the main screen for the clicks,
+        // back where it was after.
+        let saved = browser.window?.frame
+        if let window = browser.window, let screen = NSScreen.main?.visibleFrame,
+           !screen.insetBy(dx: -1, dy: -1).contains(window.frame) {
+            let size = NSSize(width: min(window.frame.width, screen.width), height: min(window.frame.height, screen.height))
+            window.setFrame(NSRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2,
+                                   width: size.width, height: size.height), display: true)
+            Swift.print("[selftest] interaction: real pointer: window moved onto the screen for the clicks "
+                        + "(\(saved.map { "\($0)" } ?? "?") → \(window.frame))")
+        }
+        func finish() {
+            CGWarpMouseCursorPosition(home)
+            if let saved, browser.window?.frame != saved { browser.window?.setFrame(saved, display: true) }
+            done()
+        }
+        // The tree is rebuilt after the window comes forward: look until
+        // the speaker is there (at most 5 s).
+        // The tab plays nothing: the engine reports it silent after the
+        // mute toggles, and the speaker goes. Playing again, for the check.
+        func playing() { if !tab.isAudible { tab.isAudible = true } }
+        func speaker(_ tries: Int, then next: @escaping @MainActor (AXProbe.Node?) -> Void) {
+            playing()
+            look { nodes in
+                if let node = self.button(mute, in: nodes) {
+                    if self.visible(node.frame) { return next(node) }
+                    // A row scrolled out of the sidebar has a frame outside
+                    // the window, even off the screen: scroll it in first.
+                    if tries > 1 {
+                        AXUIElementPerformAction(node.element, "AXScrollToVisible" as CFString)
+                        return after(0.5) { speaker(tries - 1, then: next) }
+                    }
+                    Swift.print("[selftest] interaction: real pointer: the speaker stays outside the window or the screen "
+                                + "(\(node.frame), actions \(node.actions)); nothing clicked")
+                    return next(nil)
                 }
-                let center = CGPoint(x: speaker.frame.midX, y: speaker.frame.midY)
+                if tries <= 1 {
+                    Swift.print("[selftest] interaction: real pointer: buttons now "
+                                + self.buttons(nodes).map { "'\($0.name)'" }.joined(separator: ", "))
+                    return next(nil)
+                }
+                after(0.5) { speaker(tries - 1, then: next) }
+            }
+        }
+        // macOS may refuse an app that activates itself while the user works
+        // in another one; a real click on its window brings it forward.
+        // That click lands on the speaker: an inactive window's first click
+        // only activates, and if it does toggle, the state is put back
+        // before anything is checked.
+        func front(then next: @escaping @MainActor () -> Void) {
+            guard !NSApp.isActive else { return next() }
+            browser.window?.orderFrontRegardless()
+            speaker(10) { node in
+                guard let node else {
+                    self.expect(false, "interaction: real pointer: the speaker is in the tree and on screen")
+                    return finish()
+                }
+                let center = CGPoint(x: node.frame.midX, y: node.frame.midY)
+                guard self.visible(node.frame), AXProbe.frontmostWindowIsOurs(at: center) else {
+                    self.expect(false, "interaction: real pointer: another window covers the speaker "
+                                + "(\(AXProbe.frontmostWindowOwner(at: center) ?? "?")); nothing clicked")
+                    return finish()
+                }
+                let before = tab.isMuted
+                playing()
+                AXProbe.click([(.leftMouseDown, center), (.leftMouseUp, center)])
+                after(0.8) {
+                    if tab.isMuted != before { self.browser.toggleMute(tab) }
+                    self.expect(NSApp.isActive, "interaction: real pointer: a real click brings Sydora to the front")
+                    NSApp.isActive ? after(0.5) { next() } : finish()
+                }
+            }
+        }
+        front {
+            speaker(10) { node in
+                guard let node else {
+                    self.expect(false, "interaction: real pointer: the speaker is in the tree and on screen")
+                    return finish()
+                }
+                let center = CGPoint(x: node.frame.midX, y: node.frame.midY)
                 // Above the center, outside the symbol (y grows downward).
                 let above = CGPoint(x: center.x, y: center.y - (Interaction.minimumTarget / 2 - 1))
                 let away = CGPoint(x: center.x + 60, y: center.y)
-                guard AXProbe.frontmostWindowIsOurs(at: above), AXProbe.frontmostWindowIsOurs(at: center) else {
-                    self.expect(false, "interaction: real pointer: another window covers the speaker; nothing clicked")
-                    return done()
+                guard self.visible(node.frame), self.visible(CGRect(origin: above, size: .zero)),
+                      AXProbe.frontmostWindowIsOurs(at: above), AXProbe.frontmostWindowIsOurs(at: center) else {
+                    self.expect(false, "interaction: real pointer: another window covers the speaker "
+                                + "(\(AXProbe.frontmostWindowOwner(at: center) ?? "?")); nothing clicked")
+                    return finish()
                 }
-                let before = tab.isMuted
-                AXProbe.click([(.leftMouseDown, above), (.leftMouseUp, above)])
+                @MainActor func state() -> String {
+                    "muted \(tab.isMuted), active \(NSApp.isActive), key \(NSApp.keyWindow === self.browser.window)"
+                }
+                Swift.print("[selftest] interaction: real pointer: speaker \(node.frame), center \(center), above \(above); \(state())")
+                // Control: a click on the center itself. Without it, "a
+                // dragged press does nothing" would also pass if no click
+                // reached the app.
+                var before = tab.isMuted
+                playing()
+                AXProbe.click([(.leftMouseDown, center), (.leftMouseUp, center)])
                 after(0.4) {
-                    self.expect(tab.isMuted != before,
-                                "interaction: a real click \(Int(Interaction.minimumTarget / 2 - 1)) pt above the speaker's center toggles it")
-                    let pressed = tab.isMuted
-                    AXProbe.click([(.leftMouseDown, center), (.leftMouseDragged, away), (.leftMouseUp, away)])
+                    let landed = tab.isMuted != before
+                    Swift.print("[selftest] interaction: real pointer: after the center click \(state())")
+                    self.expect(landed, "interaction: a real click on the speaker's center toggles it")
+                    guard landed else { return finish() }
+                    before = tab.isMuted
+                    playing()
+                    AXProbe.click([(.leftMouseDown, above), (.leftMouseUp, above)])
                     after(0.4) {
-                        self.expect(tab.isMuted == pressed, "interaction: a real press dragged out of the speaker does nothing")
-                        CGWarpMouseCursorPosition(home)
-                        done()
+                        Swift.print("[selftest] interaction: real pointer: after the click above \(state())")
+                        self.expect(tab.isMuted != before,
+                                    "interaction: a real click \(Int(Interaction.minimumTarget / 2 - 1)) pt above the speaker's center toggles it")
+                        let pressed = tab.isMuted
+                        playing()
+                        AXProbe.click([(.leftMouseDown, center), (.leftMouseDragged, away), (.leftMouseUp, away)])
+                        after(0.4) {
+                            self.expect(tab.isMuted == pressed, "interaction: a real press dragged out of the speaker does nothing")
+                            finish()
+                        }
                     }
                 }
             }
@@ -618,11 +743,30 @@ enum AXProbe {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 5)
         var nodes: [Node] = []
-        var queue: [(AXUIElement, CGRect?)] = [(app, nil)]
-        while !queue.isEmpty, nodes.count < limit {
-            let (element, window) = queue.removeFirst()
+        // The tree is not a tree: the menu bar can lead back to the
+        // application. Each element is visited once, the windows come first
+        // (AXWindows, not only AXChildren), and menus are not walked into:
+        // they are thousands of items no check reads, and they used up the
+        // limit before the windows were reached.
+        var seen: [CFHashCode: [AXUIElement]] = [:]
+        func firstVisit(_ element: AXUIElement) -> Bool {
+            let hash = CFHash(element)
+            if seen[hash, default: []].contains(where: { CFEqual($0, element) }) { return false }
+            seen[hash, default: []].append(element)
+            return true
+        }
+        let windows = (value(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+        var queue: [(AXUIElement, CGRect?)] = [(app, nil)] + windows.map { ($0, nil) }
+        let menus: Set<String> = [kAXMenuBarRole as String, kAXMenuRole as String, kAXMenuBarItemRole as String,
+                                  kAXMenuItemRole as String]
+        var index = 0
+        while index < queue.count, nodes.count < limit {
+            let (element, window) = queue[index]
+            index += 1
+            guard firstVisit(element) else { continue }
             let item = node(element, window: window)
             nodes.append(item)
+            guard !menus.contains(item.role) else { continue }
             let inside = item.role == kAXWindowRole as String ? item.frame : window
             queue.append(contentsOf: ((value(element, kAXChildrenAttribute) as? [AXUIElement]) ?? []).map { ($0, inside) })
         }
@@ -652,16 +796,31 @@ enum AXProbe {
 
     /// The topmost normal window at |point| (global, top left origin)
     /// belongs to this process.
+    /// The session's screen is locked: macOS then serves no windows to
+    /// accessibility clients, and a real click would go to the lock screen.
+    static var screenIsLocked: Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return (session?["CGSSessionScreenIsLocked"] as? Bool) ?? false
+    }
+
     static func frontmostWindowIsOurs(at point: CGPoint) -> Bool {
+        frontmostWindowOwner(at: point) == nil
+    }
+
+    /// The app whose window is frontmost at |point| when it is not this one
+    /// ("nothing" when no window is there); nil when it is ours.
+    static func frontmostWindowOwner(at point: CGPoint) -> String? {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
         for info in list {
             guard (info[kCGWindowLayer as String] as? Int) == 0,
                   let bounds = info[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
             let frame = CGRect(x: bounds["X"] ?? 0, y: bounds["Y"] ?? 0, width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0)
-            if frame.contains(point) { return (info[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+            guard frame.contains(point) else { continue }
+            if (info[kCGWindowOwnerPID as String] as? Int32) == getpid() { return nil }
+            return info[kCGWindowOwnerName as String] as? String ?? "another app"
         }
-        return false
+        return "nothing"
     }
 
     /// |frame| in AppKit's screen coordinates (origin at the bottom left).

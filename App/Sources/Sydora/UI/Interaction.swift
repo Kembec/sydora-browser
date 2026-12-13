@@ -104,12 +104,15 @@ private struct ControlButtonBody: View {
 }
 
 extension View {
-    /// Grows the clickable area to at least |minimum| points on each side
-    /// around a visual of |visual| points, without changing the layout (the
-    /// padding is taken back), so a 9-point speaker stays 9 points.
+    /// Makes the clickable area at least |minimum| points on each side; the
+    /// symbol keeps its size, centered. The control's frame grows with it:
+    /// on macOS a click outside a view's frame does not reach it, even
+    /// inside its content shape, and VoiceOver would report an area the
+    /// pointer cannot hit (a shape padded out and the padding taken back,
+    /// the first version of this, failed a real click 9 pt above a
+    /// speaker's center: `--interaction-test --real-pointer`).
     func hitTarget(_ minimum: CGFloat = Interaction.minimumTarget, visual: CGFloat) -> some View {
-        let inset = max(0, (minimum - visual) / 2)
-        return padding(inset).contentShape(Rectangle()).padding(-inset)
+        frame(minWidth: max(minimum, visual), minHeight: max(minimum, visual)).contentShape(Rectangle())
     }
 
     /// A view that a click activates through a gesture (so dragging,
