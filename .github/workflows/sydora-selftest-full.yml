@@ -8,6 +8,11 @@ name: Sydora full self-test (experimental)
 
 on:
   workflow_dispatch:
+    inputs:
+      source:
+        description: "Revision to build and test (default: this branch)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -23,6 +28,14 @@ jobs:
         attempt: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Source under test
+        if: inputs.source != ''
+        env:
+          SOURCE: ${{ inputs.source }}
+        run: |
+          git fetch --no-tags origin "$SOURCE"
+          git checkout --detach "$SOURCE"
+          git log --oneline -1
       - name: Toolchain
         run: |
           ls -d /Applications/Xcode*.app
