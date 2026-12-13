@@ -288,7 +288,6 @@ extension SelfTest {
                 let event = crashes.pending.first
                 self.expect(event?.process == "Renderer" && event?.kind.hasPrefix("crashed") == true,
                             "a renderer that crashes is noted for a crash report (\(event?.kind ?? "nothing"))")
-                OACPane.renderProcessGoneHandler = handler
                 self.expect(self.browser.allTabs.contains { $0 === tab } && self.browser.allTabs.contains { $0 === witness },
                             "a renderer crash removes no tab from the sidebar")
                 self.evaluate("window.__sydoraWitness", in: witness) { value in
@@ -299,16 +298,49 @@ extension SelfTest {
                         self.evaluate("document.title", in: tab) { title in
                             self.expect(title as? String == "recovered",
                                         "the crashed tab loads a page again (\(String(describing: title)))")
-                            self.browser.close(tab)
-                            self.browser.close(witness)
-                            if let previous { self.browser.select(previous) }
-                            try? FileManager.default.removeItem(at: root)
-                            done()
+                            self.rendererEndsAgain(tab, witness: witness) {
+                                OACPane.renderProcessGoneHandler = handler
+                                self.browser.close(tab)
+                                self.browser.close(witness)
+                                if let previous { self.browser.select(previous) }
+                                try? FileManager.default.removeItem(at: root)
+                                done()
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    /// Sydora (S-02): the same tab's renderer ends twice more, killed and
+    /// crashed again; each time the app and the witness keep running, the
+    /// tab keeps its place in the sidebar and loads a page again.
+    private func rendererEndsAgain(_ tab: Item, witness: Item, then done: @escaping () -> Void) {
+        let rounds = [("chrome://kill", "is killed"), ("chrome://crash", "crashes again")]
+        func step(_ index: Int) {
+            guard index < rounds.count else { return done() }
+            let (url, how) = rounds[index]
+            tab.pane?.loadURL(url)
+            after(4) {
+                self.expect(self.browser.allTabs.contains { $0 === tab },
+                            "the tab stays in the sidebar when its renderer \(how)")
+                self.evaluate("window.__sydoraWitness", in: witness) { value in
+                    self.expect(value as? Int == 7,
+                                "another tab keeps running when a renderer \(how) (\(String(describing: value)))")
+                    let title = "recovered-\(index + 2)"
+                    tab.pane?.loadURL("data:text/html,<title>\(title)</title>")
+                    after(3) {
+                        self.evaluate("document.title", in: tab) { loaded in
+                            self.expect(loaded as? String == title,
+                                        "the tab loads a page again after its renderer \(how) (\(String(describing: loaded)))")
+                            step(index + 1)
+                        }
+                    }
+                }
+            }
+        }
+        step(0)
     }
 
     /// Sydora: |expression|'s value in |tab|'s page (nil without a page).
