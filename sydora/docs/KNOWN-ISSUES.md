@@ -26,11 +26,13 @@ Updated 2026-12-13. Each entry says what was observed and how to lift it.
 
   | Source | Swift 6.2.3 (Xcode 26.2) | Swift 6.3.3 (Xcode 26.6) |
   |---|---|---|
-  | a795188 (where the crash was first seen) | 2/2 trap, 119 checks, no `DONE` | 2/2 pass, 5/5 inline-completion checks, 341–342 checks |
-  | 9a3bb53 | does not type-check (`SelfTestInteraction.swift:754`, sending risks data races) | 2/2 pass, 5/5 inline-completion checks, 348–350 checks |
+  | a795188 (where the crash was first seen) | 2/2 trap, 119 checks, no `DONE` | 2/2 no crash, 5/5 inline-completion checks, `DONE`, 341–342 checks |
+  | 9a3bb53 | does not type-check (`SelfTestInteraction.swift:754`, sending risks data races) | 2/2 no crash, 5/5 inline-completion checks, `DONE`, 349–352 checks |
 
-  Same source and engine, only the compiler differs, so a corruption in
-  Sydora's own code that any compiler would expose is ruled out. Not
+  The runs that reach `DONE` still fail 9–14 focus and window checks (see
+  Self-test below), none in the command bar. Same source and engine, only
+  Xcode (compiler and SDK) differs, so a corruption in Sydora's own code
+  that any toolchain would expose is ruled out. Not
   reduced to a standalone compiler test case. The matrix lives in the
   `diag/kem960-swift-matrix` branch (workflow `sydora-selftest-full.yml`,
   input `source` = the revision to test).
