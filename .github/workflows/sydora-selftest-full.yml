@@ -49,7 +49,7 @@ jobs:
           # brand.env downgrades to debug when swiftc reports 6.2.x; a
           # wrapper for that one probe keeps -c release on every toolchain.
           sed -i '' 's/if \[\[ "\$CONFIG" == release \]\] \&\& xcrun swiftc/if [[ "$CONFIG" == release \&\& -z "${KEM960_BYPASS:-}" ]] \&\& xcrun swiftc/' sydora/brand.env
-          grep -n "KEM960_BYPASS" sydora/brand.env
+          grep -n "KEM960_BYPASS" sydora/brand.env || echo "no Swift 6.2 fallback in this brand.env"
           KEM960_BYPASS=1 CONFIG=release App/build.sh
           ls App/.build/arm64-apple-macosx/
       - name: Full self-test
