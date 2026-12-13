@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-Updated 2026-12-08. Each entry says what was observed and how to lift it.
+Updated 2026-12-13. Each entry says what was observed and how to lift it.
 
 ## Security: the engine lags Chrome stable
 
@@ -13,52 +13,27 @@ Updated 2026-12-08. Each entry says what was observed and how to lift it.
   [Chromium update protocol](ENGINE.md). `sydora-security-watch.yml` keeps
   the "Engine security skew" issue open until it is pinned.
 
-## Swift 6.2.3 (Xcode 26.2) and the release configuration
+## Swift 6.2 is not supported
 
-- Symptom: crash `UnsafeMutablePointer.initialize overlapping range` in
-  `CommandBarModel.rebuild()` (`CommandBar.swift`, string interpolation
-  `"open:\(url)"`) during the inline-completion self-test; with `-Osize` no
-  crash but wrong (empty) completions. Also with `-Onone` under the release
-  configuration and without whole-module optimisation; the debug
-  configuration passes deterministically. Not reproducible standalone.
-  That it fails at `-Onone` in release suggests memory corruption that the
-  release layout exposes, not only an optimiser bug: worth a run with
-  `-sanitize=address`.
-- Workaround: `sydora/brand.env` builds the Swift layer in the **debug**
-  configuration when the toolchain is Swift 6.2.x (the build prints it).
-  The Chromium engine is unaffected (prebuilt, optimised). Cost: an
-  unoptimised Swift UI layer — slower sidebar and command-bar code, larger
-  binary. `SYDORA_SWIFT_FLAGS` (passed to `swift build`) allows trying
-  flags.
-- Tried 2026-12-08: the debug configuration with `-Xswiftc -O` crashes the
-  same way (trap right after the inline-completion step). So it is the
-  Swift optimiser on this code, not SwiftPM's release settings.
-- Evidence, 2026-12-08 (M3 Pro, Swift 6.2.3, engine 158.0.8127.91):
-  - `-Xswiftc -O`, full self-test: 116 checks pass, then `EXC_BREAKPOINT`
-    inside Chromium's allocator (PartitionAlloc, reached through
-    `ChromeMain`'s malloc shim). The Swift side of the stack is
-    `swift_slowAllocTyped` ← `_StringGuts.append` ←
-    `CommandBarModel.rebuild()` ← `query.didSet`. The allocator detects a
-    corrupted heap when the string grows: the corruption happened earlier
-    (an over-release, a double free or a race), so the trapping line is a
-    witness, not the cause. It is not a codegen trap in that function.
-  - `--sanitize=address`: the app spins at ~100% CPU with no output for
-    7 minutes and was stopped. ASan and Chromium's malloc shim
-    (PartitionAlloc) do not work in one process, so ASan cannot be used
-    with the prebuilt engine.
-  - Ruled out by reading: the SQLite bindings (all text and blobs bound
-    with `SQLITE_TRANSIENT`), `#if DEBUG`-only code paths, the
-    `@convention(c)` cast of the one IMP the app calls.
-  - Not discriminating, so not run: `-enforce-exclusivity=checked`
-    (already the default under `-O`).
-- Next steps, each needs an engine build: an engine without the
-  PartitionAlloc malloc shim (`use_partition_alloc_as_malloc=false`) so
-  ASan or `MallocScribble`/Guard Malloc can see the first bad write; or
-  bisect by file with `@_optimize(none)` starting with the command bar,
-  the history store and the Objective-C bridges that hand objects across
-  the engine boundary (`Unmanaged`, `takeRetainedValue`).
-- Fix: a newer Xcode, then delete the block in `brand.env` and run
-  `release.sh --dry-run`.
+- `App/build.sh` refuses a toolchain older than Swift 6.3 (`sydora/brand.env`).
+  Swift 6.2.3 (Xcode 26.2) miscompiled the release build: `Trace/BPT trap`
+  inside Chromium's allocator (PartitionAlloc) right after the first
+  inline-completion check, reached from `CommandBarModel.rebuild()`
+  growing a string. Until 2026-12-13 the build fell back to the debug
+  configuration on 6.2.x; that fallback is gone.
+- Evidence, 2026-12-13 (GitHub macos-latest, engine 158.0.8127.91, release
+  configuration, two runs per cell):
+
+  | Source | Swift 6.2.3 (Xcode 26.2) | Swift 6.3.3 (Xcode 26.6) |
+  |---|---|---|
+  | a795188 (where the crash was first seen) | 2/2 trap, 119 checks, no `DONE` | 2/2 pass, 5/5 inline-completion checks, 341–342 checks |
+  | 9a3bb53 | does not type-check (`SelfTestInteraction.swift:754`, sending risks data races) | 2/2 pass, 5/5 inline-completion checks, 348–350 checks |
+
+  Same source and engine, only the compiler differs, so a corruption in
+  Sydora's own code that any compiler would expose is ruled out. Not
+  reduced to a standalone compiler test case. The matrix lives in the
+  `diag/kem960-swift-matrix` branch (workflow `sydora-selftest-full.yml`,
+  input `source` = the revision to test).
 
 ## Identity leftovers that need an engine rebuild
 
