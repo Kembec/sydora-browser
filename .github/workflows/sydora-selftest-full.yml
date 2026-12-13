@@ -2,6 +2,8 @@
 # focus and so fail on busy or shared machines (sydora/docs/KNOWN-ISSUES.md).
 # Tier 2 (desktop integration) of sydora/docs/QUALITY.md.
 # Experimental: run it by hand; its result is informative, not a merge gate.
+# Diagnostic branch (KEM-960): the same pin built with two Xcodes, release
+# configuration, the workaround in sydora/brand.env bypassed.
 name: Sydora full self-test (experimental)
 
 on:
@@ -14,11 +16,34 @@ jobs:
   selftest:
     runs-on: macos-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        xcode: ["26.2", "26.6"]
+        attempt: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build Sydora.app (ad hoc)
+      - name: Toolchain
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "/Applications/Xcode_${{ matrix.xcode }}.app"
+          xcodebuild -version
+          xcrun swiftc --version
+      - name: Build Sydora.app (ad hoc, release, workaround bypassed)
         env:
           SIGN_IDENTITY: "-"
-        run: CONFIG=release App/build.sh
+        run: |
+          # brand.env downgrades to debug when swiftc reports 6.2.x; a
+          # wrapper for that one probe keeps -c release on every toolchain.
+          sed -i '' 's/if \[\[ "\$CONFIG" == release \]\] \&\& xcrun swiftc/if [[ "$CONFIG" == release \&\& -z "${KEM960_BYPASS:-}" ]] \&\& xcrun swiftc/' sydora/brand.env
+          grep -n "KEM960_BYPASS" sydora/brand.env
+          KEM960_BYPASS=1 CONFIG=release App/build.sh
+          ls App/.build/arm64-apple-macosx/
       - name: Full self-test
-        run: TIMEOUT=240 sydora/dev/selftest.sh
+        run: TIMEOUT=240 LOG="$RUNNER_TEMP/selftest.log" sydora/dev/selftest.sh || true
+      - name: Inline completion and crash evidence
+        run: |
+          grep -E "inline completion|completes|Backspace takes|keeps the completed|complete again|DONE" "$RUNNER_TEMP/selftest.log" | cut -c1-240 || true
+          grep -cE "^\[selftest\] ok" "$RUNNER_TEMP/selftest.log" || true
+          grep -nE "overlapping|EXC_|Trace/BPT|Illegal instruction|Segmentation" "$RUNNER_TEMP/selftest.log" | head || true
+          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i sydora || echo "no Sydora crash report"
