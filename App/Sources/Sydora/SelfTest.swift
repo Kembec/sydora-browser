@@ -34,6 +34,13 @@ final class SelfTest {
         let defaultPath = OACProfile.default.cachePath
         expect(defaultPath.hasSuffix("/Chromium/Default"),
                "the default profile opens Default, not the profile used last (\(defaultPath))")
+        if CommandLine.arguments.contains("--storage-pressure-test") {
+            storagePressureTest {
+                Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                Self.quit()
+            }
+            return
+        }
         if CommandLine.arguments.contains("--popup-test") {
             popupTest()
             return
@@ -708,6 +715,46 @@ final class SelfTest {
             after(1.5) { open(index + 1) }
         }
         open(0)
+    }
+
+    /// Exercise the real quota notification on a hosted page without
+    /// consuming disk space. Use a fresh process so throttling cannot hide it.
+    private func storagePressureTest(then done: @escaping () -> Void) {
+        let tab = browser.openInNewTab("chrome://quota-internals/")
+        eventually({ tab.pane?.isLoaded == true && !tab.isLoading && tab.liveTitle != nil }, timeout: 20) { loaded in
+            guard loaded, self.browser.state.activeItem === tab, let pane = tab.pane else {
+                self.expect(false, "the quota page opened in the active tab")
+                return done()
+            }
+            let simulate = """
+            (async () => {
+              if (location.href !== 'chrome://quota-internals/') return false;
+              const {QuotaInternalsBrowserProxy} = await import('./quota_internals_browser_proxy.js');
+              const proxy = QuotaInternalsBrowserProxy.getInstance();
+              if (!(await proxy.isSimulateStoragePressureAvailable()).available) return false;
+              document.querySelector('#origin-to-test').value = 'https://example.test';
+              proxy.simulateStoragePressure();
+              return (await proxy.isSimulateStoragePressureAvailable()).available;
+            })()
+            """
+            self.expect(pane.engine == .chromium, "simulating storage pressure on a Chromium page")
+            ResourceGovernor.call(pane, "Runtime.evaluate",
+                                  ["expression": simulate, "awaitPromise": true, "returnByValue": true],
+                                  timeout: 12) { result in
+                self.expect((result?["result"] as? [String: Any])?["value"] as? Bool == true,
+                            "Chromium accepted the storage pressure simulation and answered a second quota request")
+                // The notification is posted to the browser UI thread.
+                after(1) {
+                    self.expect(self.browser.state.activeItem === tab && tab.pane === pane,
+                                "the same page remains active after storage pressure")
+                    self.browser.navigate(tab, to: "data:text/html,<title>AfterPressure</title>")
+                    self.eventually({ tab.liveTitle == "AfterPressure" && !tab.isLoading }, timeout: 15) { navigated in
+                        self.expect(navigated, "the tab still navigates after storage pressure")
+                        done()
+                    }
+                }
+            }
+        }
     }
 
     /// Quits, and makes sure the process ends even if Chromium's shutdown

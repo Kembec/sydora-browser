@@ -415,6 +415,18 @@ for path in ["chrome/browser/ui/read_anything/read_anything_side_panel_controlle
     s_inc = '#include "' + path.replace(".cc", ".h") + '"\n'
     edit(path, s_inc, s_inc + hooks, hooks)
 
+# A PageWindow is a valid last-active browser, but AsBrowserView() returns
+# null. Skip only Chrome's toolbar bubble, never the quota manager callback.
+storage = "chrome/browser/ui/views/storage/storage_pressure_bubble_view.cc"
+edit(storage, '''  auto* browser_view = BrowserView::GetBrowserViewForBrowser(bwi);
+  auto* control = browser_view->toolbar_button_provider()->GetAppMenuControl();
+''', '''  auto* browser_view = BrowserView::GetBrowserViewForBrowser(bwi);
+  if (!browser_view) {  // Sydora: hosted pages have no Chrome toolbar.
+    return;
+  }
+  auto* control = browser_view->toolbar_button_provider()->GetAppMenuControl();
+''', "if (!browser_view) {  // Sydora: hosted pages have no Chrome toolbar.")
+
 # 3i. A page's context menu shows in Sydora's window too: Chrome's looks
 # for the Views Widget around the page, which Sydora's window doesn't
 # have, and shows nothing without one. The menu's colors come from the page.

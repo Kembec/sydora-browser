@@ -94,6 +94,13 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
 
 ## Learned
 
+- A hosted page can be the last active browser even though its
+  `PageWindow::AsBrowserView()` returns null. On low disk space,
+  `StoragePressureBubbleView::ShowBubble` must check the view before
+  asking for the toolbar. The quota callback still runs. Test with
+  `sydora/dev/selftest.sh --storage-pressure-test` in a fresh process
+  (Chrome throttles repeated warnings). It uses the quota page's
+  simulation and checks the same tab can navigate afterwards.
 - The bridge's classes need `visibility("default")` on their `@interface`
   (`OAC_EXPORT`); `#pragma GCC visibility` doesn't reach Objective-C classes.
 - `BrowserCrApplication`'s `terminate:` asks Chrome's AppController, so
