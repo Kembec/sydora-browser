@@ -1,4 +1,5 @@
 import AppKit
+import SydoraLocalization
 import Darwin
 import SydoraCore
 import SydoraIntegrations
@@ -179,6 +180,45 @@ extension SelfTest {
             expect(folder.children.map(\.savedURL) == before, "live folders: a late answer for an old search is dropped")
         }
 
+        // Signing in shows at once: when a GitHub page of the folder's
+        // profile finishes loading, a signed-out folder refreshes past the
+        // cache, not at the next round 5–15 minutes later.
+        if let folder = shownFolders.first {
+            folder.live = LiveSource(kind: .pullRequests, query: "is:pr is:open q8")  // not cached
+            github.loggedIn = false
+            live.refresh(folder)
+            await waitUntil { live.runningTasks == 0 && github.inFlight == 0 }
+            expect(folder.liveStatus == .signedOut, "live folders: without a session the folder asks to sign in")
+            github.loggedIn = true
+            try? await Task.sleep(for: .seconds(LiveFolders.signInRetry + 0.2))
+            let before = github.searches.count
+            live.pageFinishedLoading("https://example.com/", profileID: shown.profileID)
+            live.pageFinishedLoading("https://github.com/", profileID: library.spaces[1].profileID)
+            await waitUntil { live.runningTasks == 0 && github.inFlight == 0 }
+            expect(github.searches.count == before && folder.liveStatus == .signedOut,
+                   "live folders: a page elsewhere, or GitHub in another profile, asks nothing")
+            live.pageFinishedLoading("https://github.com/", profileID: shown.profileID)
+            live.pageFinishedLoading("https://github.com/notifications", profileID: shown.profileID)
+            await waitUntil { live.runningTasks == 0 && github.inFlight == 0 }
+            expect(folder.liveStatus == nil && !folder.children.isEmpty,
+                   "live folders: after signing in, the next GitHub page fills the folder at once")
+            expect(github.searches.count == before + 1,
+                   "live folders: two GitHub pages in a row ask once (\(github.searches.count - before))")
+            expect(LiveFolders.isGitHub("https://gist.github.com/x") && !LiveFolders.isGitHub("https://github.community.example/"),
+                   "live folders: github.com and its subdomains count as GitHub, look-alikes do not")
+        }
+
+        // Default names show in the user's language, also for folders made
+        // before they were translated.
+        if let folder = shownFolders.dropFirst().first {
+            let custom = folder.customTitle
+            folder.customTitle = "Meine Pull Requests"
+            expect(folder.displayTitle == L("Meine Pull Requests"), "live folders: a default name shows translated (\(folder.displayTitle))")
+            folder.customTitle = "Meine Sachen"
+            expect(folder.displayTitle == "Meine Sachen", "live folders: a name the user chose stays as typed")
+            folder.customTitle = custom
+        }
+
         // No live folders left: dormant, everything released.
         for item in all { item.live = nil }
         live.reevaluate()
@@ -222,6 +262,8 @@ private final class FakeGitHubWeb {
     var peak = 0
     var wrongProfile = 0
     var hold = false
+    /// Whether the session is signed in (github.com's logged_in).
+    var loggedIn = true
     private var seen: [String: Int] = [:]
     private var held: [CheckedContinuation<Void, Never>] = []
 
@@ -250,6 +292,9 @@ private final class FakeGitHubWeb {
         if components?.path == "/search" {
             let query = components?.queryItems?.first { $0.name == "q" }?.value ?? ""
             searches.append(name + query)
+            if !loggedIn {
+                return (Data(#"{"payload":{"blackbirdSearchRoute":{"logged_in":false,"results":[]}}}"#.utf8), 200)
+            }
             let seed = Int(query.split(separator: "q").last ?? "") ?? 0
             let results = (0..<4).map { offset in
                 let number = (seed * 2 + offset) % 10 + 1

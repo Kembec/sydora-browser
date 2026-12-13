@@ -406,10 +406,49 @@ struct SpaceTheme: Equatable {
     /// Sidebar text.
     var foreground: Color { isDark ? .white : Color(white: 0.1) }
     var secondary: Color { foreground.opacity(secondaryOpacity) }
-    var tile: Color { isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.06) }
-    var tileHover: Color { isDark ? Color.white.opacity(0.22) : Color.black.opacity(0.09) }
-    var hover: Color { isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.05) }
-    var selection: Color { isDark ? Color.white.opacity(0.24) : Color.white.opacity(0.75) }
+    /// Text of an action in the sidebar ("Bei GitHub anmelden"): the accent
+    /// when it reaches 4.5:1 on the sidebar, else the full text color.
+    var actionText: Color { actionTextRGB.color }
+    var actionTextRGB: RGB {
+        accentRGB.contrast(with: average) >= 4.5 ? accentRGB : (isDark ? .white : RGB(0.1, 0.1, 0.1))
+    }
+    var tile: Color { Self.layer(isDark ? .tileDark : .tileLight).color }
+    var tileHover: Color { Self.layer(isDark ? .tileHoverDark : .tileHoverLight).color }
+    var hover: Color { Self.layer(isDark ? .hoverDark : .hoverLight).color }
+    var selection: Color { Self.layer(isDark ? .selectionDark : .selectionLight).color }
+    /// A favorite tile's fills (rest, hover, selected) as the opaque colors
+    /// they make over the sidebar, for contrast checks (FaviconTone).
+    var tileFills: [RGB] {
+        (isDark ? [.tileDark, .tileHoverDark, .selectionDark] : [.tileLight, .tileHoverLight, .selectionLight])
+            .map { Self.layer($0).rgb(over: average) }
+    }
+    /// A sidebar row's backgrounds (none, hover, selected), likewise.
+    var rowFills: [RGB] {
+        [average] + (isDark ? [.hoverDark, .selectionDark] : [.hoverLight, .selectionLight])
+            .map { Self.layer($0).rgb(over: average) }
+    }
+
+    /// The translucent fills of tiles and rows: white or black at an opacity.
+    enum Layer {
+        case tileDark, tileLight, tileHoverDark, tileHoverLight, hoverDark, hoverLight, selectionDark, selectionLight
+    }
+    private struct Fill {
+        let white: Bool, opacity: Double
+        var color: Color { (white ? Color.white : Color.black).opacity(opacity) }
+        func rgb(over base: RGB) -> RGB { (white ? RGB.white : RGB.black).over(base, alpha: opacity) }
+    }
+    private static func layer(_ layer: Layer) -> Fill {
+        switch layer {
+        case .tileDark: Fill(white: true, opacity: 0.14)
+        case .tileLight: Fill(white: false, opacity: 0.06)
+        case .tileHoverDark: Fill(white: true, opacity: 0.22)
+        case .tileHoverLight: Fill(white: false, opacity: 0.09)
+        case .hoverDark: Fill(white: true, opacity: 0.10)
+        case .hoverLight: Fill(white: false, opacity: 0.05)
+        case .selectionDark: Fill(white: true, opacity: 0.24)
+        case .selectionLight: Fill(white: true, opacity: 0.75)
+        }
+    }
     var colorScheme: ColorScheme { isDark ? .dark : .light }
     var appearance: NSAppearance? { NSAppearance(named: isDark ? .darkAqua : .aqua) }
     /// The command bar's card, and other cards over the page.

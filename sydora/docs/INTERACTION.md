@@ -43,8 +43,10 @@ the others are review rules.
   tooltip, without the shortcut ("Neu laden (⌘R)" → "Neu laden").
 - `ReloadControl`: symbol and tooltip of Reload/Stop, used by every toolbar
   that has the button.
-- `.hitTarget(visual:)`: grows the clickable area to the minimum without
-  changing the layout.
+- `.hitTarget(visual:)`: makes the clickable area at least the minimum; the
+  symbol keeps its size and the control's frame grows to the area (on macOS
+  a click outside a view's frame does not reach it, whatever its content
+  shape says; a real-pointer run caught this).
 - `.accessibleActivation(_:selected:children:action:)`: for views that a
   click activates through a gesture because they are also dragged,
   multi-selected or have a menu (tab rows, favorites). They stay
@@ -109,18 +111,29 @@ reference Mac runs what needs real focus, the pointer or VoiceOver.
 | Surface | Checked automatically (`--interaction-test`) | Reference Mac / manual |
 |---|---|---|
 | Sidebar top bar | VoiceOver names and roles, Reload ↔ Stop | hover, focus ring |
-| Tabs, favorites | role, name, selection, VoiceOver press; speaker: target ≥ 20 pt, press mutes, name follows | hover; a pointer click beside the speaker, drag-out cancel |
+| Tabs, favorites | role, name, selection, VoiceOver press; speaker: target ≥ 20 pt, press mutes, name follows; favicons: a white and a black icon reach 3:1 on every tile fill (light, dark) or get a plate | hover; a pointer click beside the speaker, drag-out cancel (`--real-pointer`) |
+| Pinned section, live folders | a visible New Folder button ≥ 20 pt; sign-in row at 4.5:1 (`--livefolders-test`: signing in refreshes, default names translated) | the live badge |
 | Space switcher | one menu button named after the space, opens its menu, name follows a switch | drag reorder |
 | Workspace deletion | Return does not delete, Escape cancels (real keys) | — |
 | Site Control Center | data clearing: duplicates joined, failure, identity of results | VoiceOver reading |
-| Peek, Split View | covered by `--sidebar-test` and `--ux-test` | gestures |
+| Peek | header: buttons named and ≥ 20 pt, site first, "Als Tab öffnen" with words, Close ≥ 24 pt from other actions, header flush with the card, double-click hint, Esc (through the event queue) closes; modes in `--sidebar-test` | gestures |
+| Split View | covered by `--sidebar-test` and `--ux-test` | gestures |
 | Command Bar, Settings | covered by the full self-test | VoiceOver |
 | Floating windows | — | gestures, precision |
 
 Pointer checks run only on the reference Mac: clicks synthesized inside
 the app's process (through the window, the event queue or posted to the
 process) do not reach SwiftUI's controls, so the self-test does not claim
-them.
+them. `--interaction-test --real-pointer` sends real HID events (it moves
+the pointer and clicks, after checking no other window covers the target)
+and runs them; without it they print `SKIP`, never `ok`. It needs an
+unlocked screen and the row on screen: it scrolls the row into view and
+clicks nothing outside the window, the screen, or while the screen is
+locked (macOS then serves no windows to accessibility clients either).
+
+A check over a list fails on an empty list: "every button has a name" with
+no buttons found is a failure (the window missing from the accessibility
+tree), not a pass.
 
 A surface marked manual is not accepted by inspection: it is run on the
 reference Mac, and the result is recorded with the date, macOS and build.
