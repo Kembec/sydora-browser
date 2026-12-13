@@ -40,6 +40,9 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
     taking Sydora's pages;
   - the keychain item's name configurable at run time ("Sydora Safe
     Storage");
+  - Browsers without a BrowserView (`browser_view_guards.py`): DevTools
+    docks, reading mode and toasts don't CHECK for Chrome's window, and a
+    renderer that ends doesn't look for a sad tab view that isn't there;
   - the framework exports `SydoraEngineMain` and the bridge's classes;
     `chrome_dll` links `//sydora:core`.
 
@@ -94,6 +97,14 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
 
 ## Learned
 
+- Chrome's sad tab finds the tab's view through the BrowserView
+  (`sad_tab_controller.cc`, the same in 158 and 159): a page Browser has
+  none, so after `CHECK(browser_view, NotFatalUntil::M162)` the null
+  pointer ended the whole app on any renderer crash, kill or OOM in a tab.
+  `browser_view_guards.py` returns no view for Sydora's Browsers; the pane
+  still reports the crash (`renderProcessGoneHandler`). `--release-test`
+  ends the same tab's renderer three times and checks the others keep
+  running.
 - The bridge's classes need `visibility("default")` on their `@interface`
   (`OAC_EXPORT`); `#pragma GCC visibility` doesn't reach Objective-C classes.
 - `BrowserCrApplication`'s `terminate:` asks Chrome's AppController, so
