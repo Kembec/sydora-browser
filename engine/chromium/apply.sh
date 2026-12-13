@@ -10,7 +10,8 @@
 #     ChromeBrowserMainPartsMac leaves Sydora's app delegate and menus
 #     alone; Chrome's WebView leaves Sydora's pages in Sydora's windows;
 #     the framework exports SydoraEngineMain and the bridge's classes;
-#     chrome_dll depends on //sydora:core
+#     chrome_dll depends on //sydora:core;
+#     browser_view_guards.py: Chrome's code that expects a BrowserView
 #
 # Each hook fails with a message when the text it hooks into has moved, so
 # a new Chrome version shows at once what to update.
@@ -382,39 +383,6 @@ edit(factory, '''                                   bool in_tab_dragging) {
 edit(factory, '#include "build/build_config.h"\n',
      '#include "build/build_config.h"\n' + hooks, hooks)
 
-# 3h. What Chrome only lets a Browser without a BrowserView have in tests
-# (or for its own WebUI browser), Sydora's page Browsers have too: DevTools
-# may dock (Sydora shows the frontend beside the page), and reading mode
-# and toasts don't CHECK for a side panel or toolbar that isn't there.
-features = "chrome/browser/ui/browser_window/internal/browser_window_features.cc"
-edit(features, '''  if (browser_view) {
-    devtools_ui_controller_ =
-        GetUserDataFactory().CreateInstance<DevtoolsUIController>(
-            *browser, browser_, browser_view->GetContentsContainerViews());
-  }
-''', '''  if (browser_view) {
-    devtools_ui_controller_ =
-        GetUserDataFactory().CreateInstance<DevtoolsUIController>(
-            *browser, browser_, browser_view->GetContentsContainerViews());
-  } else if (sydora::g_embedder_owns_app) {  // Sydora
-    devtools_ui_controller_ =
-        GetUserDataFactory().CreateInstance<DevtoolsUIController>(
-            *browser, browser_,
-            std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>());
-  }
-''', "} else if (sydora::g_embedder_owns_app) {  // Sydora\n    devtools_ui_controller_")
-edit(features, '#include "chrome/browser/ui/browser_window/public/browser_window_features.h"\n',
-     '#include "chrome/browser/ui/browser_window/public/browser_window_features.h"\n' + hooks, hooks)
-for path in ["chrome/browser/ui/read_anything/read_anything_side_panel_controller.cc",
-             "chrome/browser/ui/toasts/toast_controller.cc"]:
-    edit(path, "    if (!webui_browser::IsWebUIBrowserEnabled()) {\n      CHECK_IS_TEST();",
-         "    if (!webui_browser::IsWebUIBrowserEnabled() &&\n"
-         "        !sydora::g_embedder_owns_app) {  // Sydora\n      CHECK_IS_TEST();",
-         "!sydora::g_embedder_owns_app) {  // Sydora")
-    header = path.replace(".cc", ".h").split("/")[-1]
-    s_inc = '#include "' + path.replace(".cc", ".h") + '"\n'
-    edit(path, s_inc, s_inc + hooks, hooks)
-
 # 3i. A page's context menu shows in Sydora's window too: Chrome's looks
 # for the Views Widget around the page, which Sydora's window doesn't
 # have, and shows nothing without one. The menu's colors come from the page.
@@ -537,3 +505,7 @@ if '"//sydora:core"' not in s:
     open(p, "w").write(s)
     print("hooked chrome/BUILD.gn")
 EOF
+
+# 6. Chrome's code that expects a BrowserView leaves Sydora's page Browsers,
+# which have none, alone (DevTools, reading mode, toasts, the sad tab).
+python3 -I "$HERE/browser_view_guards.py" "$SRC"
