@@ -12,9 +12,9 @@ enum SymmetricKeyFixture {
 
     @Test func noPlaintextInAnyFileOnDisk() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let saved = try await library.save(syntheticDraft("la clave del proyecto es \(Self.marker)"))
-        _ = try await library.search(Self.marker)
+        _ = await library.search(Self.marker)
         let files = root.allFiles()
         #expect(files.count == 1)
         for (_, data) in files {
@@ -25,7 +25,7 @@ enum SymmetricKeyFixture {
 
     @Test func recordFilesArePrivateToTheUser() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let saved = try await library.save(syntheticDraft())
         let files = RecordFiles(root: root.url, profileDigest: ProfileDigest.of(scope("Default")))
         let fileMode = try FileManager.default.attributesOfItem(atPath: files.url(for: saved.id).path)[.posixPermissions] as? Int
@@ -36,7 +36,7 @@ enum SymmetricKeyFixture {
     @Test func errorsNeverCarryTextOrProfile() async throws {
         let root = try TempRoot()
         let tight = LibraryLimits(maxRecordBytes: 300)
-        let library = try TranscriptLibrary(scope: scope("Profile 3"), root: root.url, keys: EphemeralKeyProvider(), limits: tight)
+        let library = try await TranscriptLibrary(scope: scope("Profile 3"), root: root.url, keys: EphemeralKeyProvider(), limits: tight)
         do {
             try await library.save(syntheticDraft(String(repeating: "\(Self.marker) ", count: 20)))
             Issue.record("expected recordTooLarge")
@@ -48,7 +48,7 @@ enum SymmetricKeyFixture {
 
     @Test func retentionDeletesOnlyWhatExpired() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let now = Date(timeIntervalSince1970: 10_000_000)
         _ = try await library.save(syntheticDraft("vieja"), now: now.addingTimeInterval(-31 * 86_400))
         let fresh = try await library.save(syntheticDraft("reciente"), now: now.addingTimeInterval(-86_400))
@@ -61,7 +61,7 @@ enum SymmetricKeyFixture {
     @Test func eraseAllRemovesFilesAndKeySoBackupsDoNotOpen() async throws {
         let root = try TempRoot()
         let keys = EphemeralKeyProvider()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
         let saved = try await library.save(syntheticDraft("borrar todo"))
         let files = RecordFiles(root: root.url, profileDigest: ProfileDigest.of(scope("Default")))
         let backup = try Data(contentsOf: files.url(for: saved.id))
@@ -71,9 +71,9 @@ enum SymmetricKeyFixture {
         #expect(try keys.key(for: scope("Default"), create: false) == nil)
 
         // A copy restored from a backup meets a new key and stays sealed.
-        let fresh = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        let fresh = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
         try backup.write(to: files.url(for: saved.id))
-        let reopened = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        let reopened = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
         #expect(await fresh.list().isEmpty)
         #expect(reopened.recovery.quarantined == 1)
         #expect((await reopened.list()).isEmpty)
@@ -110,4 +110,72 @@ enum SymmetricKeyFixture {
         try provider.deleteKey(for: profile)
         #expect(try provider.key(for: profile, create: false) == nil)
     }
+}
+
+@Suite struct ReviewFixTests {
+    @Test func afterEraseTheLibraryIsClosedAndANewOneStartsClean() async throws {
+        let root = try TempRoot()
+        let keys = EphemeralKeyProvider()
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        _ = try await library.save(syntheticDraft("antes de borrar"))
+        try await library.eraseAll()
+        await #expect(throws: LibraryError.libraryClosed) { try await library.save(syntheticDraft("después")) }
+        await #expect(throws: LibraryError.libraryClosed) { try await library.eraseAll() }
+        let fresh = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        let saved = try await fresh.save(syntheticDraft("nueva"))
+        #expect(try await fresh.read(saved.id).text == "nueva")
+    }
+
+    /// The key goes first: a keychain failure leaves the library untouched.
+    @Test func aKeyThatCannotBeDeletedLeavesEverythingAsItWas() async throws {
+        let root = try TempRoot()
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: UndeletableKeys())
+        let saved = try await library.save(syntheticDraft("se queda"))
+        await #expect(throws: LibraryError.keyUnavailable) { try await library.eraseAll() }
+        #expect(try await library.read(saved.id).text == "se queda")
+        #expect(await library.list().count == 1)
+    }
+
+    @Test func theProfileFolderIsExcludedFromBackups() async throws {
+        let root = try TempRoot()
+        _ = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        #expect(RecordFiles(root: root.url, profileDigest: ProfileDigest.of(scope("Default"))).isExcludedFromBackup)
+    }
+
+    /// A record that cannot be read right now is skipped, not quarantined:
+    /// once readable again it comes back.
+    @Test func aTransientReadFailureDoesNotQuarantineAGoodRecord() async throws {
+        let root = try TempRoot()
+        let keys = EphemeralKeyProvider()
+        let saved = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+            .save(syntheticDraft("sigue sana"))
+        let path = RecordFiles(root: root.url, profileDigest: ProfileDigest.of(scope("Default"))).url(for: saved.id).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        let blocked = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        #expect(blocked.recovery.skipped == 1 && blocked.recovery.quarantined == 0)
+        #expect(FileManager.default.fileExists(atPath: path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+        let back = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        #expect(try await back.read(saved.id).text == "sigue sana")
+    }
+
+    @Test func fileSystemErrorsComeOutWithoutPaths() async throws {
+        let root = try TempRoot()
+        let blocker = root.url.appendingPathComponent("not-a-folder")
+        try Data("x".utf8).write(to: blocker)
+        do {
+            _ = try await TranscriptLibrary(scope: scope("Default"), root: blocker, keys: EphemeralKeyProvider())
+            Issue.record("expected an error")
+        } catch let error as LibraryError {
+            #expect(!"\(error)".contains("/") && !"\(error)".contains("not-a-folder"))
+        } catch {
+            Issue.record("a non-library error escaped: \(type(of: error))")
+        }
+    }
+}
+
+final class UndeletableKeys: LibraryKeyProvider, @unchecked Sendable {
+    private let inner = EphemeralKeyProvider()
+    func key(for profile: ProfileScope, create: Bool) throws -> SymmetricKey? { try inner.key(for: profile, create: create) }
+    func deleteKey(for profile: ProfileScope) throws { throw LibraryError.keyUnavailable }
 }

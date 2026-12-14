@@ -18,9 +18,12 @@ public struct LibraryLimits: Sendable {
 public struct RecoveryReport: Sendable, Equatable {
     /// Writes cut before they finished, discarded from `staging/`.
     public var discardedPartialWrites = 0
-    /// Sealed files that did not open with this profile's key (damaged,
-    /// another profile's, renamed): moved aside, never shown.
+    /// Sealed files that were read but did not open with this profile's key
+    /// (damaged, another profile's, renamed): moved aside, never shown.
     public var quarantined = 0
+    /// Files that could not be read this time (a transient I/O error): left
+    /// in place, not shown, tried again at the next open.
+    public var skipped = 0
 }
 
 public struct TranscriptSummary: Sendable, Equatable, Identifiable {
@@ -30,8 +33,9 @@ public struct TranscriptSummary: Sendable, Equatable, Identifiable {
     public let state: TranscriptState
 }
 
-/// One profile's transcript library. An actor: decryption, encoding and
-/// disk writes never run on the main thread.
+/// One profile's transcript library. An actor with an async initializer:
+/// opening (reading and decrypting every record), encoding and disk writes
+/// never run on the caller's thread, the main thread included.
 public actor TranscriptLibrary {
     public nonisolated let recovery: RecoveryReport
     private let scope: ProfileScope
@@ -43,11 +47,12 @@ public actor TranscriptLibrary {
     private var summaries: [UUID: TranscriptSummary]
     private var sizes: [UUID: Int]
     private var index: SearchIndex
+    private var erased = false
 
     /// Opens (creating if needed) the library of `scope` under `root`.
     /// A private window's scope is refused: by default it stores nothing.
     public init(scope: ProfileScope, root: URL, keys: LibraryKeyProvider,
-                limits: LibraryLimits = LibraryLimits(), writer: StagingWriter = POSIXStagingWriter()) throws {
+                limits: LibraryLimits = LibraryLimits(), writer: StagingWriter = POSIXStagingWriter()) async throws {
         guard !scope.isPrivate else { throw LibraryError.privateScopeNotStored }
         guard let key = try keys.key(for: scope, create: true) else { throw LibraryError.keyUnavailable }
         let digest = ProfileDigest.of(scope)
@@ -61,7 +66,11 @@ public actor TranscriptLibrary {
         var sizes: [UUID: Int] = [:]
         var index = SearchIndex()
         for entry in try files.listRecords() {
-            guard let data = try? Data(contentsOf: entry.url), let transcript = try? cipher.open(data, id: entry.id) else {
+            guard let data = try? Data(contentsOf: entry.url) else {
+                report.skipped += 1
+                continue
+            }
+            guard let transcript = try? cipher.open(data, id: entry.id) else {
                 files.moveToQuarantine(entry.url)
                 report.quarantined += 1
                 continue
@@ -85,6 +94,7 @@ public actor TranscriptLibrary {
 
     @discardableResult
     public func save(_ draft: TranscriptDraft, now: Date = Date()) throws -> Transcript {
+        try ensureOpen()
         try DraftValidation.check(draft)
         guard summaries.count < limits.maxRecords else { throw LibraryError.libraryFull(limit: limits.maxRecords) }
         let transcript = Transcript(id: UUID(), profile: scope.profile, createdAt: now, draft: draft)
@@ -106,6 +116,7 @@ public actor TranscriptLibrary {
     }
 
     public func read(_ id: UUID) throws -> Transcript {
+        try ensureOpen()
         guard summaries[id] != nil else { throw LibraryError.notFound }
         let data: Data
         do {
@@ -122,6 +133,7 @@ public actor TranscriptLibrary {
     }
 
     public func delete(_ id: UUID) throws {
+        try ensureOpen()
         guard summaries[id] != nil else { throw LibraryError.notFound }
         try files.remove(id)
         forget(id)
@@ -135,14 +147,18 @@ public actor TranscriptLibrary {
         return expired.count
     }
 
-    /// Removes every file of this profile's library and its key: copies of
-    /// the files that survive elsewhere (a backup) no longer open.
+    /// Deletes this profile's key, then every file of its library. The key
+    /// goes first: if that fails nothing changed; once it is gone, no copy
+    /// of the files opens again. The library is closed afterwards: open a
+    /// new one to start over (it makes a new key).
     public func eraseAll() throws {
-        try files.removeAll()
+        try ensureOpen()
         try keys.deleteKey(for: scope)
+        erased = true
         summaries.removeAll()
         sizes.removeAll()
         index.removeAll()
+        try files.removeAll()
     }
 
     /// Plaintext of the transcripts the user picked, nothing else. There is
@@ -153,6 +169,10 @@ public actor TranscriptLibrary {
         guard !unique.isEmpty else { throw LibraryError.emptySelection }
         let transcripts = try unique.map { try read($0) }
         return try TranscriptExport.render(transcripts, as: format)
+    }
+
+    private func ensureOpen() throws {
+        guard !erased else { throw LibraryError.libraryClosed }
     }
 
     private var totalBytes: Int { sizes.values.reduce(0, +) }

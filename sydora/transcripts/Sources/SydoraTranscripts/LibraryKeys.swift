@@ -11,9 +11,13 @@ public protocol LibraryKeyProvider: Sendable {
     func deleteKey(for profile: ProfileScope) throws
 }
 
-/// Keys in the login keychain, readable only by this app's signature and
-/// only while the Mac is unlocked, never synced or backed up off the device.
-/// The account name is a digest: no profile name is written to the keychain.
+/// Keys in the login keychain, as Chromium keeps its Safe Storage key:
+/// readable by this app's signature, never synchronized to iCloud. The
+/// login keychain is a file that Time Machine backs up, which is why the
+/// records' folder is excluded from backups (`RecordFiles.prepare`). The
+/// data protection keychain would need an access-group entitlement the app
+/// does not have. The account name is a digest: no profile name is written
+/// to the keychain.
 public struct KeychainKeyProvider: LibraryKeyProvider {
     public let service: String
 
@@ -38,7 +42,6 @@ public struct KeychainKeyProvider: LibraryKeyProvider {
         let key = SymmetricKey(size: .bits256)
         var add = baseQuery(account)
         add[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         guard SecItemAdd(add as CFDictionary, nil) == errSecSuccess else { throw LibraryError.keyUnavailable }
         return key
     }
