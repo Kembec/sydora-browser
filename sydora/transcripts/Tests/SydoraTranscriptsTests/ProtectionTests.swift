@@ -58,6 +58,29 @@ enum SymmetricKeyFixture {
         #expect(root.allFiles().count == 1)
     }
 
+    /// A quarantined record is auxiliary data too: retention removes it once
+    /// it is older than the limit, and keeps a recent one.
+    @Test func retentionAlsoRemovesExpiredQuarantine() async throws {
+        let root = try TempRoot()
+        let keys = EphemeralKeyProvider()
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        let old = try await library.save(syntheticDraft("cuarentena vieja"))
+        let recent = try await library.save(syntheticDraft("cuarentena reciente"))
+        let files = RecordFiles(root: root.url, profileDigest: ProfileDigest.of(scope("Default")))
+        let now = Date()
+        for (saved, age) in [(old, -31.0 * 86_400), (recent, -86_400.0)] {
+            let url = files.url(for: saved.id)
+            let sealed = try Data(contentsOf: url)
+            try sealed.prefix(sealed.count - 7).write(to: url)
+            try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(age)], ofItemAtPath: url.path)
+        }
+        let reopened = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: keys)
+        #expect(reopened.recovery.quarantined == 2)
+        #expect(try await reopened.applyRetention(maxAge: 30 * 86_400, now: now) == 0)
+        let left = try FileManager.default.contentsOfDirectory(atPath: files.quarantine.path)
+        #expect(left.count == 1 && left[0].hasPrefix(recent.id.uuidString))
+    }
+
     @Test func eraseAllRemovesFilesAndKeySoBackupsDoNotOpen() async throws {
         let root = try TempRoot()
         let keys = EphemeralKeyProvider()

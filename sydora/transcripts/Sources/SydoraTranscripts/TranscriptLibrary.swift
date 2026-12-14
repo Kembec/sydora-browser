@@ -139,11 +139,14 @@ public actor TranscriptLibrary {
         forget(id)
     }
 
-    /// Deletes what is older than `maxAge`; returns how many.
+    /// Deletes what is older than `maxAge`, quarantined files included;
+    /// returns how many transcripts.
     @discardableResult
     public func applyRetention(maxAge: TimeInterval, now: Date = Date()) throws -> Int {
+        try ensureOpen()
         let expired = summaries.values.filter { now.timeIntervalSince($0.createdAt) > maxAge }.map(\.id)
         for id in expired { try delete(id) }
+        _ = files.removeQuarantined(before: now.addingTimeInterval(-maxAge))
         return expired.count
     }
 

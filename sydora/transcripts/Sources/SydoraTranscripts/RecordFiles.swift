@@ -119,6 +119,22 @@ struct RecordFiles: Sendable {
         try? FileManager.default.moveItem(at: url, to: target)
     }
 
+    /// Quarantined files last written before `cutoff`. A quarantined file
+    /// does not open, so its own date is unknown: the write date (a move
+    /// keeps it) stands in for it. Returns how many were removed.
+    func removeQuarantined(before cutoff: Date) -> Int {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: quarantine, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        var removed = 0
+        for url in files {
+            guard let written = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  written < cutoff, unlink(url.path) == 0 else { continue }
+            removed += 1
+        }
+        if removed > 0 { syncFolder(quarantine) }
+        return removed
+    }
+
     func remove(_ id: UUID) throws {
         guard unlink(url(for: id).path) == 0 else {
             throw errno == ENOENT ? LibraryError.notFound : RecordFiles.error(errno)
