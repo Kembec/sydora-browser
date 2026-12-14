@@ -15,9 +15,11 @@ macos="$(sw_vers -productVersion 2>/dev/null || echo 0)"
 [[ "${macos%%.*}" -ge 15 ]] && ok "macOS $macos" || bad "macOS 15 or later is required (have $macos)"
 
 if xcode="$(xcodebuild -version 2>/dev/null | head -1)"; then ok "$xcode"; else bad "Xcode not found: install it, then: sudo xcode-select -s /Applications/Xcode.app"; fi
-swift="$(xcrun swiftc --version 2>/dev/null | sed -n 's/.*Apple Swift version \([0-9.]*\).*/\1/p' | head -1)"
+swift="$( { xcrun swiftc --version 2>/dev/null || true; } | sed -n 's/.*Swift version \([0-9.]*\).*/\1/p')"
+swift="${swift%%$'\n'*}"
+IFS=. read -r swift_major swift_minor _ <<< "${swift:-0.0}"
 if [[ -z "$swift" ]]; then bad "swiftc not found (xcrun swiftc)"
-elif [[ "$swift" == 6.2.* ]]; then warn "Swift $swift: release builds fall back to the debug configuration (sydora/docs/KNOWN-ISSUES.md); update Xcode to lift it"
+elif (( swift_major < 6 || (swift_major == 6 && ${swift_minor:-0} < 3) )); then bad "Swift $swift: Sydora needs Swift 6.3 or later (Xcode 26.6 or later; sydora/docs/KNOWN-ISSUES.md)"
 else ok "Swift $swift"; fi
 
 command -v git >/dev/null && ok "git $(git --version | awk '{print $3}')" || bad "git not found"
