@@ -29,7 +29,7 @@ negative, infinite, reversed or a word outside its segment.
 | Full disk | `ENOSPC` / `EDQUOT` → `LibraryError.diskFull`; the half write is removed and the library is unchanged |
 | Bounded | `LibraryLimits`: bytes per record, number of records, total bytes |
 | Search without a plaintext index | The index lives in memory, rebuilt from the sealed records at open; nothing auxiliary is written, so deleting a record leaves nothing of it |
-| Retention and deletion | `delete`, `applyRetention(maxAge:)`, and `eraseAll`: the key first (if that fails, nothing changes), then the files; the library is closed afterwards |
+| Retention and deletion | `delete`, `applyRetention(maxAge:)` (quarantined files too, by their write date), and `eraseAll`: the key first (if that fails, nothing changes), then the files; the library is closed afterwards |
 | Backups | The profile's folder is excluded from Time Machine, so a backup never holds the records next to the login keychain that holds their key. A local volume snapshot can still hold both until it expires |
 | Export only by choice | `export(_:as:)` needs a non-empty selection of this profile's records; there is no export-all; the profile name is not exported |
 | Nothing leaves the Mac | No network API, logger or print in the package (checked by a test); errors carry no text, profile or path (file system errors are reduced to their errno) |
