@@ -376,11 +376,9 @@ per clear in progress.
 
 ## Open items, by expected impact
 
-1. The Swift layer ships unoptimised because of the Swift 6.2 crash
-   ([KNOWN-ISSUES](KNOWN-ISSUES.md)): the optimised build corrupts the
-   heap (trap in Chromium's allocator, 2026-12-08); finding the first bad
-   write needs an engine without the PartitionAlloc malloc shim, or a
-   newer Xcode.
+1. ~~The Swift layer ships unoptimised because of the Swift 6.2 crash~~:
+   since 2026-12-13 the release build is optimised and needs Swift 6.3,
+   on which the crash does not occur ([KNOWN-ISSUES](KNOWN-ISSUES.md)).
 2. History queries still run on the main thread (now ~10–20 ms): move them
    to a background connection with cancellation.
 3. ~~Library.json is decoded three times before Chromium starts~~: once
