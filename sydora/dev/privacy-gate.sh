@@ -61,6 +61,20 @@ for run in ${RUNS:-clean restart}; do
   python3 -I "$ROOT/sydora/tools/privacy_netlog.py" --netlog "$OUT/netlog-$run.json" \
     --registry "$ROOT/sydora/security/egress.json" --sentinel "$SENTINEL" \
     --report "$OUT/report-$run.json" ${report_only[@]+"${report_only[@]}"} || status=1
+  # KEM-958 diagnostic only (never merged): which gstatic paths Chrome 159 asks for.
+  python3 -I - "$OUT/netlog-$run.json" <<'PY' || true
+import json, re, sys, collections
+t = open(sys.argv[1]).read().rstrip()
+if not t.endswith('}'):
+    t = t.rstrip(',') + ']}'
+seen = collections.Counter()
+for e in json.loads(t).get('events', []):
+    u = (e.get('params') or {}).get('url') or ''
+    if 'gstatic.com' in u:
+        seen[re.sub(r'[?#].*', '', u)] += 1
+for u, c in seen.most_common():
+    print('DIAG-GSTATIC', c, u)
+PY
   [[ "${KEEP_NETLOG:-0}" == 1 ]] || rm -f "$OUT/netlog-$run.json"
 done
 echo "Evidence: $OUT/report-clean.json $OUT/report-restart.json"
