@@ -16,10 +16,10 @@ Updated 2026-12-13. Each entry says what was observed and how to lift it.
 ## Swift 6.2 is not supported
 
 - `App/build.sh` refuses a toolchain older than Swift 6.3 (`sydora/brand.env`).
-  Swift 6.2.3 (Xcode 26.2) miscompiled the release build: `Trace/BPT trap`
-  inside Chromium's allocator (PartitionAlloc) right after the first
-  inline-completion check, reached from `CommandBarModel.rebuild()`
-  growing a string. Until 2026-12-13 the build fell back to the debug
+  Swift 6.2.3 (Xcode 26.2) miscompiled the release build: a `Trace/BPT trap`
+  right after the first inline-completion check (on 2026-12-08 the
+  backtrace put it in Chromium's allocator, reached from
+  `CommandBarModel.rebuild()` growing a string). Until 2026-12-13 the build fell back to the debug
   configuration on 6.2.x; that fallback is gone.
 - Evidence, 2026-12-13 (GitHub macos-latest, engine 158.0.8127.91, release
   configuration, two runs per cell):
@@ -29,8 +29,9 @@ Updated 2026-12-13. Each entry says what was observed and how to lift it.
   | a795188 (where the crash was first seen) | 2/2 trap, 119 checks, no `DONE` | 2/2 no crash, 5/5 inline-completion checks, `DONE`, 341–342 checks |
   | 9a3bb53 | does not type-check (`SelfTestInteraction.swift:754`, sending risks data races) | 2/2 no crash, 5/5 inline-completion checks, `DONE`, 349–352 checks |
 
-  The runs that reach `DONE` still fail 9–14 focus and window checks (see
-  Self-test below), none in the command bar. Same source and engine, only
+  The runs that reach `DONE` still fail 9–14 checks that depend on the
+  runner (window focus, Boost, tab audio, frame colour; see Self-test
+  below), none in the command bar. Same source and engine, only
   Xcode (compiler and SDK) differs, so a corruption in Sydora's own code
   that any toolchain would expose is ruled out. Not
   reduced to a standalone compiler test case. The matrix lives in the
