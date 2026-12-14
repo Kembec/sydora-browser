@@ -75,6 +75,10 @@ jobs:
         run: swift test --package-path sydora/integrations
       - name: Resource runtime unit tests (sydora/runtime)
         run: swift test --package-path sydora/runtime
+      - name: Transcript library unit tests (sydora/transcripts)
+        # Encryption per profile, recovery after a cut write, full disk,
+        # bounds, retention, explicit export, no plaintext on disk.
+        run: swift test --package-path sydora/transcripts
       - name: Build Sydora.app (ad hoc)
         env:
           SIGN_IDENTITY: "-"
