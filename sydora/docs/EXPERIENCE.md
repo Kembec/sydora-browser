@@ -95,9 +95,8 @@ load average and commit. It measures, per size:
 
 GPU time and energy at the device level need `powermetrics` (root) or
 Instruments; they are not part of the automated run. Compare runs of the
-same build configuration only (with Swift 6.2 a release build may fall back
-to debug, `KNOWN-ISSUES.md`), on an idle machine: the report records the
-load average for that reason.
+same build configuration only (the report records `build_config`), on an
+idle machine: the report records the load average for that reason.
 
 Results: `sydora/docs/PERFORMANCE.md`, section "Experience".
 

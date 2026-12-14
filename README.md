@@ -53,7 +53,7 @@ sydora/dev/selftest.sh           # the automated self-test, summarised
 The engine is fetched once and verified against the SHA-256 pinned in
 [`sydora/engine.lock`](sydora/engine.lock).
 
-Requirements: Xcode 26 (Swift 6), Apple silicon, ~2 GB free for the build
+Requirements: Xcode 26.6 or later (Swift 6.3 or later), Apple silicon, ~2 GB free for the build
 and the engine. `gh` is optional (faster engine download).
 
 ## Make it yours
