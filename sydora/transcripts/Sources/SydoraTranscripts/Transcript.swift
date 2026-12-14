@@ -113,8 +113,8 @@ enum DraftValidation {
                 throw LibraryError.invalidTranscript("language tag")
             }
         }
-        guard !containsAddress(draft.session) else {
-            throw LibraryError.invalidTranscript("session identifier is an address")
+        guard isOpaqueIdentifier(draft.session) else {
+            throw LibraryError.invalidTranscript("session identifier must be opaque")
         }
         for segment in draft.segments {
             try checkSpan(segment.span)
@@ -133,8 +133,11 @@ enum DraftValidation {
         }
     }
 
-    /// A session identifier must be an opaque id, never the page it ran on.
-    private static func containsAddress(_ value: String) -> Bool {
-        value.contains("://") || value.lowercased().hasPrefix("www.")
+    /// A session identifier is an opaque id (letters, digits, `_`, `-`), so
+    /// it can never carry the page it ran on, a host or a token.
+    private static func isOpaqueIdentifier(_ value: String) -> Bool {
+        value.unicodeScalars.allSatisfy {
+            ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || $0 == "_" || $0 == "-"
+        }
     }
 }

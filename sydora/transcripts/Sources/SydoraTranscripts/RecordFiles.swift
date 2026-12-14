@@ -27,7 +27,7 @@ public struct POSIXStagingWriter: StagingWriter {
                 offset += n
             }
         }
-        guard fsync(fd) == 0 else { throw RecordFiles.error(errno) }
+        guard RecordFiles.flush(fd) else { throw RecordFiles.error(errno) }
     }
 }
 
@@ -47,11 +47,25 @@ struct RecordFiles: Sendable {
         profileFolder = root.appendingPathComponent(profileDigest, isDirectory: true)
     }
 
+    /// Creates the folders, private to the user, and keeps the profile's
+    /// folder out of Time Machine: the key lives in the login keychain, which
+    /// is backed up, and a backup must never hold the key and the records
+    /// together (erasing deletes both here; a backup would bring both back).
     func prepare() throws {
-        for folder in [profileFolder, records, staging, quarantine] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
+        try LibraryError.scrubbing {
+            for folder in [profileFolder, records, staging, quarantine] {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                        attributes: [.posixPermissions: 0o700])
+            }
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var folder = profileFolder
+            try folder.setResourceValues(values)
         }
+    }
+
+    var isExcludedFromBackup: Bool {
+        (try? profileFolder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup) == true
     }
 
     func url(for id: UUID) -> URL {
@@ -67,7 +81,7 @@ struct RecordFiles: Sendable {
             try writer.write(sealed, to: staged)
         } catch {
             try? FileManager.default.removeItem(at: staged)
-            throw error
+            throw LibraryError.scrubbed(error)
         }
         guard rename(staged.path, url(for: id).path) == 0 else {
             let code = errno
@@ -87,7 +101,9 @@ struct RecordFiles: Sendable {
 
     /// Record files with a valid record name, and the size of each.
     func listRecords() throws -> [(id: UUID, url: URL, bytes: Int)] {
-        let files = try FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: [.fileSizeKey])
+        let files = try LibraryError.scrubbing {
+            try FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: [.fileSizeKey])
+        }
         return files.compactMap { url in
             guard url.pathExtension == RecordFiles.recordExtension,
                   let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent) else { return nil }
@@ -96,11 +112,11 @@ struct RecordFiles: Sendable {
         }
     }
 
+    /// Never deletes: a file that cannot be moved stays where it is (and is
+    /// tried again at the next open), still sealed.
     func moveToQuarantine(_ url: URL) {
         let target = quarantine.appendingPathComponent(url.lastPathComponent + "." + UUID().uuidString)
-        if (try? FileManager.default.moveItem(at: url, to: target)) == nil {
-            try? FileManager.default.removeItem(at: url)
-        }
+        try? FileManager.default.moveItem(at: url, to: target)
     }
 
     func remove(_ id: UUID) throws {
@@ -111,18 +127,22 @@ struct RecordFiles: Sendable {
     }
 
     func removeAll() throws {
-        do {
-            try FileManager.default.removeItem(at: profileFolder)
-        } catch CocoaError.fileNoSuchFile {
-            return
-        }
+        guard FileManager.default.fileExists(atPath: profileFolder.path) else { return }
+        try LibraryError.scrubbing { try FileManager.default.removeItem(at: profileFolder) }
     }
 
     private func syncFolder(_ folder: URL) {
         let fd = open(folder.path, O_RDONLY | O_CLOEXEC)
         guard fd >= 0 else { return }
-        fsync(fd)
+        _ = RecordFiles.flush(fd)
         close(fd)
+    }
+
+    /// To the medium, not only to the drive's cache (F_FULLFSYNC), so a
+    /// power cut after a save does not lose it; fsync where the file system
+    /// does not support it.
+    static func flush(_ fd: Int32) -> Bool {
+        fcntl(fd, F_FULLFSYNC) == 0 || fsync(fd) == 0
     }
 
     static func error(_ code: Int32) -> LibraryError {

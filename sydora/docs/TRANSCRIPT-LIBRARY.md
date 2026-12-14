@@ -14,7 +14,7 @@ library yet: wiring it to a recognizer and to the UI is separate work.
 | Opaque session id, text, creation date, language tag, segment and word timing, state (`complete` / `partial`) | Audio, page addresses, credentials, the profile name on disk |
 
 A draft outside the contract is refused, not cleaned: empty text, a
-session id that is an address, a malformed language tag, timing that is
+session id that is not opaque (only letters, digits, `_` and `-`), a malformed language tag, timing that is
 negative, infinite, reversed or a word outside its segment.
 
 ## Guarantees
@@ -23,16 +23,17 @@ negative, infinite, reversed or a word outside its segment.
 |---|---|
 | Per profile, like the command bar history ([IDENTITY-ISOLATION.md](IDENTITY-ISOLATION.md)) | One folder per profile, named by a digest of the profile; one key per profile; every read, search, export and delete is scoped to the library's profile |
 | Encrypted at rest | AES-GCM per record with a subkey (HKDF) of the profile key; the additional data binds the file to its profile and record id, so a file copied to another profile or renamed does not open |
-| Keys protected by the system | `KeychainKeyProvider`: login keychain, `WhenUnlockedThisDeviceOnly`, not synchronizable, account named by digest |
+| Keys protected by the system | `KeychainKeyProvider`: login keychain, as Chromium's Safe Storage key; not synchronizable; account named by digest. The data protection keychain would need an access-group entitlement the app does not have |
 | Private windows | Store nothing by default: opening a private scope is refused and no key is made |
-| A cut write never corrupts | Stage, fsync, rename over the final name, fsync the folder. At the next open, staged leftovers are discarded and records that do not open are moved to `quarantine/` (counted in `RecoveryReport`, never shown) |
+| A cut write never corrupts | Stage, flush to the medium (`F_FULLFSYNC`), rename over the final name, flush the folder. At the next open, staged leftovers are discarded; records that were read but do not open are moved to `quarantine/`, never deleted; records that cannot be read right now are skipped and tried again (all counted in `RecoveryReport`, never shown) |
 | Full disk | `ENOSPC` / `EDQUOT` → `LibraryError.diskFull`; the half write is removed and the library is unchanged |
 | Bounded | `LibraryLimits`: bytes per record, number of records, total bytes |
 | Search without a plaintext index | The index lives in memory, rebuilt from the sealed records at open; nothing auxiliary is written, so deleting a record leaves nothing of it |
-| Retention and deletion | `delete`, `applyRetention(maxAge:)`, and `eraseAll`, which also deletes the profile key so copies in a backup no longer open |
+| Retention and deletion | `delete`, `applyRetention(maxAge:)`, and `eraseAll`: the key first (if that fails, nothing changes), then the files; the library is closed afterwards |
+| Backups | The profile's folder is excluded from Time Machine, so a backup never holds the records next to the login keychain that holds their key. A local volume snapshot can still hold both until it expires |
 | Export only by choice | `export(_:as:)` needs a non-empty selection of this profile's records; there is no export-all; the profile name is not exported |
-| Nothing leaves the Mac | No network API, logger or print in the package (checked by a test); errors carry no text, profile or path |
-| Off the main thread | `TranscriptLibrary` is an actor: decryption, encoding and disk writes run on it |
+| Nothing leaves the Mac | No network API, logger or print in the package (checked by a test); errors carry no text, profile or path (file system errors are reduced to their errno) |
+| Off the main thread | `TranscriptLibrary` is an actor with an async initializer: opening (reading and decrypting every record), encoding and disk writes never run on the caller's thread |
 
 Web pages cannot reach the library: it is native code with no bridge to
 page scripts. Records are files of the user only (folders 0700, files 0600).

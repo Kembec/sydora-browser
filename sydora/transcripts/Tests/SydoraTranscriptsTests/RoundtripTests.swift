@@ -5,7 +5,7 @@ import Testing
 @Suite struct RoundtripTests {
     @Test func savedTranscriptReadsBackWithItsTiming() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let draft = syntheticDraft()
         let saved = try await library.save(draft)
         let back = try await library.read(saved.id)
@@ -16,7 +16,7 @@ import Testing
 
     @Test func partialStateIsKeptAndListed() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let saved = try await library.save(syntheticDraft("cortado a la mitad", state: .partial))
         #expect(try await library.read(saved.id).state == .partial)
         #expect(await library.list().map(\.state) == [.partial])
@@ -24,7 +24,7 @@ import Testing
 
     @Test func searchIgnoresCaseAndAccentsAndMatchesPrefixes() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let a = try await library.save(syntheticDraft("Reunión de diseño del índice"))
         _ = try await library.save(syntheticDraft("Notas de la llamada con soporte"))
         #expect(await library.search("REUNION indi").map(\.id) == [a.id])
@@ -35,7 +35,7 @@ import Testing
 
     @Test func listIsNewestFirst() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let old = try await library.save(syntheticDraft("primera"), now: Date(timeIntervalSince1970: 1_000))
         let new = try await library.save(syntheticDraft("segunda"), now: Date(timeIntervalSince1970: 2_000))
         #expect(await library.list().map(\.id) == [new.id, old.id])
@@ -43,7 +43,7 @@ import Testing
 
     @Test func exportNeedsAnExplicitSelection() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let a = try await library.save(syntheticDraft("exportar esta"))
         _ = try await library.save(syntheticDraft("esta no"))
         await #expect(throws: LibraryError.emptySelection) { try await library.export([], as: .plainText) }
@@ -56,7 +56,7 @@ import Testing
 
     @Test func deleteRemovesFileIndexAndListing() async throws {
         let root = try TempRoot()
-        let library = try TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
+        let library = try await TranscriptLibrary(scope: scope("Default"), root: root.url, keys: EphemeralKeyProvider())
         let saved = try await library.save(syntheticDraft("borrar esto"))
         try await library.delete(saved.id)
         #expect(await library.list().isEmpty)
