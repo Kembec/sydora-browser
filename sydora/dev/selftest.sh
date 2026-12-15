@@ -18,9 +18,23 @@ LOG="${LOG:-$ROOT/App/build/selftest.log}"
 "$BIN" --selftest "$@" > "$LOG" 2>&1 &
 pid=$!
 for _ in $(seq 1 "${TIMEOUT:-420}"); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-if kill -0 "$pid" 2>/dev/null; then kill "$pid"; echo "Timed out; log: $LOG"; fi
+timed_out=0
+if kill -0 "$pid" 2>/dev/null; then kill "$pid"; timed_out=1; echo "Timed out; log: $LOG"; fi
+wait "$pid"
+status=$?
 grep "^\[selftest\]" "$LOG" | grep -E "FAIL|SKIP|DONE" || true
 echo "$(grep -c '^\[selftest\] ok' "$LOG") checks passed. Log: $LOG"
 # Sydora: every DONE line counts (the keychain test prints one per launch
 # and a summary); one with failures fails the run.
+# A launch that prints DONE for its child launches and then hangs or ends by
+# a signal fails too. A timed-out app can still exit 0: Chromium quits
+# cleanly on the SIGTERM above.
+if (( timed_out )); then
+  echo "FAIL the app did not finish within ${TIMEOUT:-420} s"
+  exit 1
+fi
+if (( status > 128 )); then
+  echo "FAIL the app ended by signal $((status - 128)) (exit $status)"
+  exit 1
+fi
 grep -q "DONE failures=0" "$LOG" && ! grep -Eq "DONE failures=[1-9]" "$LOG"

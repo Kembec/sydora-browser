@@ -67,6 +67,11 @@ checks print SKIP, never ok). CI's build job also runs the privacy regression ga
 `--release-test` crashes a real renderer (`chrome://crash`) and checks that
 the crash is recorded, that no tab leaves the sidebar, that another tab keeps
 running with its page state, and that the crashed tab loads a page again.
+It does so three times on one tab (crash, kill, crash), and first runs two
+launches of its own on one data folder: a renderer crashes and the app quits
+on its own, then the relaunch brings both tabs back with their identity, the
+crashed one loads and survives a second crash. Each launch must end by
+itself (exit 0, no signal).
 With engine 158.0.8127.91 the whole app crashes at that step
 (`KNOWN-ISSUES.md`, "A renderer crash ends the whole app"); these checks
 are blocked until the engine fix ships.
