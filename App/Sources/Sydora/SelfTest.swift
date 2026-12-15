@@ -109,7 +109,7 @@ final class SelfTest {
         // --release-test: update channels, feature switches, crash reports
         // and backups (SelfTestRelease.swift), with a real renderer crash.
         if CommandLine.arguments.contains("--release-test") {
-            populate()
+            if CrashRelaunchSelfTest.phase < 2 { populate() }
             after(0.5) { self.selectToday() }
             after(4) {
                 self.releaseQuality(crashRenderer: true) {

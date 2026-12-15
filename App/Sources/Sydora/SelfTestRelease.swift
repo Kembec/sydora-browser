@@ -8,6 +8,11 @@ import SydoraCore
 /// real renderer crash.
 extension SelfTest {
     func releaseQuality(crashRenderer: Bool, then done: @escaping () -> Void) {
+        // Sydora (S-02): a launch of the crash relaunch check runs only that.
+        if CrashRelaunchSelfTest.phase > 0 { return crashRelaunchPhase(then: done) }
+        if let passed = CrashRelaunchSelfTest.passed {
+            expect(passed, "the app outlives a renderer crash and relaunches with its tabs (RELAUNCH above)")
+        }
         featureSwitchesTest()
         crashReportsTest()
         backupTest()
@@ -344,7 +349,7 @@ extension SelfTest {
     }
 
     /// Sydora: |expression|'s value in |tab|'s page (nil without a page).
-    private func evaluate(_ expression: String, in tab: Item, then done: @escaping (Any?) -> Void) {
+    func evaluate(_ expression: String, in tab: Item, then done: @escaping (Any?) -> Void) {
         guard let pane = tab.pane else { return done(nil) }
         pane.callDevToolsMethod("Runtime.evaluate", params: ["expression": expression, "returnByValue": true]) { result in
             MainActor.assumeIsolated { done((result?["result"] as? [String: Any])?["value"]) }
