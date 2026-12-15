@@ -322,12 +322,15 @@ extension SelfTest {
     /// crashed again; each time the app and the witness keep running, the
     /// tab keeps its place in the sidebar and loads a page again.
     private func rendererEndsAgain(_ tab: Item, witness: Item, then done: @escaping () -> Void) {
+        CrashRelaunchSelfTest.countRendererEnds()
         let rounds = [("chrome://kill", "is killed"), ("chrome://crash", "crashes again")]
         func step(_ index: Int) {
             guard index < rounds.count else { return done() }
             let (url, how) = rounds[index]
+            let ended = CrashRelaunchSelfTest.rendererEnds
             tab.pane?.loadURL(url)
             after(4) {
+                self.expect(CrashRelaunchSelfTest.rendererEnds > ended, "the tab's renderer really \(how)")
                 self.expect(self.browser.allTabs.contains { $0 === tab },
                             "the tab stays in the sidebar when its renderer \(how)")
                 self.evaluate("window.__sydoraWitness", in: witness) { value in

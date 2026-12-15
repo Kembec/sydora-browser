@@ -29,6 +29,18 @@ enum CrashRelaunchSelfTest {
     nonisolated(unsafe) static var passed: Bool?
     /// Failures this launch found (SelfTest's own list is private to it).
     nonisolated(unsafe) static var failed = 0
+    /// Renderers the engine reported as ended since the count started, so a
+    /// check after chrome://crash or chrome://kill knows one really ended.
+    nonisolated(unsafe) static var rendererEnds = 0
+
+    /// Counts every renderer that ends, on top of the handler already set.
+    @MainActor static func countRendererEnds() {
+        let previous = OACPane.renderProcessGoneHandler
+        OACPane.renderProcessGoneHandler = { status, code in
+            rendererEnds += 1
+            previous?(status, code)
+        }
+    }
     nonisolated(unsafe) private static var parentFailures: [String] = []
 
     private static func expect(_ condition: Bool, _ message: String) {
@@ -86,6 +98,7 @@ extension SelfTest {
             CrashRelaunchSelfTest.report()
             done()
         }
+        CrashRelaunchSelfTest.countRendererEnds()
         if CrashRelaunchSelfTest.phase == 1 { crashBeforeRelaunch(then: finish) } else { recoverAfterRelaunch(then: finish) }
     }
 
@@ -100,8 +113,10 @@ extension SelfTest {
         eventually({ tab.pane?.isLoaded == true && !tab.isLoading && witness.pane?.isLoaded == true }, timeout: 15) { loaded in
             self.check(loaded, "launch 1 loads the tab whose renderer will crash and the witness")
             witness.pane?.executeJavaScript("window.__sydoraWitness = 7")
+            let ended = CrashRelaunchSelfTest.rendererEnds
             tab.pane?.loadURL("chrome://crash")
             after(4) {
+                self.check(CrashRelaunchSelfTest.rendererEnds > ended, "launch 1: the tab's renderer really ends")
                 self.check(self.browser.allTabs.contains { $0 === tab } && self.browser.allTabs.contains { $0 === witness },
                            "launch 1: a renderer crash removes no tab from the sidebar")
                 self.evaluate("window.__sydoraWitness", in: witness) { value in
@@ -141,8 +156,10 @@ extension SelfTest {
     }
 
     private func crashAgainAfterRelaunch(_ tab: Item, witness: Item, then done: @escaping () -> Void) {
+        let ended = CrashRelaunchSelfTest.rendererEnds
         tab.pane?.loadURL("chrome://crash")
         after(4) {
+            self.check(CrashRelaunchSelfTest.rendererEnds > ended, "launch 2: the tab's renderer really ends again")
             self.check(self.browser.allTabs.contains { $0 === tab } && self.browser.allTabs.contains { $0 === witness },
                        "launch 2: the renderer crashing again removes no tab from the sidebar")
             self.evaluate("window.__sydoraWitness", in: witness) { value in
