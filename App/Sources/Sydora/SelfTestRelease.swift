@@ -323,32 +323,47 @@ extension SelfTest {
     /// tab keeps its place in the sidebar and loads a page again.
     private func rendererEndsAgain(_ tab: Item, witness: Item, then done: @escaping () -> Void) {
         CrashRelaunchSelfTest.countRendererEnds()
-        let rounds = [("chrome://kill", "is killed"), ("chrome://crash", "crashes again")]
+        // A killed renderer is ended on purpose, so the engine does not report
+        // it (pane.mm, PrimaryMainFrameRenderProcessGone); the page losing a
+        // state confirmed before proves it ended. A crash is reported too.
+        let rounds = [("chrome://kill", "is killed", false), ("chrome://crash", "crashes again", true)]
         func step(_ index: Int) {
             guard index < rounds.count else { return done() }
-            let (url, how) = rounds[index]
-            let ended = CrashRelaunchSelfTest.rendererEnds
-            tab.pane?.loadURL(url)
-            after(4) {
-                self.expect(CrashRelaunchSelfTest.rendererEnds > ended, "the tab's renderer really \(how)")
-                self.expect(self.browser.allTabs.contains { $0 === tab },
-                            "the tab stays in the sidebar when its renderer \(how)")
-                self.evaluate("window.__sydoraWitness", in: witness) { value in
-                    self.expect(value as? Int == 7,
-                                "another tab keeps running when a renderer \(how) (\(String(describing: value)))")
-                    let title = "recovered-\(index + 2)"
-                    tab.pane?.loadURL("data:text/html,<title>\(title)</title>")
-                    after(3) {
-                        self.evaluate("document.title", in: tab) { loaded in
-                            self.expect(loaded as? String == title,
-                                        "the tab loads a page again after its renderer \(how) (\(String(describing: loaded)))")
-                            step(index + 1)
-                        }
+            let (url, how, reported) = rounds[index]
+            evaluate("window.__sydoraVictim = 1", in: tab) { marked in
+                self.expect(marked as? Int == 1, "the tab has page state before its renderer \(how)")
+                let ended = CrashRelaunchSelfTest.rendererEnds
+                tab.pane?.loadURL(url)
+                after(4) {
+                    if reported {
+                        self.expect(CrashRelaunchSelfTest.rendererEnds > ended, "the engine reports the tab's renderer \(how)")
                     }
+                    self.afterRendererEnds(tab, witness: witness, how: how, title: "recovered-\(index + 2)") { step(index + 1) }
                 }
             }
         }
         step(0)
+    }
+
+    /// The checks after one round: the renderer really ended (its page state
+    /// is gone), the tab stays, the witness keeps running, the tab loads again.
+    private func afterRendererEnds(_ tab: Item, witness: Item, how: String, title: String, then next: @escaping () -> Void) {
+        expect(browser.allTabs.contains { $0 === tab }, "the tab stays in the sidebar when its renderer \(how)")
+        evaluate("window.__sydoraVictim", in: tab) { state in
+            self.expect(state as? Int != 1, "the tab's page state is gone: its renderer really \(how) (\(String(describing: state)))")
+            self.evaluate("window.__sydoraWitness", in: witness) { value in
+                self.expect(value as? Int == 7,
+                            "another tab keeps running when a renderer \(how) (\(String(describing: value)))")
+                tab.pane?.loadURL("data:text/html,<title>\(title)</title>")
+                after(3) {
+                    self.evaluate("document.title", in: tab) { loaded in
+                        self.expect(loaded as? String == title,
+                                    "the tab loads a page again after its renderer \(how) (\(String(describing: loaded)))")
+                        next()
+                    }
+                }
+            }
+        }
     }
 
     /// Sydora: |expression|'s value in |tab|'s page (nil without a page).
