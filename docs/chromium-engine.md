@@ -104,7 +104,9 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
   `browser_view_guards.py` returns no view for Sydora's Browsers; the pane
   still reports the crash (`renderProcessGoneHandler`). `--release-test`
   ends the same tab's renderer three times and checks the others keep
-  running.
+  running; before that, two launches of its own check that a tab whose
+  renderer crashed comes back after a relaunch with its identity, loads,
+  and survives crashing again (`SelfTestCrashRelaunch.swift`).
 - The bridge's classes need `visibility("default")` on their `@interface`
   (`OAC_EXPORT`); `#pragma GCC visibility` doesn't reach Objective-C classes.
 - `BrowserCrApplication`'s `terminate:` asks Chrome's AppController, so
