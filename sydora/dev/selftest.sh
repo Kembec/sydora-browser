@@ -19,8 +19,16 @@ LOG="${LOG:-$ROOT/App/build/selftest.log}"
 pid=$!
 for _ in $(seq 1 "${TIMEOUT:-420}"); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
 if kill -0 "$pid" 2>/dev/null; then kill "$pid"; echo "Timed out; log: $LOG"; fi
+wait "$pid"
+status=$?
 grep "^\[selftest\]" "$LOG" | grep -E "FAIL|SKIP|DONE" || true
 echo "$(grep -c '^\[selftest\] ok' "$LOG") checks passed. Log: $LOG"
 # Sydora: every DONE line counts (the keychain test prints one per launch
 # and a summary); one with failures fails the run.
+# A launch that prints DONE for its child launches and then ends by a signal
+# (a crash, or the kill after a timeout) fails too.
+if (( status > 128 )); then
+  echo "FAIL the app ended by signal $((status - 128)) (exit $status)"
+  exit 1
+fi
 grep -q "DONE failures=0" "$LOG" && ! grep -Eq "DONE failures=[1-9]" "$LOG"
