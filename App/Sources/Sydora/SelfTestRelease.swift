@@ -367,11 +367,20 @@ extension SelfTest {
     }
 
     /// Sydora: |expression|'s value in |tab|'s page (nil without a page).
+    /// A tab whose renderer was killed never answers DevTools: after 5 s
+    /// the answer is nil, so a check fails instead of the run hanging.
     func evaluate(_ expression: String, in tab: Item, then done: @escaping (Any?) -> Void) {
         guard let pane = tab.pane else { return done(nil) }
-        pane.callDevToolsMethod("Runtime.evaluate", params: ["expression": expression, "returnByValue": true]) { result in
-            MainActor.assumeIsolated { done((result?["result"] as? [String: Any])?["value"]) }
+        var answered = false
+        func answer(_ value: Any?) {
+            guard !answered else { return }
+            answered = true
+            done(value)
         }
+        pane.callDevToolsMethod("Runtime.evaluate", params: ["expression": expression, "returnByValue": true]) { result in
+            MainActor.assumeIsolated { answer((result?["result"] as? [String: Any])?["value"]) }
+        }
+        after(5) { answer(nil) }
     }
 
     // MARK: Backups
