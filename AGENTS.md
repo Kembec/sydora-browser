@@ -51,8 +51,8 @@ it does not track). Anyone can read and build it. Read `README.md`,
   folders and symbols carry Sydora's names; the bridge's Objective-C
   classes keep the `OAC` prefix the pinned engine exports (renaming them
   needs a new engine build).
-- Build: `App/build.sh` (debug) or `CONFIG=release App/build.sh`. With
-  Swift 6.2.x the release build falls back to the debug configuration
+- Build: `App/build.sh` (debug) or `CONFIG=release App/build.sh`. Needs
+  Swift 6.3 or later; older toolchains are refused
   (`sydora/docs/KNOWN-ISSUES.md`).
 - Verify: `sydora/dev/selftest.sh --import-test` must end `DONE failures=0`;
   the full `sydora/dev/selftest.sh` has a few focus-dependent checks that

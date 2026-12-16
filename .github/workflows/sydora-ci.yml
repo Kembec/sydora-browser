@@ -75,6 +75,14 @@ jobs:
         run: swift test --package-path sydora/integrations
       - name: Resource runtime unit tests (sydora/runtime)
         run: swift test --package-path sydora/runtime
+      - name: Transcript library unit tests (sydora/transcripts)
+        # Encryption per profile, recovery after a cut write, full disk,
+        # bounds, retention, explicit export, no plaintext on disk.
+        run: swift test --package-path sydora/transcripts
+      - name: Audio capture unit tests (sydora/capture)
+        # Synthetic source: states, duration and segments, 0600 segments,
+        # denied permission, vanished source, full disk, nothing active at rest.
+        run: swift test --package-path sydora/capture
       - name: Build Sydora.app (ad hoc)
         env:
           SIGN_IDENTITY: "-"

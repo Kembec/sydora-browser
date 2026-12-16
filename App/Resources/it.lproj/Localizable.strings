@@ -1133,3 +1133,13 @@
 "Ziehen zum Verschieben, Doppelklick für die normale Größe" = "Trascina per spostare, doppio clic per la dimensione normale";
 "Doppelklick für die normale Größe" = "Doppio clic per la dimensione normale";
 "Doppelklick zum Füllen des Fensters" = "Doppio clic per riempire la finestra";
+"Aufnahme starten (⌥⌘A)" = "Avvia registrazione (⌥⌘A)";
+"Aufnahme läuft. Zum Stoppen klicken (⌥⌘A)" = "Registrazione in corso. Fai clic per fermare (⌥⌘A)";
+"Aufnahme beendet, Mikrofon oder Speicher nicht verfügbar. Erneut starten (⌥⌘A)" = "Registrazione terminata, microfono o spazio non disponibili. Riavvia (⌥⌘A)";
+"In privaten Fenstern wird nicht aufgenommen" = "Le finestre private non vengono mai registrate";
+"Aufnahme starten" = "Avvia registrazione";
+"Aufnahme stoppen" = "Ferma registrazione";
+"Aufnahme gestoppt" = "Registrazione fermata";
+"Aufnahme läuft" = "Registrazione in corso";
+"Kein Zugriff auf das Mikrofon. Klicken öffnet die Systemeinstellungen" = "Nessun accesso al microfono. Fai clic per aprire Impostazioni di Sistema";
+"Aufnahme nach der Höchstdauer beendet. Erneut starten (⌥⌘A)" = "Registrazione fermata alla durata massima. Riavvia (⌥⌘A)";
