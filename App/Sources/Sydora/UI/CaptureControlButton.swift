@@ -9,10 +9,12 @@ struct CaptureControlButton: View {
 
     var body: some View {
         let phase = capture.phase
-        let help = CaptureControl.help(phase)
+        let blocked = browser.isPrivate && !capture.isCapturing
+        let help = blocked ? CaptureControl.privateHelp : CaptureControl.help(phase)
         IconButton(symbol: CaptureControl.symbol(phase), help: help) {
-            capture.toggle(profileID: browser.state.space.profileID)
+            capture.toggle(profileID: browser.state.space.profileID, isPrivate: browser.isPrivate)
         }
+        .disabled(blocked)
         .overlay(alignment: .topTrailing) {
             if phase != .idle {
                 Circle().fill(phase == .capturing ? Color.red : Color.orange)

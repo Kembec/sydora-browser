@@ -1137,3 +1137,4 @@
 "Aufnahme läuft. Zum Stoppen klicken (⌥⌘A)" = "Enregistrement en cours. Cliquez pour arrêter (⌥⌘A)";
 "Aufnahme beendet, Mikrofon oder Speicher nicht verfügbar. Erneut starten (⌥⌘A)" = "Enregistrement terminé, microphone ou stockage indisponible. Redémarrer (⌥⌘A)";
 "Aufnahme starten oder stoppen" = "Démarrer ou arrêter l’enregistrement";
+"In privaten Fenstern wird nicht aufgenommen" = "Les fenêtres privées ne sont jamais enregistrées";

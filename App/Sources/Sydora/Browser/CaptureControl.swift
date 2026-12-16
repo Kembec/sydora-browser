@@ -32,6 +32,9 @@ enum CaptureControl {
     }
 
     static let menuTitle = "Aufnahme starten oder stoppen"
+
+    /// Private windows never capture: nothing of them may reach the disk.
+    static let privateHelp = "In privaten Fenstern wird nicht aufgenommen"
 }
 
 /// One audio capture for the whole app, driven only by the person: nothing
@@ -48,13 +51,14 @@ final class CaptureController {
 
     var isCapturing: Bool { phase == .capturing }
 
-    /// The control and ⌥⌘A both land here.
-    func toggle(profileID: String) {
-        if isCapturing { stop() } else { start(profileID: profileID) }
+    /// The control and ⌥⌘A both land here. Stopping works from any window;
+    /// starting needs a regular (non-private) window with a profile.
+    func toggle(profileID: String, isPrivate: Bool) {
+        if isCapturing { stop() } else { start(profileID: profileID, isPrivate: isPrivate) }
     }
 
-    func start(profileID: String) {
-        guard !isCapturing, !requesting else { return }
+    func start(profileID: String, isPrivate: Bool) {
+        guard !isCapturing, !requesting, !isPrivate, !profileID.isEmpty else { return }
         let source = MicrophoneSource()
         switch source.authorize() {
         case .granted:
@@ -85,9 +89,8 @@ final class CaptureController {
     func releaseForTermination() { stop() }
 
     private func begin(source: MicrophoneSource, profileID: String) {
-        // A capture belongs to a profile; private windows (empty id) use a fixed one.
-        let id = profileID.isEmpty ? "private" : profileID
-        guard let profile = try? CaptureProfile(id: id) else { phase = .failed; return }
+        // A capture belongs to the profile of the window that started it.
+        guard let profile = try? CaptureProfile(id: profileID) else { phase = .failed; return }
         let root = AppPaths.support.appendingPathComponent("Captures", isDirectory: true)
         let recorder = CaptureRecorder(root: root)
         self.recorder = recorder

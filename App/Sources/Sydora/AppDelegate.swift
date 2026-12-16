@@ -816,7 +816,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func toggleSidebar(_ sender: Any?) { browser?.toggleSidebar() }
     @objc func toggleCapture(_ sender: Any?) {
-        CaptureController.shared.toggle(profileID: browser?.state.space.profileID ?? "")
+        // No window counts as private: ⌥⌘A can stop a capture but never start one there.
+        CaptureController.shared.toggle(profileID: browser?.state.space.profileID ?? "",
+                                        isPrivate: browser?.isPrivate ?? true)
     }
     @objc func toggleLibrary(_ sender: Any?) { browser?.toggleLibrary() }
     @objc func toggleToolbar(_ sender: Any?) { browser?.toggleChromeToolbar() }
