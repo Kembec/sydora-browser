@@ -1,3 +1,4 @@
+import AppKit
 import AVFoundation
 import Foundation
 import Observation
@@ -8,12 +9,15 @@ import SydoraCapture
 /// The symbol, the tooltip and the VoiceOver name describe the same action
 /// and change together (sydora/docs/INTERACTION.md).
 enum CaptureControl {
-    enum Phase: Equatable { case idle, capturing, failed }
+    /// `ended`: the capture reached its maximum length and stopped by itself;
+    /// `denied`: macOS refuses the microphone, so only Settings can help.
+    enum Phase: Equatable { case idle, capturing, failed, denied, ended }
 
-    static func phase(of state: CaptureState) -> Phase {
+    static func phase(of state: CaptureState, endedBy reason: CaptureEndReason?) -> Phase {
         switch state {
-        case .ready: .idle
+        case .ready: reason == .limitReached ? .ended : .idle
         case .capturing, .paused, .finishing: .capturing
+        case .failed(.permissionDenied): .denied
         case .failed: .failed
         }
     }
@@ -28,10 +32,27 @@ enum CaptureControl {
         case .idle: "Aufnahme starten (⌥⌘A)"
         case .capturing: "Aufnahme läuft. Zum Stoppen klicken (⌥⌘A)"
         case .failed: "Aufnahme beendet, Mikrofon oder Speicher nicht verfügbar. Erneut starten (⌥⌘A)"
+        case .denied: "Kein Zugriff auf das Mikrofon. Klicken öffnet die Systemeinstellungen"
+        case .ended: "Aufnahme nach der Höchstdauer beendet. Erneut starten (⌥⌘A)"
         }
     }
 
-    static let menuTitle = "Aufnahme starten oder stoppen"
+    /// The View menu item says what ⌥⌘A does now; it is the state's home
+    /// when the sidebar is hidden or in full screen.
+    static let menuTitle = "Aufnahme starten"
+
+    static func title(forMenu phase: Phase) -> String {
+        phase == .capturing ? "Aufnahme stoppen" : menuTitle
+    }
+
+    /// What VoiceOver hears on every change, whether or not the control shows.
+    static func announcement(_ phase: Phase) -> String {
+        switch phase {
+        case .idle: "Aufnahme gestoppt"
+        case .capturing: "Aufnahme läuft"
+        case .failed, .denied, .ended: help(phase)
+        }
+    }
 
     /// Private windows never capture: nothing of them may reach the disk.
     static let privateHelp = "In privaten Fenstern wird nicht aufgenommen"
@@ -45,7 +66,9 @@ enum CaptureControl {
 final class CaptureController {
     static let shared = CaptureController()
 
-    private(set) var phase = CaptureControl.Phase.idle
+    private(set) var phase = CaptureControl.Phase.idle {
+        didSet { if phase != oldValue { publish() } }
+    }
     @ObservationIgnored private var recorder: CaptureRecorder?
     @ObservationIgnored private var requesting = false
 
@@ -58,11 +81,13 @@ final class CaptureController {
     }
 
     func start(profileID: String, isPrivate: Bool) {
-        guard !isCapturing, !requesting, !isPrivate, !profileID.isEmpty else { return }
+        // The profile is checked before the system is asked for anything.
+        guard !isCapturing, !requesting, !isPrivate,
+              let profile = try? CaptureProfile(browserProfile: profileID) else { return }
         let source = MicrophoneSource()
         switch source.authorize() {
         case .granted:
-            begin(source: source, profileID: profileID)
+            begin(source: source, profile: profile)
         case .notDetermined:
             // The system asks; whatever the answer, it is visible to the person.
             requesting = true
@@ -70,11 +95,12 @@ final class CaptureController {
                 Task { @MainActor in
                     guard let self else { return }
                     self.requesting = false
-                    if granted { self.begin(source: source, profileID: profileID) } else { self.phase = .failed }
+                    if granted { self.begin(source: source, profile: profile) } else { self.phase = .denied }
                 }
             }
         case .denied:
-            phase = .failed
+            phase = .denied
+            Self.openMicrophoneSettings()
         }
     }
 
@@ -82,24 +108,26 @@ final class CaptureController {
         guard let recorder else { return }
         try? recorder.stop()
         refresh()
-        if !recorder.holdsResources { self.recorder = nil }
     }
 
     /// Quitting releases everything (no capture survives the app).
     func releaseForTermination() { stop() }
 
-    private func begin(source: MicrophoneSource, profileID: String) {
-        // A capture belongs to the profile of the window that started it.
-        guard let profile = try? CaptureProfile(id: profileID) else { phase = .failed; return }
+    private func begin(source: MicrophoneSource, profile: CaptureProfile) {
         let root = AppPaths.support.appendingPathComponent("Captures", isDirectory: true)
         let recorder = CaptureRecorder(root: root)
         self.recorder = recorder
-        do { try recorder.start(source: source, profile: profile) } catch { phase = .failed; self.recorder = nil; return }
+        do { try recorder.start(source: source, profile: profile) } catch { refresh(); return }
         refresh()
         watch(recorder)
     }
 
-    private func refresh() { if let recorder { phase = CaptureControl.phase(of: recorder.state) } else { phase = .idle } }
+    /// The phase follows the recorder; a recorder that holds nothing is let go.
+    private func refresh() {
+        guard let recorder else { return }
+        phase = CaptureControl.phase(of: recorder.state, endedBy: recorder.lastManifest?.endReason)
+        if !recorder.state.isActive, !recorder.holdsResources { self.recorder = nil }
+    }
 
     /// A capture that ends by itself (source lost, disk full, limit reached)
     /// shows up as a state change on the control; polled lightly while active.
@@ -109,7 +137,33 @@ final class CaptureController {
                 try? await Task.sleep(for: .seconds(1))
                 self.refresh()
             }
-            self?.refresh()
         }
+    }
+
+    /// The sidebar is not the only place the state lives: the View menu item
+    /// changes title and check mark, and VoiceOver hears each change.
+    private func publish() {
+        if let item = Self.menuItem(in: NSApp.mainMenu) {
+            item.title = L(CaptureControl.title(forMenu: phase))
+            item.state = phase == .capturing ? .on : .off
+        }
+        let text = Interaction.spokenLabel(L(CaptureControl.announcement(phase)))
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text,
+                                        .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    private static func menuItem(in menu: NSMenu?) -> NSMenuItem? {
+        for item in menu?.items ?? [] {
+            if item.action == #selector(AppDelegate.toggleCapture(_:)) { return item }
+            if let found = menuItem(in: item.submenu) { return found }
+        }
+        return nil
+    }
+
+    private static func openMicrophoneSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+        else { return }
+        NSWorkspace.shared.open(url)
     }
 }

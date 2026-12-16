@@ -1150,5 +1150,10 @@ e88e93331d	%@ (Nightly %lld%@)	%@ (Nightly %lld%@)	%@ (Nightly %lld%@)	%@ (Night
 37217ce3f8	Start recording (⌥⌘A)	Démarrer l’enregistrement (⌥⌘A)	Iniciar grabación (⌥⌘A)	Avvia registrazione (⌥⌘A)
 ccde7a0b94	Recording. Click to stop (⌥⌘A)	Enregistrement en cours. Cliquez pour arrêter (⌥⌘A)	Grabando. Haz clic para detener (⌥⌘A)	Registrazione in corso. Fai clic per fermare (⌥⌘A)
 4be85ef7ed	Recording ended, microphone or storage unavailable. Start again (⌥⌘A)	Enregistrement terminé, microphone ou stockage indisponible. Redémarrer (⌥⌘A)	Grabación terminada, micrófono o almacenamiento no disponible. Iniciar de nuevo (⌥⌘A)	Registrazione terminata, microfono o spazio non disponibili. Riavvia (⌥⌘A)
-6228afa3e3	Start or stop recording	Démarrer ou arrêter l’enregistrement	Iniciar o detener la grabación	Avvia o ferma la registrazione
 c360b7c72f	Private windows are never recorded	Les fenêtres privées ne sont jamais enregistrées	Las ventanas privadas nunca se graban	Le finestre private non vengono mai registrate
+c169670c2d	Start recording	Démarrer l’enregistrement	Iniciar grabación	Avvia registrazione
+9692fc3b70	Stop recording	Arrêter l’enregistrement	Detener grabación	Ferma registrazione
+f236291925	Recording stopped	Enregistrement arrêté	Grabación detenida	Registrazione fermata
+fd5b1fff1e	Recording	Enregistrement en cours	Grabando	Registrazione in corso
+b8dbc508ce	No access to the microphone. Click to open System Settings	Pas d’accès au microphone. Cliquez pour ouvrir les Réglages Système	Sin acceso al micrófono. Haz clic para abrir Ajustes del Sistema	Nessun accesso al microfono. Fai clic per aprire Impostazioni di Sistema
+6efa6df172	Recording reached its maximum length and stopped. Start again (⌥⌘A)	Enregistrement arrêté à sa durée maximale. Redémarrer (⌥⌘A)	La grabación llegó a su duración máxima y se detuvo. Iniciar de nuevo (⌥⌘A)	Registrazione fermata alla durata massima. Riavvia (⌥⌘A)

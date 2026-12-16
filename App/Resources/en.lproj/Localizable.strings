@@ -1136,5 +1136,10 @@
 "Aufnahme starten (⌥⌘A)" = "Start recording (⌥⌘A)";
 "Aufnahme läuft. Zum Stoppen klicken (⌥⌘A)" = "Recording. Click to stop (⌥⌘A)";
 "Aufnahme beendet, Mikrofon oder Speicher nicht verfügbar. Erneut starten (⌥⌘A)" = "Recording ended, microphone or storage unavailable. Start again (⌥⌘A)";
-"Aufnahme starten oder stoppen" = "Start or stop recording";
 "In privaten Fenstern wird nicht aufgenommen" = "Private windows are never recorded";
+"Aufnahme starten" = "Start recording";
+"Aufnahme stoppen" = "Stop recording";
+"Aufnahme gestoppt" = "Recording stopped";
+"Aufnahme läuft" = "Recording";
+"Kein Zugriff auf das Mikrofon. Klicken öffnet die Systemeinstellungen" = "No access to the microphone. Click to open System Settings";
+"Aufnahme nach der Höchstdauer beendet. Erneut starten (⌥⌘A)" = "Recording reached its maximum length and stopped. Start again (⌥⌘A)";

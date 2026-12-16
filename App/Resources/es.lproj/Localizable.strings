@@ -1136,5 +1136,10 @@
 "Aufnahme starten (⌥⌘A)" = "Iniciar grabación (⌥⌘A)";
 "Aufnahme läuft. Zum Stoppen klicken (⌥⌘A)" = "Grabando. Haz clic para detener (⌥⌘A)";
 "Aufnahme beendet, Mikrofon oder Speicher nicht verfügbar. Erneut starten (⌥⌘A)" = "Grabación terminada, micrófono o almacenamiento no disponible. Iniciar de nuevo (⌥⌘A)";
-"Aufnahme starten oder stoppen" = "Iniciar o detener la grabación";
 "In privaten Fenstern wird nicht aufgenommen" = "Las ventanas privadas nunca se graban";
+"Aufnahme starten" = "Iniciar grabación";
+"Aufnahme stoppen" = "Detener grabación";
+"Aufnahme gestoppt" = "Grabación detenida";
+"Aufnahme läuft" = "Grabando";
+"Kein Zugriff auf das Mikrofon. Klicken öffnet die Systemeinstellungen" = "Sin acceso al micrófono. Haz clic para abrir Ajustes del Sistema";
+"Aufnahme nach der Höchstdauer beendet. Erneut starten (⌥⌘A)" = "La grabación llegó a su duración máxima y se detuvo. Iniciar de nuevo (⌥⌘A)";

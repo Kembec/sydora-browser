@@ -180,6 +180,17 @@ private struct Fixture {
         }
         #expect((try? CaptureProfile(id: "Ab-9_z")) != nil)
     }
+
+    /// Real browser profiles have spaces ("Profile 1"): each maps to its own
+    /// stable, safe identity; an empty one (no profile) is refused.
+    @Test func browserProfilesMapToSafeStableIdentities() throws {
+        let names = ["Default", "Profile 1", "Profile_1", "Profile 12", "Guest Profile"]
+        let ids = try names.map { try CaptureProfile(browserProfile: $0).id }
+        #expect(Set(ids).count == names.count)
+        #expect(try ids == names.map { try CaptureProfile(browserProfile: $0).id })
+        #expect(ids.allSatisfy { (try? CaptureProfile(id: $0)) != nil })
+        #expect(throws: CaptureError.invalidProfile) { try CaptureProfile(browserProfile: "") }
+    }
 }
 
 /// Free-space script: plenty until `exhaust()`.

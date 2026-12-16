@@ -712,9 +712,10 @@ private struct SidebarTopBar: View {
         // buttons.
         let room = browser.sidebarWidth - 16 - browser.sidebarButtonRoom(floating: floating) - 4 * IconButton.width
         let siteControls = active?.kind == .tab && !floating
-        let siteButton = siteControls && room >= IconButton.width
-        // Without room the antenna is a dot on the toggle.
-        let antenna = remote && room - (siteButton ? IconButton.width : 0) >= Self.antennaWidth
+        // Room goes to capture, then site controls, then the antenna; without it, capture and antenna are a dot on the toggle.
+        let capture = room >= IconButton.width, rest = room - (capture ? IconButton.width : 0)
+        let siteButton = siteControls && rest >= IconButton.width
+        let antenna = remote && rest - (siteButton ? IconButton.width : 0) >= Self.antennaWidth
         HStack(spacing: 0) {
             // Room for the window buttons, which a floating sidebar sits below.
             Spacer().frame(width: browser.sidebarButtonRoom(floating: floating))
@@ -722,8 +723,9 @@ private struct SidebarTopBar: View {
                 browser.toggleSidebar()
             }
             .overlay(alignment: .topTrailing) {
-                if remote && !antenna {
-                    Circle().fill(Color.orange).frame(width: 6, height: 6).offset(x: -3, y: 3)
+                let dot = capture ? nil : CaptureControlButton.dot(CaptureController.shared.phase)
+                if (remote && !antenna) || dot != nil {
+                    Circle().fill(dot ?? Color.orange).frame(width: 6, height: 6).offset(x: -3, y: 3)
                         .allowsHitTesting(false)
                 }
             }
@@ -736,7 +738,7 @@ private struct SidebarTopBar: View {
                     .help(remoteHelp)
             }
             Spacer(minLength: 0)
-            CaptureControlButton(browser: browser)
+            if capture { CaptureControlButton(browser: browser) }
             if siteButton, let active {
                 IconButton(symbol: "slider.horizontal.3", help: "Website-Einstellungen: Berechtigungen, Zoom, Daten") {
                     browser.state.siteControlsVisible.toggle()
