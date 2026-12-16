@@ -181,6 +181,11 @@ settings.extraSwitches += ["disable-features=HttpsFirstDialogUi"]
 //   Google's web pages still is asked (needs an engine change; constitution,
 //   residual risks).
 settings.extraSwitches += ["disable-features=AimEnabled"]
+// - Translate Ranker off: Chromium 159 downloads its ranker model from
+//   www.gstatic.com on a clean start (traffic annotation ranker_url_fetcher,
+//   hash 95682324). The download stops only with both features off
+//   (translate_ranker_impl.cc); translation itself still works.
+settings.extraSwitches += ["disable-features=TranslateRankerQuery,TranslateRankerEnforcement"]
 settings.extraSwitches += ["enable-features=SkipListAccountsWithoutGaiaCookies,AvoidAutoTriggerListAccountsOnStale"]
 // Sydora: `--remote-debugging-port` from the command line only outside the
 // everyday folder; there, only Settings › KI-Steuerung's sealed grant.
