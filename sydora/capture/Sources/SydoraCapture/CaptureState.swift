@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum CaptureError: Error, Equatable, Sendable {
@@ -55,6 +56,15 @@ public struct CaptureProfile: Equatable, Sendable {
               id.unicodeScalars.allSatisfy({ allowed.contains($0) })
         else { throw CaptureError.invalidProfile }
         self.id = id
+    }
+
+    /// A browser profile directory ("Default", "Profile 1", …) as a capture
+    /// identity: its SHA-256, so any name maps to the safe alphabet, stays
+    /// stable across launches and never collides with another profile.
+    public init(browserProfile name: String) throws {
+        guard !name.isEmpty else { throw CaptureError.invalidProfile }
+        let digest = SHA256.hash(data: Data(name.utf8)).map { String(format: "%02x", $0) }.joined()
+        try self.init(id: "p-" + digest.prefix(32))
     }
 }
 
