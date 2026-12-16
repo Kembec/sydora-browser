@@ -1133,3 +1133,7 @@
 "Ziehen zum Verschieben, Doppelklick für die normale Größe" = "Drag to move, double-click for normal size";
 "Doppelklick für die normale Größe" = "Double-click for normal size";
 "Doppelklick zum Füllen des Fensters" = "Double-click to fill the window";
+"Aufnahme starten (⌥⌘A)" = "Start recording (⌥⌘A)";
+"Aufnahme läuft. Zum Stoppen klicken (⌥⌘A)" = "Recording. Click to stop (⌥⌘A)";
+"Aufnahme beendet, Mikrofon oder Speicher nicht verfügbar. Erneut starten (⌥⌘A)" = "Recording ended, microphone or storage unavailable. Start again (⌥⌘A)";
+"Aufnahme starten oder stoppen" = "Start or stop recording";

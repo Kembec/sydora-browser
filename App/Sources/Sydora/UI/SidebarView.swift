@@ -736,6 +736,7 @@ private struct SidebarTopBar: View {
                     .help(remoteHelp)
             }
             Spacer(minLength: 0)
+            CaptureControlButton(browser: browser)
             if siteButton, let active {
                 IconButton(symbol: "slider.horizontal.3", help: "Website-Einstellungen: Berechtigungen, Zoom, Daten") {
                     browser.state.siteControlsVisible.toggle()
