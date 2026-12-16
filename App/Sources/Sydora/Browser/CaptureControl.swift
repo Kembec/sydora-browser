@@ -3,6 +3,7 @@ import AVFoundation
 import Foundation
 import Observation
 import SydoraCapture
+import SydoraLocalization
 
 /// What the capture control shows and says in each state. Pure, so it is
 /// tested without a window. Strings are the German source keys (through `L`).
