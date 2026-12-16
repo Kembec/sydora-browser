@@ -31,6 +31,12 @@ if AppPaths.isSelfTest, arguments.contains("--keychain-test") {
     exit(KeychainSelfTest.runPhases())
 }
 
+// --selftest --release-test: first the two launches of the crash relaunch
+// check (SelfTestCrashRelaunch.swift), then this launch's release checks.
+if AppPaths.isSelfTest, arguments.contains("--release-test"), CrashRelaunchSelfTest.phase == 0 {
+    CrashRelaunchSelfTest.runPhases()
+}
+
 guard OACEngine.loadFramework() else {
     fatalError("Could not load Chromium Framework")
 }

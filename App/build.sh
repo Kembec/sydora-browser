@@ -110,7 +110,7 @@ write_plist "$APP/Contents/Info.plist" "$NAME" "$BUNDLE_ID" "$NAME" "
     <key>UTTypeConformsTo</key><array><string>public.data</string></array>
   </dict></array>
   <key>NSCameraUsageDescription</key><string>Websites can ask to use your camera.</string>
-  <key>NSMicrophoneUsageDescription</key><string>Websites can ask to use your microphone.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Websites can ask to use your microphone. Sydora also records audio when you ask it to, with the microphone button in the sidebar or ⌥⌘A.</string>
   <key>NSBluetoothAlwaysUsageDescription</key><string>Websites can ask to use your Bluetooth devices.</string>
   <key>NSLocationUsageDescription</key><string>Websites can ask for your location.</string>
   <key>NSAppleEventsUsageDescription</key><string>The player in the sidebar can pause Spotify and skip its songs.</string>

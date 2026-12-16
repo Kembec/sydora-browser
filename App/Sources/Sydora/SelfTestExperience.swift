@@ -439,8 +439,8 @@ final class UXProbe: NSObject {
         ]
     }
 
-    /// Compare runs of one configuration only: with Swift 6.2 a release
-    /// build may fall back to debug (sydora/docs/KNOWN-ISSUES.md).
+    /// Compare runs of one configuration only: debug and release differ in
+    /// speed.
     static var buildConfig: String {
         #if DEBUG
         "debug"
