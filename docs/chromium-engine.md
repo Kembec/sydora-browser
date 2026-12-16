@@ -126,6 +126,18 @@ The shape follows Cra (github.com/VictorKildahl/cra, MIT,
 - A new tag fetches only itself (`git fetch --depth=1` of the tag, then
   `gclient sync -r src@<rev>`); gclient's `--with_tags` never finishes, and
   googlesource answers 429 above ~4 parallel fetches.
+- 159: `FindBar` has two new pure virtuals, `IsMatchCase()` and
+  `SetMatchCase(bool)`; `SilentFindBar` keeps the flag. Every hook in
+  `apply.sh` applies unchanged. `BrowserWindow::LinkOpeningFromGesture`
+  now spells its parameter `ui::mojom::WindowOpenDisposition` (the same
+  type). No virtual the layer overrides was removed.
+- Before a major's day-long CI build, check the layer cheaply: fetch the
+  files `apply.sh` hooks from gitiles at the new tag
+  (`/+/refs/tags/<tag>/<path>?format=TEXT`, base64) into an empty tree and
+  run `apply.sh` on it, and diff the virtuals of the Chrome classes the
+  layer subclasses (`FindBar`, `BrowserWindow`, `LocationBar`, observers,
+  delegates) between the two tags. A new `= 0`, or a removed virtual the
+  layer overrides, fails the build hours in.
 
 ## Building it
 
