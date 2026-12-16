@@ -144,14 +144,19 @@ final class CaptureController {
     /// The sidebar is not the only place the state lives: the View menu item
     /// changes title and check mark, and VoiceOver hears each change.
     private func publish() {
-        if let item = Self.menuItem(in: NSApp.mainMenu) {
-            item.title = L(CaptureControl.title(forMenu: phase))
-            item.state = phase == .capturing ? .on : .off
-        }
+        if let item = Self.menuItem(in: NSApp.mainMenu) { _ = styled(item) }
         let text = Interaction.spokenLabel(L(CaptureControl.announcement(phase)))
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: text,
                                         .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    /// The View menu item with the current title and check mark; the menu
+    /// bar is rebuilt when a shortcut changes, and keeps the state then too.
+    func styled(_ item: NSMenuItem) -> NSMenuItem {
+        item.title = L(CaptureControl.title(forMenu: phase))
+        item.state = phase == .capturing ? .on : .off
+        return item
     }
 
     private static func menuItem(in menu: NSMenu?) -> NSMenuItem? {
