@@ -9,6 +9,8 @@ public final class MicrophoneSource: AudioCaptureSource {
     public private(set) var isRunning = false
     private var engine: AVAudioEngine?
     private var observer: NSObjectProtocol?
+    /// Held weakly so the configuration-change observer captures only self.
+    private weak var sink: CaptureSourceSink?
 
     public init() {}
 
@@ -31,11 +33,13 @@ public final class MicrophoneSource: AudioCaptureSource {
         else { throw CaptureError.sourceUnavailable }
         input.installTap(onBus: 0, bufferSize: 4096, format: input.outputFormat(forBus: 0),
                          block: Self.makeTap(converter: converter, target: format, sink: sink))
+        self.sink = sink
         observer = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { [weak self, weak sink] _ in
+        ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.isRunning else { return }
+                let sink = self.sink
                 self.stop()
                 sink?.sourceDidDisappear()
             }
@@ -43,6 +47,7 @@ public final class MicrophoneSource: AudioCaptureSource {
         do { try engine.start() } catch {
             input.removeTap(onBus: 0)
             removeObserver()
+            self.sink = nil
             throw CaptureError.sourceUnavailable
         }
         self.engine = engine
@@ -54,6 +59,7 @@ public final class MicrophoneSource: AudioCaptureSource {
         engine?.stop()
         engine = nil
         removeObserver()
+        sink = nil
         isRunning = false
     }
 
@@ -67,7 +73,7 @@ public final class MicrophoneSource: AudioCaptureSource {
         converter: AVAudioConverter, target: AVAudioFormat, sink: CaptureSourceSink
     ) -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
         nonisolated(unsafe) let sink = sink
-        nonisolated(unsafe) let converter = converter
+        let converter = converter
         return { buffer, _ in
             let ratio = target.sampleRate / buffer.format.sampleRate
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 16
