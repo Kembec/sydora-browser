@@ -26,6 +26,8 @@ let package = Package(
         .package(path: "../sydora/integrations"),
         // Sydora: the resource governor's policy (sydora/runtime).
         .package(path: "../sydora/runtime"),
+        // Sydora: the audio capture lifecycle (sydora/capture, tested on its own).
+        .package(path: "../sydora/capture"),
     ],
     targets: [
         .target(
@@ -58,7 +60,8 @@ let package = Package(
                            .product(name: "SydoraShared", package: "Shared"),
                            .product(name: "SydoraSecurity", package: "security"),
                            .product(name: "SydoraIntegrations", package: "integrations"),
-                           .product(name: "SydoraRuntime", package: "runtime")],
+                           .product(name: "SydoraRuntime", package: "runtime"),
+                           .product(name: "SydoraCapture", package: "capture")],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
                 // Apple's on-device model (macOS 26 and later); Sydora still starts on macOS 15.
