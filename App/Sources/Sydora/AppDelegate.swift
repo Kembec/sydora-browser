@@ -1025,7 +1025,7 @@ enum MainMenu {
 
         main.addItem(submenu("Ansicht", [
             item("Sidebar ein-/ausblenden", #selector(AppDelegate.toggleSidebar(_:)), "s"),
-            item(CaptureControl.menuTitle, #selector(AppDelegate.toggleCapture(_:)), "a", [.command, .option]),
+            CaptureController.shared.styled(item(CaptureControl.menuTitle, #selector(AppDelegate.toggleCapture(_:)), "a", [.command, .option])),
             item("Bibliothek", #selector(AppDelegate.toggleLibrary(_:)), "l", [.command, .shift]),
             item("Bibliothek", #selector(AppDelegate.toggleLibrary(_:)), "b", [.command, .option], hidden: true),
             item("Agents", #selector(AppDelegate.toggleAgents(_:)), "0", .control),
