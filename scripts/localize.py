@@ -333,11 +333,11 @@ INFO_PLIST = {
         "it": "I siti web possono chiedere di usare la fotocamera.",
     },
     "NSMicrophoneUsageDescription": {
-        "en": "Websites can ask to use your microphone.",
-        "de": "Websites können nach der Verwendung deines Mikrofons fragen.",
-        "fr": "Les sites web peuvent demander à utiliser votre microphone.",
-        "es": "Los sitios web pueden solicitar el uso de tu micrófono.",
-        "it": "I siti web possono chiedere di usare il microfono.",
+        "en": "Websites can ask to use your microphone. Sydora also records audio when you ask it to, with the microphone button in the sidebar or ⌥⌘A.",
+        "de": "Websites können nach der Verwendung deines Mikrofons fragen. Sydora nimmt außerdem Audio auf, wenn du es verlangst: mit dem Mikrofonknopf in der Seitenleiste oder ⌥⌘A.",
+        "fr": "Les sites web peuvent demander à utiliser votre microphone. Sydora enregistre aussi le son quand vous le demandez, avec le bouton microphone de la barre latérale ou ⌥⌘A.",
+        "es": "Los sitios web pueden solicitar el uso de tu micrófono. Sydora también graba audio cuando tú se lo pides, con el botón de micrófono de la barra lateral o ⌥⌘A.",
+        "it": "I siti web possono chiedere di usare il microfono. Sydora registra anche l’audio quando glielo chiedi, con il pulsante del microfono nella barra laterale o ⌥⌘A.",
     },
     "NSBluetoothAlwaysUsageDescription": {
         "en": "Websites can ask to use your Bluetooth devices.",

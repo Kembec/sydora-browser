@@ -287,6 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var quitProbe: (() -> Void)?
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        CaptureController.shared.releaseForTermination()
         if let quitProbe {
             quitProbe()
             return .terminateCancel
@@ -814,6 +815,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         browser.state.editingSpaceID = browser.state.space.id
     }
     @objc func toggleSidebar(_ sender: Any?) { browser?.toggleSidebar() }
+    @objc func toggleCapture(_ sender: Any?) {
+        CaptureController.shared.toggle(profileID: browser?.state.space.profileID ?? "")
+    }
     @objc func toggleLibrary(_ sender: Any?) { browser?.toggleLibrary() }
     @objc func toggleToolbar(_ sender: Any?) { browser?.toggleChromeToolbar() }
     @objc func editBoost(_ sender: Any?) { browser?.editBoost() }
@@ -1019,6 +1023,7 @@ enum MainMenu {
 
         main.addItem(submenu("Ansicht", [
             item("Sidebar ein-/ausblenden", #selector(AppDelegate.toggleSidebar(_:)), "s"),
+            item(CaptureControl.menuTitle, #selector(AppDelegate.toggleCapture(_:)), "a", [.command, .option]),
             item("Bibliothek", #selector(AppDelegate.toggleLibrary(_:)), "l", [.command, .shift]),
             item("Bibliothek", #selector(AppDelegate.toggleLibrary(_:)), "b", [.command, .option], hidden: true),
             item("Agents", #selector(AppDelegate.toggleAgents(_:)), "0", .control),
