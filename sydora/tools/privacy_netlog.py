@@ -13,8 +13,9 @@ sydora/security/egress.json, and fails when:
     (--consented RULE,…);
   - the sentinel (text typed but never confirmed) appears anywhere in the log.
 
-The report it writes contains only host names, counts and verdicts, so it
-can be kept as evidence.
+The report it writes contains only host names, counts, verdicts and, for a
+host outside local/necessary/security, the traffic annotation hashes and
+source types that asked for it, so it can be kept as evidence.
 
   privacy_netlog.py --netlog run.json --registry egress.json
                     [--sentinel TEXT] [--consented RULE,…] [--report out.json] [--report-only]
@@ -90,6 +91,35 @@ def inventory(log):
     return counts
 
 
+def origins(log):
+    """{host: {"annotations": [...], "sources": [...]}} — who asked for each host.
+
+    Chromium logs a request's network traffic annotation (an integer hash of
+    the requesting component's unique_id) on REQUEST_ALIVE and the URL on
+    later events of the same source, so both are joined by source id. Only
+    the hash and the source type name are kept: never a path or a query.
+    """
+    names = {v: k for k, v in (log.get("constants", {}).get("logSourceType") or {}).items()}
+    by_source, hosts_of = {}, {}
+    for event in log.get("events", []):
+        source = event.get("source") or {}
+        sid = source.get("id")
+        params = event.get("params") or {}
+        entry = by_source.setdefault(sid, {"annotations": set(), "type": names.get(source.get("type"), str(source.get("type")))})
+        if isinstance(params.get("traffic_annotation"), int):
+            entry["annotations"].add(params["traffic_annotation"])
+        found = set()
+        walk(params, found)
+        for host in found:
+            hosts_of.setdefault(host, set()).add(sid)
+    result = {}
+    for host, sids in hosts_of.items():
+        annotations = sorted({a for sid in sids for a in by_source[sid]["annotations"]})
+        sources = sorted({by_source[sid]["type"] for sid in sids})
+        result[host] = {"annotations": annotations, "sources": sources}
+    return result
+
+
 def classify(host, registry):
     if host in registry.get("local", []):
         return {"class": "local", "rule": "local"}
@@ -102,10 +132,14 @@ def classify(host, registry):
 def check(log_text, registry, sentinel=None, consented=()):
     log = load_netlog(log_text)
     hosts = inventory(log)
+    asked_by = origins(log)
     entries, failures = [], []
     for host in sorted(hosts):
         verdict = classify(host, registry)
-        entries.append({"host": host, "events": hosts[host], **verdict})
+        entry = {"host": host, "events": hosts[host], **verdict}
+        if verdict["class"] not in ("local", "necessary", "security"):
+            entry.update(asked_by.get(host, {"annotations": [], "sources": []}))
+        entries.append(entry)
         if verdict["class"] == "unknown":
             failures.append(f"unregistered host {host}")
         elif verdict["class"] == "forbidden":
@@ -165,6 +199,15 @@ def self_test():
                      "suggestqueries.google.com": "forbidden", "unknown.example": "unknown"}, hosts
     assert result["sentinel_hits"] == 1
     assert len(result["failures"]) == 3, result["failures"]
+    # A failing host names the component that asked for it (annotation hash
+    # joined by source id), never its path.
+    tagged = {"constants": {"logSourceType": {"URL_REQUEST": 1}}, "events": [
+        {"type": 1, "source": {"id": 7, "type": 1}, "params": {"traffic_annotation": 12345}},
+        {"type": 2, "source": {"id": 7, "type": 1}, "params": {"url": "https://suggestqueries.google.com/x?q=1"}},
+    ]}
+    entry = check(json.dumps(tagged), registry)["hosts"][0]
+    assert (entry["annotations"], entry["sources"]) == ([12345], ["URL_REQUEST"]), entry
+    assert "/x" not in json.dumps(entry)
     # A log cut off mid-write (the browser quit) is still read.
     cut = text[: text.rfind('{"type": 5')]
     assert len(load_netlog(cut)["events"]) == 4
@@ -208,6 +251,8 @@ def main():
             json.dump(result, handle, indent=2)
     for entry in result["hosts"]:
         print(f"  {entry['class']:<11} {entry['host']:<45} {entry['events']:>5}  {entry['rule'] or '-'}")
+        if "annotations" in entry:
+            print(f"              asked by: annotations {entry['annotations'] or '-'} · sources {entry['sources'] or '-'}")
     print(f"  sentinel hits: {result['sentinel_hits']}  events: {result['events']}")
     for failure in result["failures"]:
         print(f"FAIL {failure}")
