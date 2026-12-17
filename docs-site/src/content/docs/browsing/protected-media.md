@@ -63,7 +63,7 @@ A message says so once per page. **Mit Safaris Engine öffnen** sends the site t
 
 ## Your data on these pages
 
-Each profile has its own WebKit store for cookies, storage and cache, and a private window has one in memory only, gone when it closes. Logins from Chromium, including those imported from Arc, are not in it: you sign in to each service once more. The stores live under `~/Library/WebKit/dev.sydora.kembec/WebsiteDataStore/`. The pages tell the sites they are Safari, with this Mac's Safari version, because the services choose their DRM by browser.
+Each profile has its own WebKit store for cookies, storage and cache, and a private window has one in memory only, gone when it closes. Logins from Chromium, including those imported from Arc, are not in it: you sign in to each service once more. The stores live under `~/Library/WebKit/dev.sydora.kembec.community/WebsiteDataStore/`. The pages tell the sites they are Safari, with this Mac's Safari version, because the services choose their DRM by browser.
 
 ## What works the same
 
