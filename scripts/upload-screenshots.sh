@@ -45,7 +45,7 @@ PY
 echo "Uploading $(ls "$work/screenshots/de-DE" | wc -l | tr -d ' ') screenshots to version $version"
 LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 fastlane deliver \
   --api_key_path "$work/api_key.json" \
-  --app_identifier dev.sydora.kembec.ios --platform ios --app_version "$version" \
+  --app_identifier "$("$root/scripts/ios-bundle-id.sh")" --platform ios --app_version "$version" \
   --screenshots_path "$work/screenshots" --overwrite_screenshots true \
   --skip_binary_upload true --skip_metadata true --skip_app_version_update true \
   --submit_for_review false --run_precheck_before_submit false --force true

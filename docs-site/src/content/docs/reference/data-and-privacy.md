@@ -92,8 +92,8 @@ A feature that a new version of Chromium broke can be switched off without holdi
 The switches: `peek`, `tabPreviews`, `agentChats`, `boosts`, `drmWebKit` (streaming services with Safari's engine), `fairPlay` (streaming services in Chromium) and `fairPlayVideo` (only Netflix and Disney+ of those). To switch one off on your Mac only:
 
 ```sh
-defaults write dev.sydora.kembec disabledFeatures -array peek
-defaults delete dev.sydora.kembec disabledFeatures   # all on again
+defaults write dev.sydora.kembec.community disabledFeatures -array peek
+defaults delete dev.sydora.kembec.community disabledFeatures   # all on again
 ```
 
 ## The page chat's browser tools

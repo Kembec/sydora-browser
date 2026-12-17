@@ -114,9 +114,10 @@ jobs:
           # with it, mid-test. The app's own log (Documents/selftest/
           # selftest.log) and its process decide when it is done.
           started=$SECONDS
+          bundle_id="$(scripts/ios-bundle-id.sh)"
           xcrun simctl launch --stdout="$PWD/selftest.log" --stderr="$PWD/selftest-stderr.log" \
-            "$udid" dev.sydora.kembec.ios -selftest -relay http://localhost:8787
-          applog="$(xcrun simctl get_app_container "$udid" dev.sydora.kembec.ios data)/Documents/selftest/selftest.log"
+            "$udid" "$bundle_id" -selftest -relay http://localhost:8787
+          applog="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)/Documents/selftest/selftest.log"
           app="Devices/$udid/.*/Sydora.app/Sydora"
           for i in $(seq 1 480); do
             grep -q "DONE failures=" "$applog" 2>/dev/null && break
@@ -129,7 +130,7 @@ jobs:
           if pgrep -f "$app" > /dev/null; then
             grep -q "DONE failures=" "$applog" 2>/dev/null ||
               echo "::warning::The self-test did not finish in 480s and was stopped"
-            xcrun simctl terminate "$udid" dev.sydora.kembec.ios || true
+            xcrun simctl terminate "$udid" "$bundle_id" || true
           fi
           echo "Self-test ran $((SECONDS - started))s"
           cat "$applog" 2>/dev/null || echo "No self-test log"

@@ -2381,7 +2381,7 @@ func copy(_ string: String) {
 /// The clipboard; the self-test copies into a pasteboard of its own instead.
 @MainActor
 var copyPasteboard: NSPasteboard {
-    AppPaths.isSelfTest ? NSPasteboard(name: NSPasteboard.Name("dev.sydora.kembec.selftest")) : .general
+    AppPaths.isSelfTest ? NSPasteboard(name: NSPasteboard.Name((Bundle.main.bundleIdentifier ?? "Sydora") + ".selftest")) : .general
 }
 
 // MARK: - Middle click
