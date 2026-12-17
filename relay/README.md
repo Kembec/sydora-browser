@@ -35,7 +35,7 @@ and end a live share against it:
 
 ```sh
 App/build/Sydora.app/Contents/MacOS/Sydora --selftest --relay http://localhost:8787
-xcrun simctl launch --console-pty booted dev.sydora.kembec.ios -selftest -relay http://localhost:8787
+xcrun simctl launch --console-pty booted "$(scripts/ios-bundle-id.sh)" -selftest -relay http://localhost:8787
 ```
 
 `node relay/test/serve.mjs 8787` does the same with nothing to install, its data

@@ -33,7 +33,7 @@
   // Sydora says so when it changes the icon.
   __weak SydoraDockTile* weakSelf = self;
   self.observer = [NSDistributedNotificationCenter.defaultCenter
-      addObserverForName:([[NSBundle bundleForClass:[self class]] objectForInfoDictionaryKey:@"SydoraDockNotification"] ?: @"dev.sydora.kembec.dockIconChanged")
+      addObserverForName:([[NSBundle bundleForClass:[self class]] objectForInfoDictionaryKey:@"SydoraDockNotification"] ?: @"dev.sydora.kembec.community.dockIconChanged")
                   object:nil
                    queue:NSOperationQueue.mainQueue
               usingBlock:^(NSNotification* notification) {

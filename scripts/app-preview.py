@@ -24,6 +24,7 @@ BAR = 240 / BPM
 W, H = 886, 1920
 ROOT = Path(__file__).resolve().parent.parent
 ICON = ROOT / "iOS/Sydora/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+BUNDLE_ID = subprocess.run([ROOT / "scripts/ios-bundle-id.sh"], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def font(size, weight="Bold"):
@@ -52,7 +53,7 @@ FPS = 30
 
 
 def record(udid, display, out, log, seconds=80):
-    subprocess.run(["xcrun", "simctl", "terminate", udid, "dev.sydora.kembec.ios"], capture_output=True)
+    subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID], capture_output=True)
     command = ["xcrun", "simctl", "io", udid, "recordVideo", "--codec=h264", "--force"]
     if display != "-":
         command.append(f"--display={display}")
@@ -61,7 +62,7 @@ def record(udid, display, out, log, seconds=80):
     with open(log, "w") as file:
         file.write(f"[rec] start {time.time()}\n")
         file.flush()
-        app = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", udid, "dev.sydora.kembec.ios", "-demo"],
+        app = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", udid, BUNDLE_ID, "-demo"],
                                stdout=file, stderr=subprocess.STDOUT)
         end = time.time() + seconds
         while time.time() < end and "[demo] done" not in open(log, errors="ignore").read():
@@ -87,11 +88,11 @@ SHOTS = [
 def shots(udid, display, directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["xcrun", "simctl", "terminate", udid, "dev.sydora.kembec.ios"], capture_output=True)
+    subprocess.run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID], capture_output=True)
     with tempfile.TemporaryDirectory() as temp:
         log = Path(temp) / "run.log"
         with open(log, "w") as file:
-            app = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", udid, "dev.sydora.kembec.ios", "-demo"],
+            app = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", udid, BUNDLE_ID, "-demo"],
                                    stdout=file, stderr=subprocess.STDOUT)
             waiting = list(SHOTS)
             end = time.time() + 120
