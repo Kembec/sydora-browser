@@ -13,6 +13,14 @@ let engineFrameworks = ProcessInfo.processInfo.environment["SYDORA_ENGINE_FRAMEW
         .appendingPathComponent("../Vendor/engine/Chromium.app/Contents/Frameworks")
         .standardizedFileURL.path
 
+// The Sydora Privacy Engine (sydora/privacy-ffi, Rust): App/build.sh builds
+// the static library and sets SYDORA_PRIVACY_LIB to its folder.
+let privacyLib = ProcessInfo.processInfo.environment["SYDORA_PRIVACY_LIB"]
+    ?? URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .appendingPathComponent(".build/privacy-engine/release")
+        .standardizedFileURL.path
+
 let package = Package(
     name: "Sydora",
     platforms: [.macOS(.v15)],
@@ -38,6 +46,19 @@ let package = Package(
                 .linkedFramework("AppKit"),
             ]
         ),
+        // Sydora's built-in content blocker: the request filter the engine
+        // asks about every request (PrivacyShield.swift).
+        .target(
+            name: "SydoraPrivacy",
+            dependencies: ["SydoraCore"],
+            publicHeadersPath: "include",
+            linkerSettings: [
+                .unsafeFlags(["-L", privacyLib, "-lsydora_privacy_ffi"]),
+                // What Rust's standard library needs beyond libSystem
+                // (cargo rustc -- --print native-static-libs).
+                .linkedLibrary("iconv"),
+            ]
+        ),
         // Netflix and Disney+ in a Chromium page: Apple's sample-buffer
         // player with FairPlay keys, and a copy of the site's controls over
         // it (ProtectedVideo.swift). Objective-C++, adapted from Ardia.
@@ -55,7 +76,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "Sydora",
-            dependencies: ["SydoraCore", "SydoraProtectedVideo",
+            dependencies: ["SydoraCore", "SydoraProtectedVideo", "SydoraPrivacy",
                            .product(name: "SydoraLocalization", package: "Localization"),
                            .product(name: "SydoraShared", package: "Shared"),
                            .product(name: "SydoraSecurity", package: "security"),

@@ -346,6 +346,16 @@ final class SelfTest {
             }
             return
         }
+        // --blocker-test: the content blocker (SelfTestContentBlocker.swift).
+        if CommandLine.arguments.contains("--blocker-test") {
+            after(0.5) {
+                self.contentBlockerChecks {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
         // --ai-test: only the AI features (SelfTestAI.swift), in a few seconds.
         if CommandLine.arguments.contains("--ai-test") {
             populate()

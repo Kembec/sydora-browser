@@ -7,9 +7,11 @@ Short version: the filtering core is Brave's `adblock` crate (adblock-rust),
 wrapped by a new Sydora crate, [`sydora/privacy`](../privacy), that verifies
 signed filter-list updates, keeps the last-known-good engine on any failure,
 applies Balanced / Strict / Custom policies with per-site exceptions, and
-keeps the counters a Shield UI needs. It is tested and benchmarked on its
-own. **It is not wired into the browser yet**: that needs a new hook in the
-Chromium layer and a rebuild of the engine ("Engine integration" below).
+keeps the counters a Shield UI needs. The app links it
+([`sydora/privacy-ffi`](../privacy-ffi)), offers it in Settings and in the
+Site Control Center, and hands it to the engine. **It takes effect with the
+first engine built with this layer** ("Engine integration" below); with an
+older engine the app says that it blocks nothing.
 Nothing here makes Sydora immune to tracking or ads; filter lists are an
 arms race and lose sometimes.
 
@@ -66,8 +68,7 @@ MPL-2.0 is file-level copyleft. For Sydora (MIT):
   EasyPrivacy: GPLv3 or CC BY-SA 3.0, at the user's choice). They are data
   the browser downloads, not code linked into it; if Sydora re-hosts them
   (see Filter Lifecycle), the mirror keeps their headers and attribution.
-- To do when this ships (outside this change's scope): an entry in the
-  root `NOTICE` and in the app's credits.
+- The root `NOTICE` names both; the app's credits still have to.
 
 ### Verdict: **adopt, with conditions**
 
@@ -289,26 +290,25 @@ real browsing session would be blocked.
 
 | Component | Status | What it is |
 |---|---|---|
-| Network Filtering | **IMPLEMENTED-IN-CRATE** (not in the browser) | adblock-rust decisions per request, policies, exceptions. Browser side blocked on the engine hook (4.1). |
+| Network Filtering | **WRITTEN** in the engine layer and the app (4.1); in effect with the next engine build | adblock-rust decisions per request, normal and private windows. |
 | Tracker Protection | **IMPLEMENTED-IN-CRATE** (list-based), CNAME uncloaking **DESIGNED** (4.3) | EasyPrivacy through the same engine. Cookie/storage partitioning stays Chromium's. |
-| Cosmetic Filtering | **IMPLEMENTED-IN-CRATE** (selectors, generic lookup, `:style` checks); page injection **DESIGNED** (4.2) | |
+| Cosmetic Filtering | **WRITTEN** in the engine layer and the app (4.2); in effect with the next engine build | Selectors, generic lookup, procedural rules, `:style` checks. |
 | Scriptlet Engine | **DESIGNED** only (2b) | Off: no resources registered. Needs Sydora's own signed scriptlet bundle and the engine injector. |
 | Fingerprint Protection | **NOT STARTED** | Needs Blink changes (canvas/audio/WebGL noise, API surface reduction) in the engine; not a list feature. |
 | Filter Lifecycle | **IMPLEMENTED-IN-CRATE** (verification, rollback/freeze, last-known-good, archive, cache); updater and list mirror **DESIGNED** (4.4) | |
-| Privacy Policy Engine | **IMPLEMENTED-IN-CRATE** (Balanced/Strict/Custom, per-profile site exceptions); settings UI **NOT STARTED** | Strict's extra list (`sydora-strict` slot) is not chosen yet. |
-| Local Privacy Insights | **IMPLEMENTED-IN-CRATE** (bounded counters, 4.5); UI **NOT STARTED** | Local only, never sent. |
+| Privacy Policy Engine | **IMPLEMENTED-IN-CRATE** (Balanced/Strict/Custom, per-profile site exceptions); the app uses Balanced, with an on/off switch and site exceptions (4.5) | Strict's extra list (`sydora-strict` slot) is not chosen yet. |
+| Local Privacy Insights | **IMPLEMENTED-IN-CRATE** (bounded counters, 4.5); the app shows blocked requests per site | Local only, never sent. |
 
 ### 4.1 Engine integration and the blocker
 
-The prebuilt engine (`sydora/engine.lock`, Chromium 158.0.8127.91) has a
-navigation hook (`sydora::g_navigation_throttle_hook`, used by
-`PaneNavigationThrottle` in `engine/chromium/sydora/pane.mm`) but **no
-hook that sees subresource requests**, and the Swift app cannot add one:
-every request path is inside the Chromium framework. So in-browser
-blocking needs (1) a new hook in the Chromium layer, (2) the Rust crate
-linked into the framework, (3) an engine rebuild through the protocol in
-`ENGINE.md`. A Chromium build is not possible in this environment, so no
-C++ was written into `engine/`; the plan:
+**Status: written, not yet in a released engine.** The engine pinned in
+`sydora/engine.lock` has no hook that sees subresource requests, and the
+Swift app cannot add one: every request path is inside the Chromium
+framework. In-browser blocking therefore needs (1) a hook in the Chromium
+layer, (2) the filter callable from it, (3) an engine rebuild through
+`ENGINE.md`. (1) and (2) are in the tree; (3) is the next engine build
+after Chrome 159 is pinned. Until then the app sees an engine without
+`+[OACEngine setRequestFilter:]` and says that it blocks nothing.
 
 **Which interface.** `ContentBrowserClient::WillCreateURLLoaderFactory`,
 the browser-process hook that lets an embedder put a proxy in front of
@@ -334,58 +334,115 @@ Considered and not chosen as the main path:
 - The existing navigation throttle: covers documents and frames only; can
   serve as a first step for `$document`/`$subdocument` blocking.
 
-**Where it plugs in** (apply.sh's style): a declaration in
-`engine/chromium/hooks/sydora_engine_hooks.h` next to the others, e.g.
-`inline URLLoaderFactoryHook g_url_loader_factory_hook = nullptr;`, and one
-`edit(...)` in apply.sh on `chrome/browser/chrome_content_browser_client.cc`
-that calls it at the end of `ChromeContentBrowserClient::WillCreateURLLoaderFactory`
-(after Chrome's own proxies), with a `done` marker like the existing hooks
-so a moved anchor fails the apply loudly. The proxy itself lives in
-`engine/chromium/sydora/` (new `privacy.mm`), registered at start-up as
-`pane.mm` registers its throttle. The exact anchor text and parameter list
-must be read from the 158.0.8127.91 checkout when the hook is written; they
-change between Chrome versions.
+**Where it plugs in.** `sydora::g_url_loader_factory_hook`
+(`engine/chromium/hooks/sydora_engine_hooks.h`), called by one apply.sh
+`edit(...)` in `ChromeContentBrowserClient::WillCreateURLLoaderFactory`,
+after Chrome's own proxies (extensions' webRequest included) and before
+`MaybeSetTargetNetwork` (same anchor text in 158.0.8127.88 and
+159.0.8154.59), with a done marker so a moved anchor fails the apply. The
+proxy is `engine/chromium/sydora/request_filter.mm`, installed in
+`SydoraEngineMain` before `ChromeMain`. It is appended for navigations of
+frames inside a page (never a top-level page), document and worker
+subresources and service-worker scripts and fetches, in every profile:
+an off-the-record profile (private windows) gets the same proxy. Downloads,
+prefetch, DevTools and requests of Chrome's own pages and extensions are
+not filtered. A blocked request completes with `net::ERR_BLOCKED_BY_CLIENT`
+and never reaches the network service; nothing is decrypted, redirected or
+rewritten.
 
-**Threading.** One `PrivacyEngine` per list set, shared by profiles with
-the same lists, on a dedicated sequence (adblock-rust's regex cache is
-behind a mutex; one sequence avoids contention). Lifecycle and compile on
-a background sequence; the request path gets the active `Arc` and never
-waits for a compile. At startup the cache loads in ~7–16 ms (measured);
-until then, requests from pages wait for the engine with a short cap rather
-than pass unfiltered, and any that do pass are counted and reported.
+**The contract.** `App/Sources/SydoraCore/include/SydoraRequestFilter.h`,
+plain C: a struct (size-prefixed, so a newer filter can tell an older
+engine) with the URL, the destination mapped from
+`network::mojom::RequestDestination`, the top frame's and the initiator's
+origins and whether the profile is off the record; the filter answers
+allow or block. The app registers `sydora_privacy_filter` with
+`+[OACEngine setRequestFilter:]` before the message loop
+(`App/Sources/Sydora/PrivacyShield.swift`).
 
-**Linking Rust.** As Brave does: the crate is exposed to C++ through a
-`cxx` bridge (a small `ffi` module: `check`, `cosmetic`, `apply_update`,
-`status`, opaque engine handle) and built as a static library linked into
-`//sydora:core`. Two ways, in order of preference:
+**Threading.** The proxies are bound on one background sequence
+(`base::ThreadPool`, user-blocking), never the UI thread, and the filter
+runs there. The Rust side takes a read lock and an `Arc` of the active
+engine per request and never waits for a load; loads compile or read the
+cache on a background queue of the app and swap the engine in. One engine
+serves every profile (same lists). Requests that arrive before the lists
+are loaded (the cache loads in ~10 ms, before pages usually start) pass and
+are counted as `unfiltered` in the stats; making them wait with a short
+cap is a later refinement.
 
-1. GN `rust_static_library` inside the Chromium tree with the crates
-   vendored for Chromium's Rust build (Chromium's `gnrt` tooling, as Brave
-   vendors its crates). One Rust standard library in the binary.
-   Requires Chromium's Rust toolchain ≥ 1.88.
-2. A `cargo build --locked` static library linked as a prebuilt `.a`.
-   Simpler, but a second Rust standard library next to Chromium's own Rust
-   code risks duplicate symbols; only acceptable if the link proves clean.
+**Redirects and WebSockets.** An allowed request can still be redirected to
+an ad server, so `redirect_guard.mm` stands between the loader and its
+client and asks the filter again for every new address; a blocked one ends
+as the first request would have. WebSockets don't go through a loader
+factory: a second hook, `g_web_socket_hook`, is called in
+`ChromeContentBrowserClient::CreateWebSocket` and answers a blocked one with
+the same error. That question is asked on the UI thread (a few µs, and
+rare). A blocked image or frame also asks Blink to collapse its element.
 
-Chromium builds Rust with `panic = "abort"`, so the crate's `catch_unwind`
-around compilation does nothing there. Parsing untrusted lists should then
-run in a sandboxed utility process. Open issue: the compiled bytes coming
-back from that process are less trusted than the browser, and adblock-rust
-skips FlatBuffer verification when loading its own version's format.
-Either the browser compiles in-process (accepting that a parser panic
-crashes it; failure is then a crash, not a silent pass) or adblock-rust
-gains a load path that always verifies (an upstream change). Until one is
-chosen, compile in the browser process.
+**Linking Rust.** Neither of the two options considered first (a GN
+`rust_static_library` in Chromium's tree, or a cargo `.a` linked into the
+framework next to Chromium's own Rust) was needed. The crate's C ABI
+(`sydora/privacy-ffi`, `staticlib`) is linked into the **app**
+(`sydora/scripts/build-privacy-engine.sh`, `App/Package.swift`), and the
+engine calls it through the function pointer it is given. So: no Rust in
+the Chromium build and no second Rust standard library in the framework
+(the app and the framework are separate images), list and engine updates
+need no Chromium rebuild, and the crate keeps `panic = "unwind"`: every
+FFI entry point catches panics, and a panic lets the request through and
+counts it rather than crashing the browser. Lists are parsed in the browser
+process; a sandboxed compile stays the open issue it was (adblock-rust has
+no always-verifying load).
+
+**Not covered.** WebSockets of shared and service workers (they have no
+frame to judge them by); pages in Safari's engine (WebKit); scriptlets
+(2b). Requests of downloads, prefetch, DevTools and Chrome's own pages are
+let through on purpose.
 
 ### 4.2 Cosmetic filtering in pages
 
-On `ReadyToCommitNavigation` for a frame: `cosmetic(page_url)` →
-hide selectors and procedural actions as JSON → a fixed script in the
-isolated world (`RenderFrameHost::ExecuteJavaScriptInIsolatedWorld`) adds a
-`<style>` with `selector { display: none !important }` and applies
-procedural actions; a `MutationObserver` there reports new classes/ids,
-answered by `generic_selectors` unless `generichide`. List text only ever
-reaches the page as CSS selectors and declarations, already validated.
+**The contract.** `App/Sources/SydoraCore/include/SydoraCosmeticFilter.h`,
+plain C like the request filter's. The engine
+(`engine/chromium/sydora/cosmetic_filter.mm`) knows nothing about lists: it
+runs, in an isolated world of each document, the script the app hands it,
+and later asks that script what is new. The app's side is
+`sydora/privacy-ffi/src/cosmetic.rs`; the script is one fixed file,
+`src/cosmetic.js`, called with the page's data as JSON.
+
+1. When a frame's document commits, `document_script` answers with the
+   script and the site's hide selectors and procedural rules. The script
+   adds a constructed style sheet (`adoptedStyleSheets`), which no page
+   policy (CSP) refuses and which exists before the page has a root element.
+2. A `MutationObserver` in the isolated world collects classes and ids. The
+   engine asks for them when the document is parsed, when it stops loading
+   and after user interaction, with pauses that grow from 250 ms to 4 s and
+   then stop: an idle page causes no wakeups, a hidden one isn't asked.
+3. `report`, off the main thread, answers with the generic selectors those
+   names need, unless `$generichide` applies.
+
+**What list text can do.** It reaches the page as selectors, as `:style()`
+declarations the crate checked, or as arguments of the procedural operators
+in `cosmetic.js`. It never becomes script; a selector with a brace is
+dropped, and a rule the script doesn't know is skipped on its own. What the
+page reports is untrusted as well: size-limited, parsed as JSON, and used
+only to look names up.
+
+A frame counts as part of the page it is in: excepting a site also leaves
+its embedded frames alone. Chrome's own popup windows get the request
+filter but no cosmetic filter.
+
+Known limit: adblock-rust hands `:has-text()` inside `:has()` over as plain
+CSS, which no browser accepts; those rules do nothing. In the lists of
+2026-12-24 that is 70 of the 1,565 rules that apply to the 266 sites with
+procedural rules in EasyList; every other one was accepted by Chrome.
+
+Tests: `tests/cosmetic.rs` (the C interface: hostile lines, exceptions,
+malformed reports) and `tests/cosmetic_page.mjs` (the script in a headless
+Chromium-based browser, on a page with the strictest CSP).
+
+Measured on 2026-12-24 with that day's lists (84,917 + 57,184 rules), Apple
+M3 Pro, release build, six well-known sites 200 times each, load average
+3–5: `document_script` p50 87 µs, p99 112 µs, max 235 µs; `report` with 306
+names p50 18 µs, p99 24 µs; 24 KB of script for a typical news page. The
+engine-side cost is measured with the engine build.
 
 ### 4.3 CNAME uncloaking
 
@@ -412,7 +469,18 @@ withheld update visible as `Stale` within days. The client updater (app or
 engine side) downloads at most the declared size and hands bytes to
 `apply_update`; list updates are independent of Chromium releases.
 
-### 4.5 Sydora Shield: data the engine exposes
+### 4.5 Sydora Shield
+
+**In the app.** Settings › General has the switch and the list of excepted
+sites; the Site Control Center has the switch for the current site, and how
+many requests were blocked there since the launch. An exception covers a
+host and its subdomains. It is saved with the settings, except when made in
+a private window: then it is kept in memory and forgotten, like that
+window's counts, with the last private window. Without lists, or with an
+engine that has no filter, both places say that nothing is blocked. Checks:
+`--selftest --blocker-test` (`SelfTestContentBlocker.swift`).
+
+**Data the crate exposes for more.**
 
 Everything is local and in memory; per-site counts are browsing history
 and are cleared with history.
@@ -465,11 +533,10 @@ browser (including the thread hop), and recorded in `PERFORMANCE.md`.
 
 | Item | Blocked on |
 |---|---|
-| Requests actually filtered in Sydora | New `WillCreateURLLoaderFactory` (and WebSocket) hook in `engine/chromium` + Rust linked into the framework + engine rebuild (4.1). Not possible without a Chromium build. |
-| Cosmetic injection, scriptlets | Same rebuild (isolated-world injection lives in the engine); scriptlets also need a signed resource bundle. |
-| CNAME uncloaking | The hook (4.1) and a resolver call per request. |
+| Filtering in effect in Sydora | The engine build with this layer (after Chrome 159 is pinned), and a first `privacy-lists-*` release (`sydora/scripts/update-privacy-lists.sh`, the owner's step). |
+| Scriptlets | A signed resource bundle of Sydora's own (2b). Sites that serve ads from their own player, such as YouTube's video ads, need them. |
+| CNAME uncloaking | A resolver call per request (4.3). |
 | Fingerprint protection | Blink changes in the engine; separate work. |
-| Signed list mirror and updater | A list-signing key, a CI job and the client download path (4.4). The verification side is done. |
-| Shield UI, policy settings UI | The engine hook (nothing to show yet); UI strings in all five localizations. |
-| `NOTICE` / credits entry for adblock-rust (MPL-2.0) | Shipping it. |
+| Signed list mirror and updater | A list-signing key, a CI job and the client download path (4.4). Until then lists ship with the app, mirrored as release assets and pinned by size and SHA-256 in `sydora/privacy-lists.json` (fetched at build time like the engine), and get older between releases. |
+| Strict and Custom policies in Settings | A choice of lists for Strict. |
 | Compile in a sandboxed process | adblock-rust has no always-verifying load (4.1, open issue). |

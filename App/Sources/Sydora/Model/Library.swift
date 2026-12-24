@@ -498,6 +498,10 @@ struct Settings: Codable, Equatable {
     /// Chromium's HTTPS-First mode: http:// addresses try https:// first and
     /// warn before loading without it.
     var httpsOnly = false
+    /// Sydora's own blocker of ads and trackers (PrivacyShield), and the
+    /// sites (hosts) it leaves alone.
+    var contentBlocker = true
+    var contentBlockerExceptions: [String] = []
     /// Where DevTools open (Ansicht › DevTools anordnen).
     var devToolsDock = DevToolsDock.right
     /// Streaming services (Spotify, Netflix …) open in WebKit, which plays
@@ -608,6 +612,9 @@ struct Settings: Codable, Equatable {
         keepChatSitesAwake = try container.decodeIfPresent(Bool.self, forKey: .keepChatSitesAwake) ?? defaults.keepChatSitesAwake
         keepAwakeSites = try container.decodeIfPresent([String].self, forKey: .keepAwakeSites) ?? defaults.keepAwakeSites
         httpsOnly = try container.decodeIfPresent(Bool.self, forKey: .httpsOnly) ?? defaults.httpsOnly
+        contentBlocker = try container.decodeIfPresent(Bool.self, forKey: .contentBlocker) ?? defaults.contentBlocker
+        contentBlockerExceptions = try container.decodeIfPresent([String].self, forKey: .contentBlockerExceptions)
+            ?? defaults.contentBlockerExceptions
         devToolsDock = try container.decodeIfPresent(DevToolsDock.self, forKey: .devToolsDock) ?? defaults.devToolsDock
         protectedMediaWebKit = try container.decodeIfPresent(Bool.self, forKey: .protectedMediaWebKit) ?? defaults.protectedMediaWebKit
         fairPlayInChromium = try container.decodeIfPresent(Bool.self, forKey: .fairPlayInChromium) ?? defaults.fairPlayInChromium
@@ -648,6 +655,7 @@ extension Settings {
     @MainActor func applyToChromium() {
         ChromiumPrivacy.apply()
         OACProfile.setPreference("https_only_mode_enabled", value: httpsOnly)
+        PrivacyShield.apply(isEnabled: contentBlocker, exceptions: contentBlockerExceptions)
         OACPane.devToolsDock = devToolsDock.dock
         ProtectedMedia.isEnabled = protectedMediaWebKit
         FairPlay.isEnabled = fairPlayInChromium

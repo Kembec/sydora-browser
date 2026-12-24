@@ -7,6 +7,9 @@
 
 #include <memory>
 
+#include "content/public/browser/content_browser_client.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "services/network/public/mojom/websocket.mojom-forward.h"
 #include "ui/base/window_open_disposition.h"
 
 class BrowserWindow;
@@ -14,12 +17,24 @@ class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
 class GURL;
 
+namespace net {
+class IsolationInfo;
+}
+namespace network {
+class URLLoaderFactoryBuilder;
+}
+namespace url {
+class Origin;
+}
+
 namespace base {
 class CommandLine;
 }
 
 namespace content {
+class BrowserContext;
 class NavigationThrottleRegistry;
+class RenderFrameHost;
 class WebContents;
 }
 namespace input {
@@ -107,6 +122,27 @@ inline BrowserWindowHook g_browser_window_hook = nullptr;
 // page Sydora shows, which Sydora then lays out; false leaves it Chrome's.
 using DevToolsLayoutHook = bool (*)(content::WebContents* inspected);
 inline DevToolsLayoutHook g_devtools_layout_hook = nullptr;
+
+// Chrome made a URLLoaderFactory (ChromeContentBrowserClient::
+// WillCreateURLLoaderFactory, after Chrome's own proxies): Sydora may append
+// its request filter to |builder| (engine/chromium/sydora/request_filter.mm).
+using URLLoaderFactoryHook =
+    void (*)(content::BrowserContext* context,
+             content::RenderFrameHost* frame,
+             content::ContentBrowserClient::URLLoaderFactoryType type,
+             const url::Origin& request_initiator,
+             const net::IsolationInfo& isolation_info,
+             network::URLLoaderFactoryBuilder& builder);
+inline URLLoaderFactoryHook g_url_loader_factory_hook = nullptr;
+
+// A frame (or its dedicated worker) opens a WebSocket (ChromeContentBrowser-
+// Client::CreateWebSocket). Returns true when Sydora blocked it, having taken
+// |client| and told the page; false leaves |client| alone and Chrome goes on.
+using WebSocketHook =
+    bool (*)(content::RenderFrameHost* frame,
+             const GURL& url,
+             mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>& client);
+inline WebSocketHook g_web_socket_hook = nullptr;
 
 }  // namespace sydora
 
