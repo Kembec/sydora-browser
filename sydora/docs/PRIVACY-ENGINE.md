@@ -533,7 +533,7 @@ browser (including the thread hop), and recorded in `PERFORMANCE.md`.
 
 | Item | Blocked on |
 |---|---|
-| Filtering in effect in Sydora | The engine build with this layer (after Chrome 159 is pinned), and a first `privacy-lists-*` release (`sydora/scripts/update-privacy-lists.sh`, the owner's step). |
+| Filtering in effect in Sydora | The engine build with this layer, pinned in `sydora/engine.lock`. The first lists are published and pinned (`privacy-lists-20261224-1721`); the next ones come from `sydora/scripts/update-privacy-lists.sh`, and publishing them is the owner's step. |
 | Scriptlets | A signed resource bundle of Sydora's own (2b). Sites that serve ads from their own player, such as YouTube's video ads, need them. |
 | CNAME uncloaking | A resolver call per request (4.3). |
 | Fingerprint protection | Blink changes in the engine; separate work. |

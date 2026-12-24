@@ -1,5 +1,22 @@
 {
   "_comment": "The filter lists Sydora's content blocker ships with, pinned by size and SHA-256. The bytes come only from this repository's privacy-lists-* releases (a mirror of the upstream lists, made by sydora/scripts/update-privacy-lists.sh). Empty tag: no lists pinned yet; the app then reports that it blocks nothing.",
-  "tag": "",
-  "lists": []
+  "tag": "privacy-lists-20261224-1721",
+  "lists": [
+    {
+      "id": "easylist",
+      "file": "easylist.txt",
+      "sequence": 1,
+      "sha256": "5df038aa57f6ec23633f93c2696156ef77e3d25e83209f12bdce73db7fe0d5b5",
+      "bytes": 2225555,
+      "source": "https://easylist.to/easylist/easylist.txt"
+    },
+    {
+      "id": "easyprivacy",
+      "file": "easyprivacy.txt",
+      "sequence": 1,
+      "sha256": "06cab448779642bb7b77e95f75f82c865e1857ba162b3d1b010987a2b719119b",
+      "bytes": 1534521,
+      "source": "https://easylist.to/easylist/easyprivacy.txt"
+    }
+  ]
 }
