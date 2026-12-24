@@ -23,7 +23,8 @@ elif command -v rustup >/dev/null; then
     rustup toolchain install "$TOOLCHAIN" --profile minimal
   fi
   # By path: another rustc earlier in PATH (Homebrew's) would be used else.
-  export RUSTC="$(rustup which --toolchain "$TOOLCHAIN" rustc)"
+  RUSTC="$(rustup which --toolchain "$TOOLCHAIN" rustc)"
+  export RUSTC
   CARGO=("$(rustup which --toolchain "$TOOLCHAIN" cargo)")
 else
   cat >&2 <<MSG
