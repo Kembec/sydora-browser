@@ -39,6 +39,7 @@ struct SiteControls: View {
             }
             if origin != nil, item.pane != nil {
                 Divider()
+                ContentBlockerRow(browser: browser, item: item)
                 engineRow
             }
             if let origin, let profile {

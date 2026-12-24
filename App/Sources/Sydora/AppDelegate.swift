@@ -441,6 +441,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func browserDidClose(_ browser: BrowserWindowController) {
         browsers.removeAll { $0 === browser }
         if lastActiveBrowser === browser { lastActiveBrowser = nil }
+        if browser.isPrivate, !browsers.contains(where: \.isPrivate) {
+            PrivacyShield.forgetPrivateBrowsing()
+            library.settings.applyToChromium()
+        }
     }
 
     /// Links opened from other apps (when Sydora is the default browser).

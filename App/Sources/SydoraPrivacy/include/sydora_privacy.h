@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 
+#include "SydoraCosmeticFilter.h"
 #include "SydoraRequestFilter.h"
 
 #ifdef __cplusplus
@@ -44,6 +45,10 @@ typedef struct SydoraPrivacyStats {
 // The SydoraRequestFilter the engine calls. Thread-safe.
 int32_t sydora_privacy_filter(const SydoraFilterRequest* request);
 
+// The SydoraCosmeticFilter for +[OACEngine setCosmeticFilter:]; valid
+// forever.
+const SydoraCosmeticFilter* sydora_privacy_cosmetic_filter(void);
+
 // Loads the lists the manifest at `lists_json` describes (each pinned by
 // size and SHA-256) and makes them active; `cache` (may be NULL) keeps the
 // compiled engine between launches. Up to ~0.1 s on a cache miss: call it
@@ -52,8 +57,17 @@ int32_t sydora_privacy_load(const char* lists_json, const char* cache);
 
 void sydora_privacy_set_enabled(int32_t enabled);
 
-// 0, or -1 when `host` isn't a host name or no lists are loaded.
-int32_t sydora_privacy_set_site_exception(const char* host, int32_t enabled);
+// Makes `hosts` (separated by newlines) the sites, with their subdomains,
+// the filter leaves alone, instead of the previous ones. Returns how many
+// were refused (not a host name), or -1 when `hosts` isn't text.
+int32_t sydora_privacy_set_site_exceptions(const char* hosts);
+
+// Requests blocked on the pages of `host` since the app started or the
+// counts were cleared; a private window's are counted apart. Memory only.
+uint64_t sydora_privacy_site_blocked(const char* host, int32_t off_the_record);
+
+// Forgets those counts, or only the private windows'.
+void sydora_privacy_clear_site_counts(int32_t only_off_the_record);
 
 // 0, or -1 for a NULL `out`.
 int32_t sydora_privacy_stats(SydoraPrivacyStats* out);

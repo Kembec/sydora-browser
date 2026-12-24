@@ -10,8 +10,10 @@
 // (sydora/privacy-ffi, Rust over Brave's adblock-rust), and the engine
 // never links Rust itself.
 //
-// Threading: called on background sequences, never on the main thread, and
-// possibly from several sequences at once. A filter must be thread-safe,
+// Asked again for every address an allowed request is redirected to.
+//
+// Threading: called on background sequences, possibly several at once; only
+// a WebSocket is asked about on the main thread, when a page opens one. A filter must be thread-safe,
 // must not block, and should answer within the budget in
 // sydora/docs/PRIVACY-ENGINE.md (p99 <= 25 us). Any value other than
 // kSydoraFilterBlock lets the request through.

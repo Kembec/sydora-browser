@@ -5,15 +5,20 @@
 // For each request it asks the filter the app registered with
 // +[OACEngine setRequestFilter:]; a blocked request fails with
 // net::ERR_BLOCKED_BY_CLIENT before it reaches the network service, and an
-// allowed one goes on unchanged. Nothing is decrypted or rewritten.
+// allowed one goes on unchanged, its redirects checked by a RedirectGuard.
+// Nothing is decrypted or rewritten. A blocked image or frame also gives up
+// its place in the page (should_collapse_initiator).
+//
+// WebSockets don't come through a URLLoaderFactory: g_web_socket_hook asks
+// the filter when a page opens one.
 //
 // The proxies live on one background thread (a thread, not just a sequence:
 // SelfDeletingURLLoaderFactory checks it is used on one thread), never the
 // UI thread; the filter runs there (thread-safe, non-blocking by contract).
 //
-// Not covered yet (sydora/docs/PRIVACY-ENGINE.md, "Engine integration"):
-// redirects of an allowed request are not checked again, and WebSockets
-// (WillCreateWebSocket) are not filtered.
+// Not covered (sydora/docs/PRIVACY-ENGINE.md, "Engine integration"):
+// WebSockets of shared and service workers, which Chrome opens without
+// saying for which page.
 
 #include <atomic>
 #include <string>
@@ -40,8 +45,10 @@
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
+#include "services/network/public/mojom/websocket.mojom.h"
 #include "sydora/include/SydoraRequestFilter.h"
 #include "sydora/internal.h"
+#include "sydora/redirect_guard.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
@@ -113,6 +120,37 @@ bool WebInitiator(const url::Origin& origin) {
          origin.scheme() == url::kHttpsScheme;
 }
 
+bool Blocks(const GURL& url,
+            int32_t destination,
+            const std::string& top_frame_origin,
+            const std::string& initiator,
+            bool off_the_record) {
+  SydoraRequestFilter filter = g_filter.load(std::memory_order_acquire);
+  if (!filter || !Filterable(url)) {
+    return false;
+  }
+  SydoraFilterRequest query = {};
+  query.struct_size = sizeof(query);
+  query.destination = destination;
+  query.url = url.possibly_invalid_spec().c_str();
+  query.top_frame_origin = top_frame_origin.c_str();
+  query.initiator_origin = initiator.c_str();
+  query.off_the_record = off_the_record ? 1 : 0;
+  return filter(&query) == kSydoraFilterBlock;
+}
+
+std::string SerializeOrEmpty(const url::Origin& origin) {
+  return origin.opaque() ? std::string() : origin.Serialize();
+}
+
+network::URLLoaderCompletionStatus BlockedStatus(int32_t destination) {
+  network::URLLoaderCompletionStatus status(net::ERR_BLOCKED_BY_CLIENT);
+  status.should_collapse_initiator =
+      destination == kSydoraDestinationImage ||
+      destination == kSydoraDestinationSubdocument;
+  return status;
+}
+
 class RequestFilterFactory : public network::SelfDeletingURLLoaderFactory {
  public:
   RequestFilterFactory(
@@ -138,39 +176,41 @@ class RequestFilterFactory : public network::SelfDeletingURLLoaderFactory {
       mojo::PendingRemote<network::mojom::URLLoaderClient> client,
       const net::MutableNetworkTrafficAnnotationTag& traffic_annotation)
       override {
-    if (Blocked(request)) {
-      mojo::Remote<network::mojom::URLLoaderClient>(std::move(client))
-          ->OnComplete(
-              network::URLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT));
+    if (!Filterable(request.url)) {
+      target_->CreateLoaderAndStart(std::move(loader), request_id, options,
+                                    request, std::move(client),
+                                    traffic_annotation);
       return;
     }
-    target_->CreateLoaderAndStart(std::move(loader), request_id, options,
-                                  request, std::move(client),
+    const int32_t destination = ToSydora(request);
+    std::string initiator = request.request_initiator
+                                ? SerializeOrEmpty(*request.request_initiator)
+                                : std::string();
+    if (Blocks(request.url, destination, top_frame_origin_, initiator,
+               off_the_record_)) {
+      mojo::Remote<network::mojom::URLLoaderClient>(std::move(client))
+          ->OnComplete(BlockedStatus(destination));
+      return;
+    }
+    RedirectGuard* guard = base::MakeSelfDeleting<RedirectGuard>(
+        std::move(loader), std::move(client),
+        base::BindRepeating(
+            [](int32_t destination, const std::string& top_frame_origin,
+               const std::string& initiator, bool off_the_record,
+               const GURL& url) {
+              return Blocks(url, destination, top_frame_origin, initiator,
+                            off_the_record);
+            },
+            destination, top_frame_origin_, std::move(initiator),
+            off_the_record_),
+        BlockedStatus(destination));
+    target_->CreateLoaderAndStart(guard->TargetLoaderReceiver(), request_id,
+                                  options, request, guard->TargetClientRemote(),
                                   traffic_annotation);
   }
 
  private:
   ~RequestFilterFactory() override = default;
-
-  bool Blocked(const network::ResourceRequest& request) const {
-    SydoraRequestFilter filter = g_filter.load(std::memory_order_acquire);
-    if (!filter || !Filterable(request.url)) {
-      return false;
-    }
-    const std::string& url = request.url.possibly_invalid_spec();
-    std::string initiator;
-    if (request.request_initiator && !request.request_initiator->opaque()) {
-      initiator = request.request_initiator->Serialize();
-    }
-    SydoraFilterRequest query = {};
-    query.struct_size = sizeof(query);
-    query.destination = ToSydora(request);
-    query.url = url.c_str();
-    query.top_frame_origin = top_frame_origin_.c_str();
-    query.initiator_origin = initiator.c_str();
-    query.off_the_record = off_the_record_ ? 1 : 0;
-    return filter(&query) == kSydoraFilterBlock;
-  }
 
   mojo::Remote<network::mojom::URLLoaderFactory> target_;
   const std::string top_frame_origin_;
@@ -233,6 +273,25 @@ void MaybeFilter(content::BrowserContext* context,
           context->IsOffTheRecord()));
 }
 
+// A page or dedicated worker opens a WebSocket: true when it is blocked, and
+// then the page has been told. On the UI thread, like every WebSocket.
+bool BlockWebSocket(
+    content::RenderFrameHost* frame,
+    const GURL& url,
+    mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>& client) {
+  const url::Origin& top =
+      frame->GetOutermostMainFrame()->GetLastCommittedOrigin();
+  if (!WebInitiator(top) || !WebInitiator(frame->GetLastCommittedOrigin()) ||
+      !Blocks(url, kSydoraDestinationWebSocket, SerializeOrEmpty(top),
+              SerializeOrEmpty(frame->GetLastCommittedOrigin()),
+              frame->GetBrowserContext()->IsOffTheRecord())) {
+    return false;
+  }
+  mojo::Remote<network::mojom::WebSocketHandshakeClient>(std::move(client))
+      ->OnFailure("", net::ERR_BLOCKED_BY_CLIENT, /*response_code=*/-1);
+  return true;
+}
+
 }  // namespace
 
 void SetRequestFilter(SydoraRequestFilter filter) {
@@ -241,6 +300,7 @@ void SetRequestFilter(SydoraRequestFilter filter) {
 
 void InstallRequestFilterHook() {
   g_url_loader_factory_hook = &MaybeFilter;
+  g_web_socket_hook = &BlockWebSocket;
 }
 
 }  // namespace sydora
