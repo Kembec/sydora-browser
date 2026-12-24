@@ -145,6 +145,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
             self.resizeSidebar(to: self.sidebarOnRight ? self.rootView.bounds.width - x - 4 : x + 4)
         }
         sidebarHandle.onDragStart = { [weak self] in self?.beginSidebarResize() }
+        sidebarHandle.onDragEnd = { [weak self] in self?.endSidebarResize() }
         rootView.addSubview(sidebarHandle)
         sidebarEdge.onEnter = { [weak self] in MainActor.assumeIsolated { self?.floatingSidebar.show() } }
         rootView.addSubview(sidebarEdge)
@@ -188,12 +189,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         }
         for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.applyTheme() }
-            }
-        }
-        // Another Sydora window in front sends this one to the back too.
-        for name in [NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.applyTheme() }
             }
         }
@@ -246,8 +241,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     /// The window in front: Sydora is active and this is its main window.
     /// (The self-test and its screenshots always look like that.)
     private var isFrontmost: Bool {
-        AppPaths.isSelfTest || (NSApp.isActive && window?.isMainWindow == true)
+        AppPaths.isSelfTest ? !selfTestInBack : NSApp.isActive && window?.isMainWindow == true
     }
+    /// The self-test's word for a window behind another one.
+    var selfTestInBack = false
 
     /// The space's theme, resolved for the Mac's light or dark mode: every
     /// color of the sidebar, the command bar, menus and toasts comes from it.
@@ -259,30 +256,37 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
     func applyTheme() {
         let theme = self.theme
         let glassy = library.settings.glass
+        // Several events tell the same change; the same look is not drawn twice.
+        let look = WindowLook(theme: theme, active: isFrontmost, glassTint: glassy ? library.settings.glassTint : nil,
+                              colorHex: state.space.colorHex, size: background.bounds.size)
+        guard look != self.look else { return }
+        self.look = look
         // macOS 26: Liquid Glass with the colors over it; before, frosted
         // glass and the colors over that. The background shows the glass
         // only while the window is in front.
-        background.apply(theme, active: isFrontmost, glassTint: glassy ? library.settings.glassTint : nil)
+        background.apply(theme, active: look.active, glassTint: look.glassTint)
         // The desktop shows through: in the glass look, and faintly behind
         // the theme while the window is in front.
         window?.isOpaque = false
         window?.backgroundColor = .clear
-        if isFrontmost, !isStandalone, !AppPaths.isSelfTest {
+        if look.active, !isStandalone, !AppPaths.isSelfTest {
             AppIcons.spaceDidChange(state.space.colorHex)
         }
-        window?.appearance = theme.appearance
+        // Setting it, also to the same one, makes every view in the window update.
+        if window?.appearance != theme.appearance { window?.appearance = theme.appearance }
         focusRing.color = theme.focusRing
         // An agent chat is light or dark like the pages, not like the space.
         agentHost?.appearance = NSApp.effectiveAppearance
         pageChatHost?.appearance = NSApp.effectiveAppearance
         floatingSidebar.applyTheme()
     }
+    private var look: WindowLook?
 
     // MARK: Layout
 
     /// The sidebar's width; the library needs a bit more room.
     var sidebarWidth: CGFloat {
-        let width = CGFloat(library.settings.sidebarWidth)
+        let width = CGFloat(state.sidebarDragWidth ?? library.settings.sidebarWidth)
         return state.libraryVisible ? max(width, 400) : width
     }
 
@@ -568,52 +572,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, OACPa
         library.setNeedsSave()
     }
 
-    /// Dragging the sidebar's inner edge to make it |x| wide. Narrow enough
-    /// (far to the left, or to the right with the sidebar there), it
-    /// collapses like Arc's; dragging back out (still holding) opens it again.
-    /// The width is shared by all windows; a drag that collapses the
-    /// sidebar leaves it as it was before the drag.
-    func resizeSidebar(to x: CGFloat) {
-        if x < 150 {
-            if state.sidebarVisible {
-                state.sidebarVisible = false
-                if let width = sidebarWidthBeforeDrag { setSidebarWidth(width) }
-                layoutContent()
-            }
-            return
-        }
-        if !state.sidebarVisible {
-            guard x > 200 else { return }
-            state.sidebarVisible = true
-        }
-        setSidebarWidth(Double(max(200, min(440, (x + 4).rounded()))))
-    }
-
-    /// The width as the drag began, to go back to when it collapses.
-    private var sidebarWidthBeforeDrag: Double?
-
-    func beginSidebarResize() {
-        sidebarWidthBeforeDrag = library.settings.sidebarWidth
-    }
-
-    /// Every window shows the shared width, so every window lays out again.
-    private func setSidebarWidth(_ width: Double) {
-        defer { layoutContent() }
-        guard library.settings.sidebarWidth != width else { return }
-        library.settings.sidebarWidth = width
-        let others = (NSApp.delegate as? AppDelegate)?.browsers.filter { $0 !== self } ?? []
-        others.forEach { $0.layoutContent() }
-        library.setNeedsSave()
-    }
-
     /// Lays out now and once more after AppKit has settled (animated
-    /// resizes, screen changes), so the pane windows never drift.
+    /// resizes, screen changes), so the pane windows never drift. A window
+    /// being dragged calls this per frame: only the last one looks again.
     private func relayoutSoon() {
         layoutContent()
+        relayouts += 1
+        let relayout = relayouts
         for delay in [0.05, 0.3] {
-            after(delay) { [weak self] in self?.layoutContent() }
+            after(delay) { [weak self] in if let self, self.relayouts == relayout { self.layoutContent() } }
         }
     }
+    private var relayouts = 0
 
     func windowDidResize(_ notification: Notification) {
         layoutContent()
@@ -2457,8 +2427,9 @@ final class SplitDividerView: NSView {
         didSet { if stacked != oldValue { window?.invalidateCursorRects(for: self) } }
     }
     var onDrag: ((Int, CGFloat) -> Void)?
-    /// Called as a drag begins.
+    /// Called as a drag begins and as it ends.
     var onDragStart: (() -> Void)?
+    var onDragEnd: (() -> Void)?
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: stacked ? .resizeUpDown : .resizeLeftRight)
@@ -2466,6 +2437,10 @@ final class SplitDividerView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         onDragStart?()
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        onDragEnd?()
     }
 
     override func mouseDragged(with event: NSEvent) {

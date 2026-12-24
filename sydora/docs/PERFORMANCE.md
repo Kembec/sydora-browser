@@ -374,13 +374,55 @@ are evaluated with the body they belong to, hover stays `onHover` state,
 and site-data clearing keeps at most 32 results and one one-shot timeout
 per clear in progress.
 
+## Two windows on two displays, and the Rust core (2026-12-24)
+
+Measured with `sydora/dev/two-window-bench.sh`: two windows filling two
+displays, 300 synthetic tabs, a history of 35,000
+pages. Main-thread CPU per action, **with the work the action leaves for
+later** (SwiftUI updates, delayed layouts): the time neither window can draw.
+Release build on both sides (Swift 6.3.3, Apple M3 Pro, load average 5–8),
+three alternating runs, medians. Before = 971a847 with only the bench added.
+
+| Action | Before | After | |
+|---|---|---|---|
+| A key in the command bar | 58.4 ms | **10.7 ms** | of which before the list draws, p95: 74.0 → 3.8 ms |
+| History search and completion alone | 32.0 ms | **0.7 ms** | p95 36.0 → 1.5 ms |
+| Music playing in a background tab, per 1/60 s | 6.2 ms | **0.3 ms** | for as long as it plays |
+| Dragging the sidebar's edge, per event | 21.6 ms | **8.0 ms** | a 60 Hz frame is 16.7 ms |
+| A page visit | 0.46 ms | 0.27 ms | no disk write on the main thread |
+| Focus from one window to the other | 8.8 ms | 10.0 ms | no change beyond the spread (8.3–11.8 and 9.0–10.0) |
+| Switching tabs | 6.7 ms | 6.1 ms | within the spread |
+| Moving a window, per event | 1.2 ms | 1.2 ms | within the spread: a layout costs little while nothing changes size |
+| Idle, both windows, all processes | 0.13 % of a core | 0.06 % | within the spread |
+| Memory, all processes | 410 MB | 432 MB | the history is now in memory |
+
+What changed:
+
+- **History in Rust** (`sydora/core`, [RUST.md](RUST.md)): pages in memory in
+  rank order with a small signature each; the disk behind a thread of its own.
+- **Typed text against tabs in Rust**: Foundation's `contains` over every tab's
+  title and address was 96 % of what a key still cost once the history was fast.
+- **Equalizer in Core Animation** (`UI/Equalizer.swift`): a SwiftUI timeline
+  redrew the sidebar's player 30 times a second in each window.
+- **The sidebar's width** goes to the other windows when the drag ends
+  (`Browser/SidebarResize.swift`), not on every event.
+- **One look per change** (`Browser/WindowLook.swift`): a focus change applied
+  the theme twice per window; the same look is not applied again.
+- **Moving a window** lays out once per event, and twice more only after the
+  last one, instead of three times per event.
+
+A debug build of the app costs about the same in this bench (a key 56.1 ms,
+the sidebar 23.0 ms, one run): the time was in SQLite, Foundation and SwiftUI,
+which are optimized either way.
+
 ## Open items, by expected impact
 
 1. ~~The Swift layer ships unoptimised because of the Swift 6.2 crash~~:
    since 2026-12-13 the release build is optimised and needs Swift 6.3,
    on which the crash does not occur ([KNOWN-ISSUES](KNOWN-ISSUES.md)).
-2. History queries still run on the main thread (now ~10–20 ms): move them
-   to a background connection with cancellation.
+2. ~~History queries still run on the main thread (now ~10–20 ms)~~: from
+   memory since 2026-12-24, under 2 ms at p95 (above). What moves to Rust
+   next: [RUST.md](RUST.md).
 3. ~~Library.json is decoded three times before Chromium starts~~: once
    since 2026-12-08 (above).
 4. Built-in content scripts run in every frame (`media.js` in an isolated
@@ -392,8 +434,10 @@ per clear in progress.
 
 ## How to measure
 
-- Command bar: copy the index (`sqlite3 "file:…/History.sqlite?mode=ro"
-  ".backup /tmp/h.sqlite"`) and time the queries in `Model/History.swift`
+- Two windows on two displays: `sydora/dev/two-window-bench.sh`, before and
+  after, alternating, same build configuration.
+- History in SQLite: copy the index (`sqlite3 "file:…/History.sqlite?mode=ro"
+  ".backup /tmp/h.sqlite"`) and time the statements in `Model/History.swift`
   with `.timer on`. Never measure on the live file.
 - Memory, CPU and latencies in everyday conditions, 50–500 tabs:
   `sydora/dev/resource-bench.sh` ([BENCHMARKS.md](BENCHMARKS.md)).

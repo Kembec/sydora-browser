@@ -126,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rebuildMenu()
         library.settings.applyToChromium()
         history = History()
+        history.warmUp()
         // A second launch (another copy of the app, or `open` again) ends up
         // here: show the window and open any links it carried.
         OACEngine.relaunchHandler = { [weak self] arguments in
@@ -310,6 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Separate windows are saved with the library (see
         // restoreSeparateWindows) and come back at the next launch.
         library?.freeze()
+        history?.flush()
         if !selfTest {
             AppIcons.saveForDock()
             Updater.shared.installOnQuit()

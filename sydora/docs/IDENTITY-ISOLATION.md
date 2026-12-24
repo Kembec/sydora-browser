@@ -20,7 +20,7 @@ boundary: Sydora's own data must follow it too.
 | Address completion | any profile's pages | the current profile's pages only |
 | Open tabs and pinned tabs in results | every space | spaces of the current profile |
 | Closed tabs (archive) in results | every space | closed in a space of the current profile; entries with no known space are not shown |
-| Search cache | keyed by query | keyed by scope and query; emptied by every write |
+| Search cache | keyed by query | none: the pages are in memory, apart by profile (`sydora/core`) |
 | Private window | read every profile's history | records nothing, reads nothing, offers no chat |
 
 **Across profiles** (Settings › Profile › Befehlsleiste › "In allen
