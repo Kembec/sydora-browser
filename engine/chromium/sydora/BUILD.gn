@@ -8,6 +8,7 @@ assert(is_mac)
 
 source_set("core") {
   sources = [
+    "cosmetic_filter.mm",
     "dialogs.mm",
     "engine.mm",
     "engine_main.mm",
@@ -16,11 +17,16 @@ source_set("core") {
     "include/OACEngine.h",
     "include/OACPane.h",
     "include/OACProfile.h",
+    "include/SydoraCosmeticFilter.h",
+    "include/SydoraRequestFilter.h",
     "internal.h",
     "page_window.h",
     "page_window.mm",
     "pane.mm",
     "profile.mm",
+    "redirect_guard.h",
+    "redirect_guard.mm",
+    "request_filter.mm",
     "toolbar.h",
     "toolbar.mm",
   ]
@@ -50,6 +56,7 @@ source_set("core") {
     "//chrome/browser/ui/javascript_dialogs",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/toolbar",
+    "//chrome/common",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
     "//components/download/public/common:public",
@@ -69,8 +76,10 @@ source_set("core") {
     "//components/web_modal",
     "//components/zoom",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
     "//net",
     "//services/network/public/cpp",
+    "//services/network/public/mojom",
     "//third_party/blink/public/mojom:mojom_platform_headers",
     "//ui/base",
     "//ui/gfx",

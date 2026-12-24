@@ -317,6 +317,20 @@ private struct GeneralPage: View {
                     .onChange(of: library.settings.httpsOnly) { library.settings.applyToChromium() }
             }
         }
+        Section(title: "Werbung und Tracker",
+                footer: "Die Filterlisten EasyList und EasyPrivacy kommen mit Sydora; nichts über deine Seiten verlässt den Mac. Seiten in Safaris Engine blockiert Sydora nicht.") {
+            Row(symbol: "shield.lefthalf.filled", color: .green, title: "Werbung und Tracker blockieren",
+                detail: ContentBlockerText.detail(PrivacyShield.state)) {
+                Toggle("", isOn: $library.settings.contentBlocker).labelsHidden().toggleStyle(.switch)
+                    .onChange(of: library.settings.contentBlocker) { library.settings.applyToChromium() }
+            }
+            Row(symbol: "shield.slash", color: .gray, title: "Ausnahmen",
+                detail: "Websites, auf denen nichts blockiert wird, durch Kommas getrennt. Auch im Site Control Center (⌃⌘I).",
+                showsDivider: false) {
+                SiteListField(sites: $library.settings.contentBlockerExceptions, placeholder: "example.com")
+                    .onChange(of: library.settings.contentBlockerExceptions) { library.settings.applyToChromium() }
+            }
+        }
         Section(title: "Geschützte Inhalte",
                 footer: "Spotify, Netflix, Disney+, Prime Video und andere Streamingdienste spielen ihre Videos und Musik nur mit Apples FairPlay. Ihre Seiten öffnen deshalb mit Safaris Engine (WebKit), im selben Tab; Chrome-Erweiterungen laufen dort nicht. Pro Website änderst du das im Site Control Center.") {
             Row(symbol: "safari", color: .blue, title: "DRM-Seiten mit Safaris Engine abspielen",

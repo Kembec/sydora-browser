@@ -628,6 +628,7 @@ class PrivatePopup : public content::WebContentsDelegate {
   PrivatePopup(std::unique_ptr<content::WebContents> contents, const gfx::Rect& bounds)
       : contents_(std::move(contents)) {
     contents_->SetDelegate(this);
+    sydora::ObserveForCosmeticFilter(contents_.get());
     NSRect frame = NSMakeRect(0, 0, bounds.width() > 0 ? bounds.width() : 500,
                               bounds.height() > 0 ? bounds.height() : 600);
     window_ = [[NSWindow alloc] initWithContentRect:frame
@@ -1382,6 +1383,7 @@ content::WebContents* FocusedContentsForBrowser(BrowserWindowInterface* browser)
                         std::make_unique<base::SupportsUserData::Data>());
   _contents = contents.get();
   RegisterContents(_contents, self);
+  sydora::ObserveForCosmeticFilter(_contents);
   _observer = std::make_unique<PaneObserver>(_contents, self);
   if (browser) {
     browser->GetTabStripModel()->AppendWebContents(std::move(contents), /*foreground=*/false);
