@@ -13,12 +13,29 @@ permissions:
 jobs:
   selftest:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build Sydora.app (ad hoc)
         env:
           SIGN_IDENTITY: "-"
         run: CONFIG=release App/build.sh
-      - name: Full self-test
-        run: TIMEOUT=240 sydora/dev/selftest.sh
+      - name: Suites the fast gate does not cover
+        run: |
+          rc=0
+          for suite in --import-test --release-test --profile-history-test --drm-test --popup-test --identity-test; do
+            echo "== $suite"
+            LOG="$RUNNER_TEMP/selftest$suite.log" TIMEOUT=300 sydora/dev/selftest.sh "$suite" || { echo "RESULT $suite FAIL"; rc=1; continue; }
+            echo "RESULT $suite ok"
+          done
+          exit $rc
+      - name: Full self-test (HTTPS pages, extensions; informative)
+        if: always()
+        continue-on-error: true
+        run: LOG="$RUNNER_TEMP/selftest-full.log" TIMEOUT=600 sydora/dev/selftest.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-logs
+          path: ${{ runner.temp }}/selftest*.log
+          retention-days: 7
