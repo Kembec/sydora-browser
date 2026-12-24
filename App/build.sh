@@ -43,8 +43,10 @@ export SYDORA_PRIVACY_LIB="$APP_DIR/.build/privacy-engine/release"  # read by Pa
 # Its filter lists, pinned in sydora/privacy-lists.json (fetch-privacy-lists.sh).
 PRIVACY_LISTS="$("$ROOT/sydora/scripts/fetch-privacy-lists.sh")"
 
-swift build "${SWIFT_ARGS[@]}"
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
+# SwiftPM does not notice a new static library: without its old binary, it links again.
+if [[ "$SYDORA_PRIVACY_LIB/libsydora_privacy_ffi.a" -nt "$BIN/Sydora" ]]; then rm -f "$BIN/Sydora"; fi
+swift build "${SWIFT_ARGS[@]}"
 
 # write_plist <path> <executable> <bundle id> <display name> <extra plist entries>
 # Written next to the target and moved into place, so that LaunchServices

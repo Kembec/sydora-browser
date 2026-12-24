@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 
+#include "SydoraCosmeticFilter.h"
 #include "SydoraRequestFilter.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -71,6 +72,12 @@ OAC_EXPORT
 /// Engines built before this method existed don't respond to it: check
 /// respondsToSelector: first.
 + (void)setRequestFilter:(nullable SydoraRequestFilter)filter;
+
+/// Hides what blocked ads leave behind in every frame of Sydora's pages;
+/// NULL turns it off for documents loaded from then on. |filter| must stay
+/// valid (SydoraCosmeticFilter.h). As with setRequestFilter:, check
+/// respondsToSelector: first.
++ (void)setCosmeticFilter:(nullable const SydoraCosmeticFilter*)filter;
 
 @end
 

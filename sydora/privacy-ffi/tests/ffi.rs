@@ -1,65 +1,12 @@
 //! The C ABI end to end, as the app and the engine use it. The engine's
 //! state is process-wide, so the tests run one at a time (LOCK).
 
-use std::ffi::{CString, c_char};
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+mod common;
 
+use std::ffi::c_char;
+
+use common::*;
 use sydora_privacy_ffi::*;
-
-static LOCK: Mutex<()> = Mutex::new(());
-
-const LIST: &str = include_str!("../../privacy/fixtures/test-list.txt");
-const PAGE: &str = "https://site.example";
-
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sydora-privacy-ffi-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
-fn write_lists(dir: &Path, text: &str, sha: &str, bytes: usize) -> CString {
-    std::fs::write(dir.join("test.txt"), text).unwrap();
-    let manifest = format!(
-        r#"{{"lists":[{{"id":"test","file":"test.txt","sequence":1,"sha256":"{sha}","bytes":{bytes}}}]}}"#
-    );
-    let path = dir.join("lists.json");
-    std::fs::write(&path, manifest).unwrap();
-    CString::new(path.to_str().unwrap()).unwrap()
-}
-
-fn good_lists(dir: &Path) -> CString {
-    let sha = sydora_privacy::engine::sha256_hex(LIST.as_bytes());
-    write_lists(dir, LIST, &sha, LIST.len())
-}
-
-fn cstr(s: &str) -> CString {
-    CString::new(s).unwrap()
-}
-
-fn ask(url: &str, top: &str, destination: i32) -> i32 {
-    let (url, top, initiator) = (cstr(url), cstr(top), cstr(top));
-    let request = SydoraFilterRequest {
-        struct_size: std::mem::size_of::<SydoraFilterRequest>() as u32,
-        destination,
-        url: url.as_ptr(),
-        top_frame_origin: top.as_ptr(),
-        initiator_origin: initiator.as_ptr(),
-        off_the_record: 0,
-    };
-    unsafe { sydora_privacy_filter(&request) }
-}
-
-fn stats() -> SydoraPrivacyStats {
-    let mut out = SydoraPrivacyStats::default();
-    assert_eq!(unsafe { sydora_privacy_stats(&mut out) }, 0);
-    out
-}
-
-fn reset() {
-    sydora_privacy_reset();
-}
 
 #[test]
 fn nothing_loaded_lets_requests_through_and_says_so() {
@@ -184,16 +131,44 @@ fn turned_off_lets_everything_through() {
 #[test]
 fn a_site_exception_lets_that_site_load_its_ads() {
     let _g = LOCK.lock().unwrap();
-    reset();
-    let dir = folder("exception");
-    let lists = good_lists(&dir);
-    assert_eq!(unsafe { sydora_privacy_load(lists.as_ptr(), std::ptr::null()) }, LOAD_OK);
-    let host = cstr("site.example");
-    assert_eq!(unsafe { sydora_privacy_set_site_exception(host.as_ptr(), 1) }, 0);
+    load_test_list("exception");
+    assert_eq!(except("site.example\n"), 0);
     assert_eq!(ask("https://ads.example/banner.js", PAGE, DEST_SCRIPT), FILTER_ALLOW);
+    assert_eq!(ask("https://ads.example/banner.js", "https://www.site.example:8443", DEST_SCRIPT), FILTER_ALLOW);
     assert_eq!(ask("https://ads.example/banner.js", "https://other.example", DEST_SCRIPT), FILTER_BLOCK);
-    assert_eq!(unsafe { sydora_privacy_set_site_exception(host.as_ptr(), 0) }, 0);
+    assert_eq!(except(""), 0);
     assert_eq!(ask("https://ads.example/banner.js", PAGE, DEST_SCRIPT), FILTER_BLOCK);
+}
+
+#[test]
+fn exceptions_set_before_the_lists_are_loaded_count() {
+    let _g = LOCK.lock().unwrap();
+    reset();
+    assert_eq!(except("site.example\nnot a host\n\nother.example"), 1);
+    let lists = good_lists(&folder("early-exception"));
+    assert_eq!(unsafe { sydora_privacy_load(lists.as_ptr(), std::ptr::null()) }, LOAD_OK);
+    assert_eq!(ask("https://ads.example/banner.js", PAGE, DEST_SCRIPT), FILTER_ALLOW);
+    assert_eq!(ask("https://ads.example/banner.js", "https://third.example", DEST_SCRIPT), FILTER_BLOCK);
+    assert_eq!(unsafe { sydora_privacy_set_site_exceptions(std::ptr::null()) }, -1);
+}
+
+#[test]
+fn blocked_requests_are_counted_per_site_and_private_windows_apart() {
+    let _g = LOCK.lock().unwrap();
+    load_test_list("counts");
+    let blocked = |host: &str, private: i32| unsafe { sydora_privacy_site_blocked(cstr(host).as_ptr(), private) };
+    ask("https://ads.example/a.js", PAGE, DEST_SCRIPT);
+    ask("https://ads.example/b.js", PAGE, DEST_SCRIPT);
+    ask("https://site.example/app.js", PAGE, DEST_SCRIPT);
+    ask("https://ads.example/a.js", "https://other.example", DEST_SCRIPT);
+    ask_private("https://ads.example/a.js", PAGE, DEST_SCRIPT);
+    assert_eq!((blocked("site.example", 0), blocked("other.example", 0)), (2, 1));
+    assert_eq!((blocked("site.example", 1), blocked("other.example", 1)), (1, 0));
+    sydora_privacy_clear_site_counts(1);
+    assert_eq!((blocked("site.example", 0), blocked("site.example", 1)), (2, 0));
+    sydora_privacy_clear_site_counts(0);
+    assert_eq!(blocked("site.example", 0), 0);
+    assert_eq!(stats().blocked, 4, "the total stays");
 }
 
 #[test]

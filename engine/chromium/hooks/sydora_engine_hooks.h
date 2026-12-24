@@ -8,6 +8,8 @@
 #include <memory>
 
 #include "content/public/browser/content_browser_client.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "services/network/public/mojom/websocket.mojom-forward.h"
 #include "ui/base/window_open_disposition.h"
 
 class BrowserWindow;
@@ -132,6 +134,15 @@ using URLLoaderFactoryHook =
              const net::IsolationInfo& isolation_info,
              network::URLLoaderFactoryBuilder& builder);
 inline URLLoaderFactoryHook g_url_loader_factory_hook = nullptr;
+
+// A frame (or its dedicated worker) opens a WebSocket (ChromeContentBrowser-
+// Client::CreateWebSocket). Returns true when Sydora blocked it, having taken
+// |client| and told the page; false leaves |client| alone and Chrome goes on.
+using WebSocketHook =
+    bool (*)(content::RenderFrameHost* frame,
+             const GURL& url,
+             mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>& client);
+inline WebSocketHook g_web_socket_hook = nullptr;
 
 }  // namespace sydora
 

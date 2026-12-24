@@ -163,3 +163,5 @@ jobs:
       - name: cargo test (C ABI the app links)
         working-directory: sydora/privacy-ffi
         run: cargo test --locked
+      - name: Cosmetic filter in a page (headless Chrome, preinstalled)
+        run: SYDORA_CHROME="$(command -v google-chrome)" node --experimental-websocket sydora/privacy-ffi/tests/cosmetic_page.mjs

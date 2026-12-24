@@ -22,7 +22,9 @@ elif command -v rustup >/dev/null; then
     echo "build-privacy-engine: installing Rust $TOOLCHAIN with rustup (first build only)" >&2
     rustup toolchain install "$TOOLCHAIN" --profile minimal
   fi
-  CARGO=(rustup run "$TOOLCHAIN" cargo)
+  # By path: another rustc earlier in PATH (Homebrew's) would be used else.
+  export RUSTC="$(rustup which --toolchain "$TOOLCHAIN" rustc)"
+  CARGO=("$(rustup which --toolchain "$TOOLCHAIN" cargo)")
 else
   cat >&2 <<MSG
 build-privacy-engine: Sydora's content blocker is written in Rust and needs

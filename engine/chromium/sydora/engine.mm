@@ -239,4 +239,8 @@ std::vector<std::string> EngineArguments(int argc, const char** argv) {
   sydora::SetRequestFilter(filter);
 }
 
++ (void)setCosmeticFilter:(const SydoraCosmeticFilter*)filter {
+  sydora::SetCosmeticFilter(filter);
+}
+
 @end
