@@ -32,6 +32,7 @@ extern "C" __attribute__((visibility("default"))) int SydoraEngineMain(int argc,
                                                                          const char** argv) {
   sydora::g_extra_parts_factory = &MakeSydoraParts;
   sydora::g_embedder_owns_app = true;
+  sydora::InstallRequestFilterHook();
   // Live for the whole process (Chromium keeps argv); never freed.
   auto& args = *new std::vector<std::string>(sydora::EngineArguments(argc, argv));
   auto& pointers = *new std::vector<const char*>();

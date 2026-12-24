@@ -152,6 +152,56 @@ edit(ccbc, '''    content::NavigationThrottleRegistry& registry) {
     sydora::g_navigation_throttle_hook(registry);
   }
 }''', "sydora::g_navigation_throttle_hook(registry)")
+# Sydora's request filter (request_filter.mm), after Chrome's own proxies
+# (extensions included), before the factory gets its target network.
+edit(ccbc, '''  MaybeSetTargetNetwork(GetBoundNetworkFromRenderFrameHost(frame),
+                        factory_builder, is_for_network_service);
+''', '''  if (sydora::g_url_loader_factory_hook) {  // Sydora
+    sydora::g_url_loader_factory_hook(browser_context, frame, type,
+                                      request_initiator, isolation_info,
+                                      factory_builder);
+  }
+  MaybeSetTargetNetwork(GetBoundNetworkFromRenderFrameHost(frame),
+                        factory_builder, is_for_network_service);
+''', "sydora::g_url_loader_factory_hook(browser_context")
+# WebSockets of frames: Chrome asks CreateWebSocket, which asks the filter,
+# and goes on as content does without a proxy when no extension listens
+# (WebSocketConnectorImpl::Connect).
+edit(ccbc, '''    return web_request_api->MayHaveProxiesForFrame(frame);
+  }
+#else
+  return false;
+#endif
+}
+''', '''    return sydora::g_web_socket_hook ||  // Sydora
+           web_request_api->MayHaveProxiesForFrame(frame);
+  }
+#else
+  return false;
+#endif
+}
+''', "return sydora::g_web_socket_hook ||")
+edit(ccbc, '''  CHECK(web_request_api, base::NotFatalUntil::M163);
+  web_request_api->ProxyWebSocket(
+''', '''  CHECK(web_request_api, base::NotFatalUntil::M163);
+  if (sydora::g_web_socket_hook) {  // Sydora
+    if (sydora::g_web_socket_hook(frame, url, handshake_client)) {
+      return;
+    }
+    if (!web_request_api->MayHaveProxiesForFrame(frame)) {
+      std::vector<network::mojom::HttpHeaderPtr> headers;
+      if (user_agent) {
+        headers.push_back(network::mojom::HttpHeader::New(
+            net::HttpRequestHeaders::kUserAgent, *user_agent));
+      }
+      std::move(factory).Run(url, std::move(headers),
+                             std::move(handshake_client), mojo::NullRemote(),
+                             std::move(options.header_client));
+      return;
+    }
+  }
+  web_request_api->ProxyWebSocket(
+''', "sydora::g_web_socket_hook(frame, url")
 edit(ccbc, '#include "chrome/browser/chrome_content_browser_client.h"\n',
      '#include "chrome/browser/chrome_content_browser_client.h"\n' + hooks, hooks)
 
