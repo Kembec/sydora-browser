@@ -1,0 +1,5 @@
+{
+  "_comment": "The filter lists Sydora's content blocker ships with, pinned by size and SHA-256. The bytes come only from this repository's privacy-lists-* releases (a mirror of the upstream lists, made by sydora/scripts/update-privacy-lists.sh). Empty tag: no lists pinned yet; the app then reports that it blocks nothing.",
+  "tag": "",
+  "lists": []
+}

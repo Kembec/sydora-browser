@@ -1,0 +1,25 @@
+[package]
+name = "sydora-privacy-ffi"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+description = "C ABI of the Sydora Privacy Engine: the request filter the app registers with the engine"
+
+# Standalone: not part of any other Cargo workspace in the repository.
+[workspace]
+
+[lib]
+# staticlib: linked into the app by App/build.sh; rlib: for the tests.
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+sydora-privacy = { path = "../privacy" }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.157"
+
+[profile.release]
+debug = false
+lto = "thin"
+codegen-units = 1

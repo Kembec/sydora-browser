@@ -37,6 +37,12 @@ BUILD="${SYDORA_BUILD:-0}"
 CHANNEL="${SYDORA_CHANNEL:-nightly}"
 COMMIT="${SYDORA_COMMIT:-$(git -C "$(dirname "$0")" rev-parse --short HEAD 2>/dev/null || echo dev)}"
 
+# Sydora's content blocker (sydora/privacy-ffi, Rust), linked into the app.
+export SYDORA_PRIVACY_LIB="$APP_DIR/.build/privacy-engine/release"  # read by Package.swift
+"$ROOT/sydora/scripts/build-privacy-engine.sh" "$APP_DIR/.build/privacy-engine"
+# Its filter lists, pinned in sydora/privacy-lists.json (fetch-privacy-lists.sh).
+PRIVACY_LISTS="$("$ROOT/sydora/scripts/fetch-privacy-lists.sh")"
+
 swift build "${SWIFT_ARGS[@]}"
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 
@@ -120,6 +126,11 @@ write_plist "$APP/Contents/Info.plist" "$NAME" "$BUNDLE_ID" "$NAME" "
 rsync -a --delete "$SYDORA_ENGINE_FRAMEWORKS/Chromium Framework.framework" "$APP/Contents/Frameworks/"
 FRAMEWORK="$APP/Contents/Frameworks/Chromium Framework.framework"
 rsync -a --delete "$APP_DIR/Resources/" "$APP/Contents/Resources/"
+# The filter lists the content blocker starts with (none until lists are
+# pinned: PrivacyShield then says so instead of pretending to block).
+if [[ -n "$PRIVACY_LISTS" ]]; then
+  rsync -a --delete "$PRIVACY_LISTS/" "$APP/Contents/Resources/PrivacyLists/"
+fi
 # Chrome takes its language from the app's localizations (macOS's preferred
 # one among them): the same, empty ones Chromium.app has, beside Sydora's.
 for lproj in "$ENGINE_APP"/Contents/Resources/*.lproj; do

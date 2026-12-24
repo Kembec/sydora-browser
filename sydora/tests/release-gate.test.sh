@@ -267,6 +267,32 @@ if [[ "$pinned" == 4 ]]; then pass=$((pass + 1)); echo "ok    syft pinned by SHA
 else fail=$((fail + 1)); echo "FAIL  syft pins: $pinned of 4"; fi
 
 # ---------------------------------------------------------------------------
+echo "== fetch-privacy-lists"
+FPL="$S/fetch-privacy-lists.sh"
+fpl() {  # <name> <want: ok|refused> <lock json> [expected stdout: folder|empty]
+  local name="$1" want="$2" out rc
+  printf '%s' "$3" > "$T/lists-lock.json"
+  out="$(SYDORA_PRIVACY_LISTS_LOCK="$T/lists-lock.json" SYDORA_PRIVACY_LISTS_VENDOR="$T/lists-vendor" \
+         SYDORA_LISTS_MIRROR=invalid.invalid/none "$FPL" 2>/dev/null)"; rc=$?
+  if { [[ $want == ok && $rc == 0 && "$out" == "${4:-}" ]]; } || { [[ $want == refused && $rc != 0 && -z "$out" ]]; }; then
+    pass=$((pass + 1)); printf 'ok    %s\n' "$name"
+  else
+    fail=$((fail + 1)); printf 'FAIL  %s (want %s, rc=%s, out=%s)\n' "$name" "$want" "$rc" "$out"
+  fi
+}
+LIST_SHA="$(printf 'list' | shasum -a 256 | cut -d' ' -f1)"
+ENTRY='{"id":"a","file":"a.txt","sequence":1,"sha256":"'"$LIST_SHA"'","bytes":4}'
+fpl "no lists pinned: nothing, no error" ok '{"tag":"","lists":[]}' ""
+fpl "lists without a tag" refused '{"tag":"","lists":['"$ENTRY"']}'
+fpl "a tag that isn't privacy-lists-*" refused '{"tag":"engine-1","lists":['"$ENTRY"']}'
+fpl "a file name with a path" refused '{"tag":"privacy-lists-1","lists":[{"id":"a","file":"../a.txt","sequence":1,"sha256":"'"$LIST_SHA"'","bytes":4}]}'
+fpl "a list over 16 MiB" refused '{"tag":"privacy-lists-1","lists":[{"id":"a","file":"a.txt","sequence":1,"sha256":"'"$LIST_SHA"'","bytes":20000000}]}'
+mkdir -p "$T/lists-vendor/privacy-lists-1"
+printf 'list' > "$T/lists-vendor/privacy-lists-1/a.txt"
+fpl "a verified list already here: used, no download" ok '{"tag":"privacy-lists-1","lists":['"$ENTRY"']}' "$T/lists-vendor/privacy-lists-1"
+printf 'lisT' > "$T/lists-vendor/privacy-lists-1/a.txt"
+fpl "a tampered list is never used" refused '{"tag":"privacy-lists-1","lists":['"$ENTRY"']}'
+
 echo "== update.sh end to end (verify / install refusals)"
 # shellcheck source=../identity.env
 source "$HERE/../identity.env"

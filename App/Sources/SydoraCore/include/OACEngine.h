@@ -1,5 +1,7 @@
 #import <AppKit/AppKit.h>
 
+#include "SydoraRequestFilter.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// Exported from Chrome's framework, which builds with hidden visibility
@@ -62,6 +64,13 @@ OAC_EXPORT
 /// per profile folder): the new launch's arguments arrive here and the new
 /// process exits. Without a handler Chromium opens a plain Chrome window.
 @property(class, nonatomic, copy, nullable) void (^relaunchHandler)(NSArray<NSString*>* arguments);
+
+/// Asks |filter| about every request of every page, frame and worker, in
+/// normal and private windows, before it reaches the network; NULL turns
+/// filtering off (SydoraRequestFilter.h). Set it before runMessageLoop.
+/// Engines built before this method existed don't respond to it: check
+/// respondsToSelector: first.
++ (void)setRequestFilter:(nullable SydoraRequestFilter)filter;
 
 @end
 
