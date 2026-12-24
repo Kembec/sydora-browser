@@ -120,24 +120,27 @@
       "id": "profile-history",
       "sources": [
         "App/Sources/Sydora/Model/History.swift",
+        "App/Sources/Sydora/Model/HistoryIndex.swift",
+        "sydora/core/src/history.rs",
+        "sydora/core/src/index.rs",
         "App/Sources/Sydora/UI/CommandBar.swift",
         "App/Sources/Sydora/main.swift"
       ],
       "lifecycle": ["dormant", "active"],
-      "resources": "One SQLite index (History.sqlite) read on the main thread by the command bar; a one-time attribution of the old shared index at launch.",
+      "resources": "The pages in memory in the Rust core (sydora/core), answered on the main thread without touching the disk; History.sqlite behind them, read once and written by one thread of the core (sydora.history); a one-time attribution of the old shared index at launch.",
       "initializes": "At launch, before Chromium opens its profiles: a schema check (one PRAGMA) and, once, the attribution of legacy pages (each profile's Chromium History attached read-only and immutable).",
-      "starts_work": "A page visit (one upsert) or a command bar keystroke (one indexed query in the current profile).",
-      "stops_work": "When the statement returns; no timer, observer or background task.",
-      "memory": "Search cache: at most 64 result lists keyed by scope and query, emptied by every write; no other cache.",
+      "starts_work": "A page visit or title (into memory at once; on disk with the others of the next 250 ms, in one transaction) or a command bar keystroke (one search in memory, in the current profile).",
+      "stops_work": "When the answer returns. The core's thread sleeps on its queue: no timer, no polling, no wakeups while nothing is written.",
+      "memory": "Every page of the index: its address, title and a 128-byte signature. Bounded by the pruning at launch (below). No result cache.",
       "disk": "History.sqlite: pages visited once are pruned after 90 days at launch; legacy pages no profile owns stay until the user adopts or deletes them.",
-      "cancellation": "Nothing long-running: each query is one bounded statement (LIMIT); attribution is one statement per profile.",
+      "cancellation": "Nothing long-running: a search stops at its limit; attribution is one statement per profile. Quitting waits for the writes left.",
       "pressure": "None of its own.",
-      "shared_infrastructure": "ServiceRegistry (sydora/integrations) strips prompts before a URL is stored. The search cache stays a reset-on-write dictionary: BoundedCache evicts by use, not by write.",
+      "shared_infrastructure": "ServiceRegistry (sydora/integrations) strips prompts before a URL is stored or indexed.",
       "essential_under_degradation": "Typing and Enter work without history results; a profile whose Chromium history cannot be read keeps its pages apart and is retried next launch.",
       "measurement": "selftest.sh --profile-history-test (migration, scopes, restarts, private windows, cache isolation, prompts in storage, keystroke p50/p95/p99 over 2 x 20 000 pages); sydora/dev/egress-check.sh.",
       "budgets": {
         "timers_when_dormant": {"target": 0, "unit": "count", "status": "hypothesis", "evidence": "By construction: no timer, observer or task; not measured."},
-        "command_bar_keystroke_p95_ms": {"target": 50, "unit": "ms", "status": "measured", "value": 10.1, "evidence": "--profile-history-test, 2 x 20 000 pages, 240 keystrokes: p95 11.2, 7.7, 10.1 ms (median 10.1; p99 median 19.7), debug build on a shared Mac, 2026-12-09; sydora/docs/DEVELOPER-WORKLOAD.md."},
+        "command_bar_keystroke_p95_ms": {"target": 50, "unit": "ms", "status": "measured", "value": 0.8, "evidence": "--profile-history-test, 2 x 20 000 pages, 240 keystrokes, one run: p50 0.3, p95 0.8, p99 1.1 ms, release build, M3 Pro, 2026-12-24. Before the Rust core: p95 10.1 ms, debug build, 2026-12-09. With 300 tabs and 35 000 long addresses: 3.8 ms (two-window-bench.sh, PERFORMANCE.md)."},
         "cross_profile_results": {"target": 0, "unit": "count", "status": "measured", "value": 0, "evidence": "--profile-history-test (3 runs): history, inline completion, open and archived tabs of another synthetic profile never shown while searching across profiles is off; private windows read nothing."}
       }
     }

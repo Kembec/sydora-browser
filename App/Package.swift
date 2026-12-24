@@ -13,6 +13,13 @@ let engineFrameworks = ProcessInfo.processInfo.environment["SYDORA_ENGINE_FRAMEW
         .appendingPathComponent("../Vendor/engine/Chromium.app/Contents/Frameworks")
         .standardizedFileURL.path
 
+// Sydora: the Rust core (sydora/core), built by App/build.sh before Swift.
+let rustCore = ProcessInfo.processInfo.environment["SYDORA_RUST_CORE"]
+    ?? URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .appendingPathComponent("../sydora/core/target/release")
+        .standardizedFileURL.path
+
 let package = Package(
     name: "Sydora",
     platforms: [.macOS(.v15)],
@@ -28,6 +35,8 @@ let package = Package(
         .package(path: "../sydora/runtime"),
         // Sydora: the audio capture lifecycle (sydora/capture, tested on its own).
         .package(path: "../sydora/capture"),
+        // Sydora: the Rust core's C interface (sydora/core).
+        .package(path: "../sydora/core"),
     ],
     targets: [
         .target(
@@ -61,8 +70,10 @@ let package = Package(
                            .product(name: "SydoraSecurity", package: "security"),
                            .product(name: "SydoraIntegrations", package: "integrations"),
                            .product(name: "SydoraRuntime", package: "runtime"),
-                           .product(name: "SydoraCapture", package: "capture")],
+                           .product(name: "SydoraCapture", package: "capture"),
+                           .product(name: "SydoraRustCore", package: "core")],
             linkerSettings: [
+                .unsafeFlags(["-L", rustCore]),
                 .linkedLibrary("sqlite3"),
                 // Apple's on-device model (macOS 26 and later); Sydora still starts on macOS 15.
                 .unsafeFlags(["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]),

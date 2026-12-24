@@ -13,6 +13,9 @@ final class BrowserState {
     /// Sydora: each sidebar row's own view of the selection (SidebarRowStates).
     @ObservationIgnored let rows = SidebarRowStates()
     var sidebarVisible = true
+    /// Sydora: the width while its edge is dragged (SidebarResize), nil otherwise.
+    var sidebarDragWidth: Double?
+    @ObservationIgnored var isResizingSidebar = false
     /// Item being renamed inline in the sidebar.
     var renamingItemID: UUID?
     /// Sidebar rows selected with ⇧- or ⌘⇧-click (SidebarSelection).
