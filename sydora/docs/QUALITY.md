@@ -72,9 +72,9 @@ launches of its own on one data folder: a renderer crashes and the app quits
 on its own, then the relaunch brings both tabs back with their identity, the
 crashed one loads and survives a second crash. Each launch must end by
 itself (exit 0, no signal).
-With engine 158.0.8127.91 the whole app crashes at that step
-(`KNOWN-ISSUES.md`, "A renderer crash ends the whole app"); these checks
-are blocked until the engine fix ships.
+With engine 158.0.8127.91 the whole app crashed at that step. The pinned
+159.0.8154.59 carries the renderer guard and passes all 67 checks
+(2026-12-24, runs 51659674274 and 51661298422).
 
 ## Reference scenarios
 

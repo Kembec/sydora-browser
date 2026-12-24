@@ -165,6 +165,7 @@ decision, not an oversight.
 | Google account lookup (ListAccounts) | every profile start, with cookies | off for profiles without Google cookies | `enable-features=SkipListAccountsWithoutGaiaCookies,AvoidAutoTriggerListAccountsOnStale` |
 | Sign-in to Chromium / Sync | no Sydora UI, prefs default | off | `signin.allowed` false; Sync never enabled (PRIV-TEL-1) |
 | Omnibox AI Mode eligibility | every start, `www.google.com/async/folae` with cookies | off | `disable-features=AimEnabled`, `omnibox.ai_mode_settings` |
+| Translate Ranker model | clean start (Chromium 159), `www.gstatic.com` model download | off | `disable-features=TranslateRankerQuery,TranslateRankerEnforcement` |
 | Search suggestions (Chromium) | Sydora has no Chromium omnibox | off | `search.suggest_enabled` false |
 | Search suggestions (Sydora) | every keystroke to Google | opt-in, engine of choice, no cookies | PRIV-SEARCH-1/2 |
 | Telemetry, UKM, metrics | not enabled by Sydora | off | PRIV-TEL-1; `url_keyed_anonymized_data_collection.enabled` false |
