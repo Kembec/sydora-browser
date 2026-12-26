@@ -1158,3 +1158,6 @@
 "Werbung und Tracker" = "Publicités et traqueurs";
 "Werbung und Tracker blockieren" = "Bloquer les publicités et les traqueurs";
 "Werbung blockieren" = "Bloquer les publicités";
+"Werbeblocker: adblock-rust (MPL 2.0) · EasyList und EasyPrivacy (GPL 3.0 / CC BY-SA 3.0)" = "Bloqueur de publicités : adblock-rust (MPL 2.0) · EasyList et EasyPrivacy (GPL 3.0 / CC BY-SA 3.0)";
+"adblock-rust" = "adblock-rust";
+"EasyList" = "EasyList";

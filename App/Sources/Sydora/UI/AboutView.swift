@@ -131,10 +131,19 @@ struct AboutView: View {
             HStack(spacing: 10) {
                 AboutLink(title: "GitHub", symbol: "chevron.left.forwardslash.chevron.right",
                           url: "https://github.com/" + Brand.repository)
+                // The content blocker's library and lists (NOTICE): their
+                // licenses ask for the credit and a way to the source.
+                AboutLink(title: "adblock-rust", symbol: "shield.lefthalf.filled",
+                          url: "https://github.com/brave/adblock-rust")
+                AboutLink(title: "EasyList", symbol: "list.bullet", url: "https://easylist.to")
             }
-            Text("Open Source unter der MIT-Lizenz · mit Chromium gebaut")
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.4))
+            VStack(spacing: 4) {
+                Text("Open Source unter der MIT-Lizenz · mit Chromium gebaut")
+                Text("Werbeblocker: adblock-rust (MPL 2.0) · EasyList und EasyPrivacy (GPL 3.0 / CC BY-SA 3.0)")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.white.opacity(0.4))
+            .multilineTextAlignment(.center)
         }
     }
 
