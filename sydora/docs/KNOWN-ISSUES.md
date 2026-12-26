@@ -37,6 +37,15 @@ Updated 2026-12-26. Each entry says what was observed and how to lift it.
   `diag/kem960-swift-matrix` branch (workflow `sydora-selftest-full.yml`,
   input `source` = the revision to test).
 
+### Building with the Command Line Tools instead of Xcode
+
+Seen on 2026-12-24 with the Command Line Tools 26.6 (Swift 6.3.3) installed
+over an older version: `swift build` rejects `Package.swift` (`.v15` and
+`swiftLanguageMode` unknown), because old `*.private.swiftinterface` files are
+left in `usr/lib/swift/pm`. Reinstalling the tools should remove them (not tried); a
+copy of that folder without them, named in `SWIFTPM_CUSTOM_LIBS_DIR`, builds.
+The FoundationModels macros come only with Xcode.
+
 ## Identity leftovers that need an engine rebuild
 
 - Chromium's helper apps are still named "Chromium Helper" with bundle ids

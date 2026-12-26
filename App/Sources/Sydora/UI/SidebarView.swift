@@ -270,7 +270,7 @@ private struct MediaCard: View {
                     dismiss()
                 }
             } else {
-                Equalizer(playing: media.playing)
+                Equalizer(playing: media.playing, color: theme.foreground)
                     .padding(.trailing, 7)
             }
         }
@@ -401,27 +401,6 @@ private struct MediaArtwork: View {
         case .tab(let item): return item.pane?.profile
         case .spotify: return OACProfile.default
         }
-    }
-}
-
-/// Four bars that dance while something plays and rest when it pauses.
-private struct Equalizer: View {
-    let playing: Bool
-    private static let speeds: [Double] = [2.6, 3.7, 3.1, 4.3]
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 2) {
-                ForEach(0..<4, id: \.self) { index in
-                    let level = CGFloat(playing ? 0.3 + 0.7 * abs(sin(time * Self.speeds[index] + Double(index) * 1.3)) : 0.25)
-                    Capsule().frame(width: 2.5, height: 12 * level)
-                }
-            }
-            .frame(height: 12)
-        }
-        .opacity(playing ? 0.85 : 0.45)
-        .accessibilityLabel(playing ? "Spielt" : "Pausiert")
     }
 }
 

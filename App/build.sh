@@ -37,8 +37,18 @@ BUILD="${SYDORA_BUILD:-0}"
 CHANNEL="${SYDORA_CHANNEL:-nightly}"
 COMMIT="${SYDORA_COMMIT:-$(git -C "$(dirname "$0")" rev-parse --short HEAD 2>/dev/null || echo dev)}"
 
-swift build "${SWIFT_ARGS[@]}"
+# Sydora: the Rust core (sydora/docs/RUST.md), always optimized, also in a
+# debug build of the app.
+command -v cargo >/dev/null || { echo "Sydora's core is Rust: install it from https://rustup.rs (sydora/docs/RUST.md)" >&2; exit 1; }
+RUST_CORE="$ROOT/sydora/core"
+MACOSX_DEPLOYMENT_TARGET=15.0 CARGO_TARGET_DIR="$RUST_CORE/target" \
+  cargo build --release --locked --manifest-path "$RUST_CORE/Cargo.toml"
+export SYDORA_RUST_CORE="$RUST_CORE/target/release"  # read by Package.swift
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
+# SwiftPM does not notice a new static library: without its old binary, it links again.
+if [[ "$SYDORA_RUST_CORE/libsydora_core.a" -nt "$BIN/Sydora" ]]; then rm -f "$BIN/Sydora"; fi
+
+swift build "${SWIFT_ARGS[@]}"
 
 # write_plist <path> <executable> <bundle id> <display name> <extra plist entries>
 # Written next to the target and moved into place, so that LaunchServices
