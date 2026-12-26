@@ -1,15 +1,16 @@
 # Known issues and limitations
 
-Updated 2026-12-24. Each entry says what was observed and how to lift it.
+Updated 2026-12-26. Each entry says what was observed and how to lift it.
 
 ## Security: the engine lags Chrome stable
 
-- Sydora runs **Chrome 159.0.8154.59** (`sydora/engine.lock`). Chrome
-  stable for Mac is **160.0.8195.44** (2026-12-24). The "Engine security
-  skew" issue lists the fixes still missing; `sydora-security-watch.yml`
-  keeps it open until the pin catches up.
+- Sydora runs **Chrome 159.0.8154.113** (`sydora/engine.lock`) and misses no
+  known security fix (`chromium_security.py status`, 2026-12-26). It is one
+  major version behind: Chrome 160 is only in an early rollout (0.5 %), and
+  its 7-day target starts when it is promoted.
 - Lifted by building Sydora's own 160 engine under the
-  [Chromium update protocol](ENGINE.md).
+  [Chromium update protocol](ENGINE.md). `sydora-security-watch.yml` opens
+  an "Engine security skew" issue when a fix is missing past its target.
 
 ## Swift 6.2 is not supported
 
@@ -98,10 +99,12 @@ One-time effects of moving every inherited name to Sydora's:
   Boost, ⌘W, collapsed-sidebar float, …); they fail on a busy Mac and on
   unmodified upstream too. `--import-test` must pass with 0 failures: CI
   and `release.sh` gate on it.
-- Those failures come from the runner, not from the engine. Evidence, 2026-12-24
+- Those failures come from the runner, not from the engine. Evidence, 2026-12-24 to 26
   (GitHub macos-latest, same suites, workflow `sydora-selftest-full.yml`):
-  engine 158.0.8127.91 reported 14 failures (run 51661390694) and 159.0.8154.59
-  reported 14 and 15 (51659674274, 51661298422). Every check that failed in both 159 runs also failed on 158.
+  engine 158.0.8127.91 reported 14 failures (run 51661390694), 159.0.8154.59
+  reported 14 and 15 (51659674274, 51661298422) and 159.0.8154.113 reported 14
+  and 14 (51869793752, 51869804578). No check fails on 159.0.8154.113 that did
+  not already fail on 159.0.8154.59.
 - `--popup-test` opens no extension popup on the GitHub runner with either
   engine; the full self-test's own popup checks pass there with both.
 - The memory benchmark (`scripts/memory-bench.sh`) runs through the
