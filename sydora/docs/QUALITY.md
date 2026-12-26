@@ -73,8 +73,8 @@ on its own, then the relaunch brings both tabs back with their identity, the
 crashed one loads and survives a second crash. Each launch must end by
 itself (exit 0, no signal).
 With engine 158.0.8127.91 the whole app crashed at that step. The pinned
-159.0.8154.59 carries the renderer guard and passes all 67 checks
-(2026-12-24, runs 51659674274 and 51661298422).
+159.0.8154.113 carries the renderer guard and passes all 67 checks
+(2026-12-26, runs 51869793752 and 51869804578).
 
 ## Reference scenarios
 
