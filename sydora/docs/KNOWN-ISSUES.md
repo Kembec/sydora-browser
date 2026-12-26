@@ -1,16 +1,16 @@
 # Known issues and limitations
 
-Updated 2026-12-24. Each entry says what was observed and how to lift it.
+Updated 2026-12-26. Each entry says what was observed and how to lift it.
 
 ## Security: the engine lags Chrome stable
 
-- Sydora runs **Chrome 159.0.8154.59** (`sydora/engine.lock`). It misses
-  252 security fixes (23 Critical, 209 High), all of them in Chrome stable
-  **159.0.8154.113** (`chromium_security.py status`, 2026-12-24). Chrome 160
-  is only in an early rollout (0.5 %) and adds none that 159.0.8154.113 lacks.
-- Lifted by pinning Sydora's own 159.0.8154.113 engine under the
-  [Chromium update protocol](ENGINE.md). `sydora-security-watch.yml` keeps
-  the "Engine security skew" issue open until it is pinned.
+- Sydora runs **Chrome 159.0.8154.113** (`sydora/engine.lock`) and misses no
+  known security fix (`chromium_security.py status`, 2026-12-26). It is one
+  major version behind: Chrome 160 is only in an early rollout (0.5 %), and
+  its 7-day target starts when it is promoted.
+- Lifted by building Sydora's own 160 engine under the
+  [Chromium update protocol](ENGINE.md). `sydora-security-watch.yml` opens
+  an "Engine security skew" issue when a fix is missing past its target.
 
 ## Swift 6.2 is not supported
 
