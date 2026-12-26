@@ -3,10 +3,10 @@
 # SYDORA_ENGINE_MIRROR for a private copy); the hash below must match.
 # ENGINE_REPO is where engine binaries live, not where Sydora's app releases
 # live. To move the pin: the Chromium update protocol, sydora/docs/ENGINE.md.
-CHROMIUM_VERSION=159.0.8154.59
-ENGINE_TAG=engine-159.0.8154.59-ee6ef9f80d79
-ENGINE_ARCHIVE=sydora-engine-159.0.8154.59-macos-arm64.zip
-ENGINE_SHA256=cf451589be5493ea04bd320f0d37bb77bbbcc63c511a1cae1ee225f841fcd189
+CHROMIUM_VERSION=159.0.8154.113
+ENGINE_TAG=engine-159.0.8154.113-ee6ef9f80d79
+ENGINE_ARCHIVE=sydora-engine-159.0.8154.113-macos-arm64.zip
+ENGINE_SHA256=ba28165b44ed641d861bee39913882406b7edb158cc7c79cd6044dea76bb17fc
 # Who built these bytes: sydora-ci (chromium-engine.yml), local:<machine>,
 # or, for the 158 transition copies only, the CI of the project Sydora
 # started from (inherited-ci).
