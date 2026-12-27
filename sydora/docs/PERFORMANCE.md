@@ -374,6 +374,43 @@ are evaluated with the body they belong to, hover stays `onHover` state,
 and site-data clearing keeps at most 32 results and one one-shot timeout
 per clear in progress.
 
+## Content blocker on real pages (2026-12-25)
+
+Engine `159.0.8154.59-2a9df2170e12` (not the pinned one; to be repeated on
+Chromium 159.0.8154.113), lists `privacy-lists-20261224-1721`,
+debug build, M3 Pro. The home page (or a list page) of 17 sites, blocker off
+and then on in the same app: news from Peru, Spain, the UK and the US, a
+shop, a forum, code hosting, video, weather and a speed test. The first
+measurement of each site counts. Five sites were measured again: with the
+blocker on they showed the same ad boxes; requests varied, most on
+dailymail.co.uk (162–314).
+
+| 17 sites together | Off | On |
+|---|---|---|
+| Visible ad boxes | 49, on 11 sites | 2, on 1 site |
+| Requests | 4,422 | 2,647 |
+| Downloaded | 142 MB | 102 MB |
+| Requests blocked | 0 | 351 |
+
+Requests fall by more than the blocked ones because a blocked script does
+not load what it would have asked for. **Load times are not a result**: the
+median went from 2.3 s to 1.3 s, but "off" ran first on nearly every site,
+so "on" had a warmer cache. A fair comparison alternates the order and
+clears the cache; it has not been done.
+
+With a site exception (speedtest.net, elcomercio.pe, cnn.com) nothing is
+blocked there and the ads return. speedtest.net opened its 10 WebSockets
+without errors with the blocker on. A Wikipedia page had nothing blocked.
+
+Seen with the blocker on: weather.com shows a notice about ad blockers that
+can be dismissed; dailymail.co.uk loses its floating video and logs more
+script errors (16–17, 2–3 without). rpp.pe and larepublica.pe kept empty ad
+boxes (90 and 250 px at the top, more below); Sydora's own rules for them
+(`sydora/privacy-ffi/src/sites.txt`, 2026-12-27) close them.
+
+The cost per request and per page is in
+[PRIVACY-ENGINE](PRIVACY-ENGINE.md), sections 3 and 4.2.
+
 ## Two windows on two displays, and the Rust core (2026-12-24)
 
 Measured with `sydora/dev/two-window-bench.sh`: two windows filling two

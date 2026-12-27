@@ -37,16 +37,16 @@ BUILD="${SYDORA_BUILD:-0}"
 CHANNEL="${SYDORA_CHANNEL:-nightly}"
 COMMIT="${SYDORA_COMMIT:-$(git -C "$(dirname "$0")" rev-parse --short HEAD 2>/dev/null || echo dev)}"
 
-# Sydora: the Rust core (sydora/docs/RUST.md), always optimized, also in a
-# debug build of the app.
-command -v cargo >/dev/null || { echo "Sydora's core is Rust: install it from https://rustup.rs (sydora/docs/RUST.md)" >&2; exit 1; }
-RUST_CORE="$ROOT/sydora/core"
-MACOSX_DEPLOYMENT_TARGET=15.0 CARGO_TARGET_DIR="$RUST_CORE/target" \
-  cargo build --release --locked --manifest-path "$RUST_CORE/Cargo.toml"
-export SYDORA_RUST_CORE="$RUST_CORE/target/release"  # read by Package.swift
+# Sydora's Rust (sydora/docs/RUST.md): the core and the content blocker as one
+# static library, always optimized, also in a debug build of the app.
+export SYDORA_RUST_LIB="$APP_DIR/.build/rust/release"  # read by Package.swift
+"$ROOT/sydora/scripts/build-rust.sh" "$APP_DIR/.build/rust"
+# The blocker's filter lists, pinned in sydora/privacy-lists.json.
+PRIVACY_LISTS="$("$ROOT/sydora/scripts/fetch-privacy-lists.sh")"
+
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 # SwiftPM does not notice a new static library: without its old binary, it links again.
-if [[ "$SYDORA_RUST_CORE/libsydora_core.a" -nt "$BIN/Sydora" ]]; then rm -f "$BIN/Sydora"; fi
+if [[ "$SYDORA_RUST_LIB/libsydora_rust.a" -nt "$BIN/Sydora" ]]; then rm -f "$BIN/Sydora"; fi
 
 swift build "${SWIFT_ARGS[@]}"
 
@@ -130,6 +130,11 @@ write_plist "$APP/Contents/Info.plist" "$NAME" "$BUNDLE_ID" "$NAME" "
 rsync -a --delete "$SYDORA_ENGINE_FRAMEWORKS/Chromium Framework.framework" "$APP/Contents/Frameworks/"
 FRAMEWORK="$APP/Contents/Frameworks/Chromium Framework.framework"
 rsync -a --delete "$APP_DIR/Resources/" "$APP/Contents/Resources/"
+# The filter lists the content blocker starts with (none until lists are
+# pinned: PrivacyShield then says so instead of pretending to block).
+if [[ -n "$PRIVACY_LISTS" ]]; then
+  rsync -a --delete "$PRIVACY_LISTS/" "$APP/Contents/Resources/PrivacyLists/"
+fi
 # Chrome takes its language from the app's localizations (macOS's preferred
 # one among them): the same, empty ones Chromium.app has, beside Sydora's.
 for lproj in "$ENGINE_APP"/Contents/Resources/*.lproj; do

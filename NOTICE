@@ -73,3 +73,16 @@ Sydora includes code adapted from other projects, under their own licences:
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+- adblock-rust (https://github.com/brave/adblock-rust), Copyright Brave
+  Software, Inc., Mozilla Public License 2.0
+  (https://mozilla.org/MPL/2.0/). Used unmodified as a library, version
+  0.13.6 from crates.io, through sydora/privacy and sydora/privacy-ffi
+  (Sydora's content blocker); its source is available at the address above.
+
+- EasyList and EasyPrivacy (https://easylist.to), by The EasyList authors,
+  GNU General Public License v3 or Creative Commons Attribution-ShareAlike
+  3.0 (https://creativecommons.org/licenses/by-sa/3.0/), at the user's
+  choice. Filter lists the content blocker loads, mirrored unmodified
+  (headers and attribution included) when a build ships them
+  (sydora/privacy-lists.json).

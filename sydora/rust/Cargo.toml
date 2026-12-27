@@ -1,0 +1,28 @@
+[package]
+name = "sydora-rust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+description = "All of Sydora's Rust as the one static library the app links"
+
+# Standalone: not part of any other Cargo workspace in the repository.
+[workspace]
+
+[lib]
+crate-type = ["staticlib"]
+
+# Only Sydora's own crates: theirs are pinned in their own Cargo.toml and in
+# the committed Cargo.lock.
+[dependencies]
+sydora-core = { path = "../core" }
+sydora-privacy-ffi = { path = "../privacy-ffi" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+# A panic must not unwind into Swift or Chromium; every entry point catches it first.
+panic = "unwind"
