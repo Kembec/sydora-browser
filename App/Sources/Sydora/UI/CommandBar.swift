@@ -378,8 +378,9 @@ final class CommandBarModel {
             if results.count >= 12 { break }
         }
 
+        let filter = TextFilter(text)
         let archived = browser.library.archive.filter {
-            matches(text, $0.title, $0.url) && !seenURLs.contains($0.url) && isInScope(archived: $0)
+            filter.matches($0.title, $0.url) && !seenURLs.contains($0.url) && isInScope(archived: $0)
         }
         for tab in archived.prefix(2) {
             seenURLs.insert(tab.url)
@@ -499,7 +500,8 @@ final class CommandBarModel {
             let all: [Item] = space.pinned.allItems + space.today.allItems
             return all.filter { $0.kind == .agent }
         }
-        let matching: [Item] = items.filter { matches(text, $0.displayTitle) }
+        let filter = TextFilter(text)
+        let matching: [Item] = items.filter { filter.matches($0.displayTitle) }
         return matching.sorted { (a: Item, b: Item) -> Bool in a.lastActiveAt > b.lastActiveAt }
     }
 
@@ -531,9 +533,10 @@ final class CommandBarModel {
     }
 
     private func matchingTabs(_ text: String) -> [Item] {
+        let filter = TextFilter(text)
         if browser.isStandalone {
             // Library tabs would move into the private or separate window.
-            return browser.state.space.today.allTabs.filter { matches(text, $0.displayTitle, $0.currentURL) }
+            return browser.state.space.today.allTabs.filter { filter.matches($0.displayTitle, $0.currentURL) }
         }
         let profileFavorites = browser.library.profile(id: browser.state.space.profileID).favorites.allTabs
         // Sydora: other spaces of the same profile; every profile only when chosen.
@@ -541,18 +544,13 @@ final class CommandBarModel {
             $0 !== browser.state.space && (acrossProfiles || $0.profileID == browser.state.space.profileID)
         }
         let all = profileFavorites + spaces.flatMap { $0.today.allTabs + $0.pinned.allTabs }
-        return all.filter { matches(text, $0.displayTitle, $0.currentURL) || matches(text, $0.savedTitle, $0.savedURL) }
+        return all.filter { filter.matches($0.displayTitle, $0.currentURL) || filter.matches($0.savedTitle, $0.savedURL) }
             .sorted { lhs, rhs in
                 // Open tabs first, then the current space, then recency.
                 let lhsOpen = lhs.pane != nil, rhsOpen = rhs.pane != nil
                 if lhsOpen != rhsOpen { return lhsOpen }
                 return lhs.lastActiveAt > rhs.lastActiveAt
             }
-    }
-
-    private func matches(_ text: String, _ fields: String...) -> Bool {
-        let haystack = fields.joined(separator: " ").lowercased()
-        return text.lowercased().split(separator: " ").allSatisfy { haystack.contains($0) }
     }
 
     private func open(_ url: String) {

@@ -1,6 +1,6 @@
-// The Sydora Privacy Engine as the app sees it: a static library built
-// from sydora/privacy-ffi (Rust, over Brave's adblock-rust) by
-// sydora/scripts/build-privacy-engine.sh. Kept in step with
+// The Sydora Privacy Engine as the app sees it: the C
+// interface of sydora/privacy-ffi (Rust, over Brave's adblock-rust), built
+// into the app's Rust library by sydora/scripts/build-rust.sh. Kept in step with
 // sydora/privacy-ffi/src/lib.rs (its tests use the same numbers).
 // The request filter itself is sydora_privacy_filter, handed to the engine
 // with +[OACEngine setRequestFilter:] (SydoraRequestFilter.h).

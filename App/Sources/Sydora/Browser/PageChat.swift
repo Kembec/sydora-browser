@@ -312,12 +312,12 @@ extension BrowserWindowController {
     /// first, whose title or address contains |query|.
     func pageChatMentionCandidates(for tab: Item, query: String) -> [Item] {
         let space = state.space
-        let words = query.lowercased().split(separator: " ")
+        let filter = TextFilter(query)
         let mentioned = tab.pageChat?.mentions ?? []
         return (space.today.allTabs + space.pinned.allTabs)
             .filter { other in
                 other !== tab && !mentioned.contains { $0 === other }
-                    && words.allSatisfy { "\(other.displayTitle) \(other.currentURL)".lowercased().contains($0) }
+                    && filter.matches(other.displayTitle, other.currentURL)
             }
             .prefix(8)
             .map { $0 }

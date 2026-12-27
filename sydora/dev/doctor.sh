@@ -22,6 +22,8 @@ if [[ -z "$swift" ]]; then bad "swiftc not found (xcrun swiftc)"
 elif (( swift_major < 6 || (swift_major == 6 && ${swift_minor:-0} < 3) )); then bad "Swift $swift: Sydora needs Swift 6.3 or later (Xcode 26.6 or later; sydora/docs/KNOWN-ISSUES.md)"
 else ok "Swift $swift"; fi
 
+if cargo="$(cargo --version 2>/dev/null)"; then ok "$cargo"; else bad "cargo not found: Sydora's core is Rust; install it from https://rustup.rs (sydora/docs/RUST.md)"; fi
+
 command -v git >/dev/null && ok "git $(git --version | awk '{print $3}')" || bad "git not found"
 if command -v gh >/dev/null; then
   gh auth status >/dev/null 2>&1 && ok "gh signed in" || warn "gh not signed in: the engine comes over plain HTTPS instead (gh auth login)"

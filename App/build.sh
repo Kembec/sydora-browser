@@ -37,15 +37,17 @@ BUILD="${SYDORA_BUILD:-0}"
 CHANNEL="${SYDORA_CHANNEL:-nightly}"
 COMMIT="${SYDORA_COMMIT:-$(git -C "$(dirname "$0")" rev-parse --short HEAD 2>/dev/null || echo dev)}"
 
-# Sydora's content blocker (sydora/privacy-ffi, Rust), linked into the app.
-export SYDORA_PRIVACY_LIB="$APP_DIR/.build/privacy-engine/release"  # read by Package.swift
-"$ROOT/sydora/scripts/build-privacy-engine.sh" "$APP_DIR/.build/privacy-engine"
-# Its filter lists, pinned in sydora/privacy-lists.json (fetch-privacy-lists.sh).
+# Sydora's Rust (sydora/docs/RUST.md): the core and the content blocker as one
+# static library, always optimized, also in a debug build of the app.
+export SYDORA_RUST_LIB="$APP_DIR/.build/rust/release"  # read by Package.swift
+"$ROOT/sydora/scripts/build-rust.sh" "$APP_DIR/.build/rust"
+# The blocker's filter lists, pinned in sydora/privacy-lists.json.
 PRIVACY_LISTS="$("$ROOT/sydora/scripts/fetch-privacy-lists.sh")"
 
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 # SwiftPM does not notice a new static library: without its old binary, it links again.
-if [[ "$SYDORA_PRIVACY_LIB/libsydora_privacy_ffi.a" -nt "$BIN/Sydora" ]]; then rm -f "$BIN/Sydora"; fi
+if [[ "$SYDORA_RUST_LIB/libsydora_rust.a" -nt "$BIN/Sydora" ]]; then rm -f "$BIN/Sydora"; fi
+
 swift build "${SWIFT_ARGS[@]}"
 
 # write_plist <path> <executable> <bundle id> <display name> <extra plist entries>

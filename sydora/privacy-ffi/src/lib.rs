@@ -1,6 +1,6 @@
 //! C ABI of the Sydora Privacy Engine (RF-004).
 //!
-//! The app links this crate as a static library (App/build.sh) and hands
+//! The app links this crate inside its Rust library (sydora/rust) and hands
 //! [`sydora_privacy_filter`] to Sydora's Chromium layer with
 //! `+[OACEngine setRequestFilter:]`; the engine then asks it about every
 //! request of every page, frame and worker, in normal and private windows

@@ -1,0 +1,26 @@
+[package]
+name = "sydora-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+publish = false
+description = "Sydora's core in Rust: the work behind the interface that must never run on the main thread"
+
+# Standalone: not part of any other Cargo workspace in the repository.
+[workspace]
+
+# No dependencies: the system's SQLite is the only library it links
+# (src/sqlite.rs). A new one needs a reason in docs/RUST.md.
+[dependencies]
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+# A panic must not unwind into Swift; every entry point catches it first.
+panic = "unwind"

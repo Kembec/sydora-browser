@@ -11,8 +11,8 @@ description = "C ABI of the Sydora Privacy Engine: the request filter the app re
 [workspace]
 
 [lib]
-# staticlib: linked into the app by App/build.sh; rlib: for the tests.
-crate-type = ["staticlib", "rlib"]
+# The app links it as part of sydora/rust.
+crate-type = ["rlib"]
 
 [dependencies]
 sydora-privacy = { path = "../privacy" }

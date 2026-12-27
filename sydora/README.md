@@ -61,7 +61,7 @@ link-sharing relay `shtrl.ink` (Kembec's link shortener) only when you share a l
     CONFIG=release App/build.sh          # -> App/build/Sydora.app
     sydora/dev/run.sh                    # debug build, isolated data folder
 
-Needs Xcode 26.6 or later (Swift 6.3) and `gh` (logged in) or network access to GitHub for the
+Needs Xcode 26.6 or later (Swift 6.3), Rust (<https://rustup.rs>) and `gh` (logged in) or network access to GitHub for the
 engine. Signs with `SIGN_IDENTITY` from your identity (empty: ad hoc — an
 ad-hoc build uses Chromium's mock keychain, so its data is not protected by
 your keychain).

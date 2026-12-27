@@ -160,7 +160,7 @@ jobs:
       - name: cargo test
         working-directory: sydora/privacy
         run: cargo test --locked
-      - name: cargo test (C ABI the app links)
+      - name: cargo test (C ABI in the app)
         working-directory: sydora/privacy-ffi
         run: cargo test --locked
       - name: Cosmetic filter in a page (headless Chrome, preinstalled)

@@ -382,8 +382,8 @@ rare). A blocked image or frame also asks Blink to collapse its element.
 **Linking Rust.** Neither of the two options considered first (a GN
 `rust_static_library` in Chromium's tree, or a cargo `.a` linked into the
 framework next to Chromium's own Rust) was needed. The crate's C ABI
-(`sydora/privacy-ffi`, `staticlib`) is linked into the **app**
-(`sydora/scripts/build-privacy-engine.sh`, `App/Package.swift`), and the
+(`sydora/privacy-ffi`) is linked into the **app**, in one static library
+with the core (`sydora/rust`, `sydora/scripts/build-rust.sh`), and the
 engine calls it through the function pointer it is given. So: no Rust in
 the Chromium build and no second Rust standard library in the framework
 (the app and the framework are separate images), list and engine updates

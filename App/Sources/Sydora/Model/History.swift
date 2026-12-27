@@ -6,6 +6,11 @@ import SydoraIntegrations
 /// per profile (chrome://history); this is a small index Sydora can search
 /// instantly.
 ///
+/// Visits, titles and every question go to the Rust core (HistoryIndex,
+/// sydora/core): in memory, never waiting for the disk. The schema, its
+/// migrations and imports are SQL here, over the same file; the core reads
+/// it again after each (`didChangeFile`).
+///
 /// Sydora: one index per profile (sydora/docs/IDENTITY-ISOLATION.md). A
 /// page is recorded under the profile (Chromium directory) whose tab
 /// visited it, and every read names the profile it reads for; reading
@@ -39,11 +44,10 @@ final class History {
     static let schemaVersion = 2
 
     nonisolated(unsafe) private var db: OpaquePointer?
-    /// Recent search results by scope and query, so the command bar does
-    /// not run the same full LIKE twice (once per keystroke, again when the
-    /// search suggestions arrive). Any write empties it; it is keyed by
-    /// scope, so one profile never gets another's cached rows.
-    private var searchCache: [String: [Entry]] = [:]
+    private let file: URL
+    /// Opened by the first visit or question, or ahead of them (`warmUp`):
+    /// an instance that only imports never starts it.
+    private var index: HistoryIndex?
 
     /// Pages seen once and not for this long are dropped from the index at
     /// launch, as Chrome's omnibox ignores them (its in-memory index keeps
@@ -53,11 +57,14 @@ final class History {
     static let pruneAfterDays = 90
 
     init(url: URL = AppPaths.support.appendingPathComponent("History.sqlite")) {
+        file = url
         // URI filenames: attributeLegacyVisits attaches profiles read-only.
         guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_URI, nil) == SQLITE_OK else {
             log("could not open history database")
             return
         }
+        // The core's thread writes the same file.
+        sqlite3_busy_timeout(db, 5_000)
         exec("""
             PRAGMA journal_mode = WAL;
             PRAGMA synchronous = NORMAL;
@@ -68,6 +75,34 @@ final class History {
 
     deinit {
         sqlite3_close(db)
+    }
+
+    private func core() -> HistoryIndex {
+        if let index { return index }
+        let opened = HistoryIndex(file: file)
+        index = opened
+        return opened
+    }
+
+    /// Starts reading the pages, off the main thread, before the first
+    /// question needs them.
+    func warmUp() {
+        _ = core()
+    }
+
+    /// Everything recorded so far is on disk when this returns (quitting).
+    func flush() {
+        index?.flush()
+    }
+
+    /// Around SQL that changes the pages here: the core's writes go first,
+    /// and it reads the result.
+    private func willChangeFile() {
+        index?.flush()
+    }
+
+    private func didChangeFile() {
+        index?.reload()
     }
 
     /// Version 0 had one table for every profile. Its rows are kept, apart
@@ -115,60 +150,21 @@ final class History {
     /// chat's address is not kept (ServiceRegistry.persistableURL).
     func recordVisit(url: String, title: String?, profile: String) {
         guard !profile.isEmpty, Self.isRecordable(url) else { return }
-        run("""
-            INSERT INTO profile_visits (profile, url, title, visit_count, last_visit) VALUES (?1, ?2, coalesce(?3, ''), 1, ?4)
-            ON CONFLICT(profile, url) DO UPDATE SET visit_count = visit_count + 1, last_visit = ?4,
-              title = CASE WHEN ?3 IS NULL OR ?3 = '' THEN title ELSE ?3 END
-            """, [profile, ServiceRegistry.persistableURL(url), title as Any, Date().timeIntervalSince1970])
+        core().record(url: ServiceRegistry.persistableURL(url), title: title ?? "", profile: profile, at: Date())
     }
 
     func updateTitle(url: String, title: String, profile: String) {
         guard !profile.isEmpty, Self.isRecordable(url), !title.isEmpty else { return }
-        run("UPDATE profile_visits SET title = ?3 WHERE profile = ?1 AND url = ?2",
-            [profile, ServiceRegistry.persistableURL(url), title])
+        core().setTitle(url: ServiceRegistry.persistableURL(url), title: title, profile: profile)
     }
 
     // MARK: Reading
-
-    private static let columns = "url, title, visit_count, last_visit, profile"
-
-    /// "profile = ?n" for one profile; nil for every profile. A private
-    /// window's scope matches nothing.
-    private func filter(_ scope: Scope, parameter: Int) -> (sql: String, value: [Any]) {
-        switch scope {
-        case .profile(let id): ("profile = ?\(parameter)", [id])
-        case .allProfiles: ("1", [])
-        }
-    }
 
     /// Entries whose URL or title contains every word of |query|, best
     /// first, in |scope|. Across profiles a page visited in several of them
     /// comes once, with the profile that visited it most.
     func search(_ query: String, in scope: Scope, limit: Int = 8) -> [Entry] {
-        if case .profile(let id) = scope, id.isEmpty { return [] }
-        let words = query.lowercased().split(separator: " ").map(String.init).filter { !$0.isEmpty }
-        guard !words.isEmpty else { return [] }
-        let key = "\(scope)|\(limit)|" + words.joined(separator: " ")
-        if let cached = searchCache[key] { return cached }
-        // LIKE is case-insensitive for ASCII, as lower() is: no lower() per row.
-        let conditions = words.indices.map { "(url LIKE ?\($0 + 1) OR title LIKE ?\($0 + 1))" }
-        let where_ = filter(scope, parameter: words.count + 1)
-        let sql = """
-            SELECT \(Self.columns) FROM profile_visits
-            WHERE \(where_.sql) AND \(conditions.joined(separator: " AND "))
-            ORDER BY (visit_count * 2 + (last_visit - strftime('%s','now') + 2592000) / 86400.0) DESC
-            LIMIT \(scope == .allProfiles ? limit * 3 : limit)
-            """
-        var entries = fetch(sql, words.map { "%\($0)%" } + where_.value)
-        if scope == .allProfiles { entries = Array(Self.uniqueByURL(entries).prefix(limit)) }
-        if searchCache.count >= 64 { searchCache.removeAll(keepingCapacity: true) }
-        searchCache[key] = entries
-        return entries
-    }
-
-    private static func uniqueByURL(_ entries: [Entry]) -> [Entry] {
-        var seen = Set<String>()
-        return entries.filter { seen.insert($0.url).inserted }
+        Self.sees(scope) ? core().search(query, in: scope, limit: limit) : []
     }
 
     /// Chrome's inline autocompletion: the address the command bar fills in
@@ -176,60 +172,35 @@ final class History {
     /// visited site whose name starts with |typed|; after it, the most
     /// visited page. Addresses are compared without "https://" and "www.".
     func inlineCompletion(for typed: String, profile: String) -> (text: String, url: String)? {
-        let typed = typed.lowercased()
-        guard !profile.isEmpty, !typed.isEmpty, !typed.contains(" "), !typed.contains("://") else { return nil }
-        let candidates = fetch("""
-            SELECT \(Self.columns) FROM profile_visits
-            WHERE profile = ?2 AND url LIKE ?1 ORDER BY visit_count DESC, last_visit DESC LIMIT 400
-            """, ["%\(typed)%", profile])
-        if !typed.contains("/") {
-            var visits: [String: (count: Int, url: String)] = [:]
-            for entry in candidates {
-                guard let components = URLComponents(string: entry.url), let host = components.host?.lowercased() else { continue }
-                let name = Self.withoutWWW(host) + (components.port.map { ":\($0)" } ?? "")
-                guard name.hasPrefix(typed), name != typed else { continue }
-                let site = "\(components.scheme ?? "https")://\(host)\(components.port.map { ":\($0)" } ?? "")/"
-                visits[name, default: (0, site)].count += entry.visitCount
-            }
-            return visits.max { $0.value.count < $1.value.count }.map { ($0.key, $0.value.url) }
-        }
-        for entry in candidates {
-            let text = Self.display(entry.url)
-            if text.lowercased().hasPrefix(typed), text.count > typed.count {
-                return (text, entry.url)
-            }
-        }
-        return nil
+        profile.isEmpty ? nil : core().complete(typed, profile: profile)
     }
 
-    /// An address as the command bar completes it: no scheme, no "www.",
-    /// no "/" after the site alone.
+    func recent(in scope: Scope, limit: Int = 8) -> [Entry] {
+        Self.sees(scope) ? core().recent(in: scope, limit: limit) : []
+    }
+
+    /// One page as |profile|'s index knows it, or nil.
+    func entry(for url: String, profile: String) -> Entry? {
+        profile.isEmpty ? nil : core().entry(for: url, profile: profile)
+    }
+
+    /// An address as a menu shows it, and as the core completes it: no
+    /// scheme, no "www.", no "/" after the site alone.
     static func display(_ url: String) -> String {
         var text = url
         for scheme in ["https://", "http://"] where text.hasPrefix(scheme) {
             text.removeFirst(scheme.count)
         }
-        text = withoutWWW(text)
+        if text.lowercased().hasPrefix("www.") { text.removeFirst(4) }
         if text.hasSuffix("/"), text.firstIndex(of: "/") == text.index(before: text.endIndex) {
             text.removeLast()
         }
         return text
     }
 
-    private static func withoutWWW(_ text: String) -> String {
-        text.lowercased().hasPrefix("www.") ? String(text.dropFirst(4)) : text
-    }
-
-    func recent(in scope: Scope, limit: Int = 8) -> [Entry] {
-        if case .profile(let id) = scope, id.isEmpty { return [] }
-        let where_ = filter(scope, parameter: 1)
-        return fetch("SELECT \(Self.columns) FROM profile_visits WHERE \(where_.sql) ORDER BY last_visit DESC LIMIT \(limit)",
-                     where_.value)
-    }
-
-    /// One page as |profile|'s index knows it, or nil.
-    func entry(for url: String, profile: String) -> Entry? {
-        fetch("SELECT \(Self.columns) FROM profile_visits WHERE profile = ?1 AND url = ?2", [profile, url]).first
+    /// A private window ("") sees no pages.
+    private static func sees(_ scope: Scope) -> Bool {
+        if case .profile(let id) = scope { !id.isEmpty } else { true }
     }
 
     // MARK: Imports
@@ -245,6 +216,8 @@ final class History {
         let sql = "SELECT url, title, visit_count, last_visit_time FROM urls WHERE hidden = 0 ORDER BY last_visit_time DESC LIMIT 50000"
         guard sqlite3_prepare_v2(source, sql, -1, &statement, nil) == SQLITE_OK else { return 0 }
         defer { sqlite3_finalize(statement) }
+        willChangeFile()
+        defer { didChangeFile() }
         exec("BEGIN")
         var count = 0
         while sqlite3_step(statement) == SQLITE_ROW {
@@ -268,6 +241,8 @@ final class History {
     @discardableResult
     func importVisits(_ visits: [ImportedVisit], profile: String) -> Int {
         guard !profile.isEmpty else { return 0 }
+        willChangeFile()
+        defer { didChangeFile() }
         exec("BEGIN")
         var count = 0
         for visit in visits where Self.isRecordable(visit.url) {
@@ -325,6 +300,8 @@ final class History {
             report.unattributed = unattributedCount
             return report
         }
+        willChangeFile()
+        defer { didChangeFile() }
         let profiles = Self.profileDirectories(in: chromiumData)
         if profiles.count == 1, let only = profiles.first {
             exec("BEGIN")
@@ -413,6 +390,8 @@ final class History {
     @discardableResult
     func adoptUnattributed(into profile: String) -> Int {
         guard !profile.isEmpty, tableExists("legacy_visits") else { return 0 }
+        willChangeFile()
+        defer { didChangeFile() }
         exec("BEGIN")
         run("""
             INSERT INTO profile_visits (profile, url, title, visit_count, last_visit)
@@ -449,7 +428,6 @@ final class History {
     }
 
     private func exec(_ sql: String) {
-        searchCache.removeAll(keepingCapacity: true)
         sqlite3_exec(db, sql, nil, nil, nil)
     }
 
@@ -476,25 +454,9 @@ final class History {
     /// Runs one statement; false when it could not be prepared or failed.
     @discardableResult
     private func runChecked(_ sql: String, _ values: [Any]) -> Bool {
-        searchCache.removeAll(keepingCapacity: true)
         guard let statement = prepare(sql, values) else { return false }
         let result = sqlite3_step(statement)
         sqlite3_finalize(statement)
         return result == SQLITE_DONE || result == SQLITE_ROW
-    }
-
-    private func fetch(_ sql: String, _ values: [Any]) -> [Entry] {
-        guard let statement = prepare(sql, values) else { return [] }
-        defer { sqlite3_finalize(statement) }
-        var entries: [Entry] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
-            entries.append(Entry(
-                url: String(cString: sqlite3_column_text(statement, 0)),
-                title: String(cString: sqlite3_column_text(statement, 1)),
-                visitCount: Int(sqlite3_column_int64(statement, 2)),
-                lastVisit: Date(timeIntervalSince1970: sqlite3_column_double(statement, 3)),
-                profile: String(cString: sqlite3_column_text(statement, 4))))
-        }
-        return entries
     }
 }
