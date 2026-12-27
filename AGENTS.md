@@ -65,6 +65,10 @@ it does not track). Anyone can read and build it. Read `README.md`,
   `sydora/docs/PERFORMANCE.md`. The main thread must not run SQLite scans,
   JSON encoding of the library, image encoding or disk writes on hot paths
   (typing, tab switches, page events).
+- **Rust first.** Work that scans, matches, ranks, parses or stores goes
+  into `sydora/core` (Rust), behind its C interface; Swift draws. What
+  belongs where, the rules and the order of what moves next:
+  `sydora/docs/RUST.md`. Building needs Cargo.
 - **Privacy comes first.** Every change that sends data off the Mac, reads
   an identity, or adds a request the browser makes by itself follows
   `sydora/docs/PRIVACY-CONSTITUTION.md` (priorities, invariants, the egress

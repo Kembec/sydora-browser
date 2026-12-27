@@ -297,6 +297,17 @@ final class SelfTest {
             }
             return
         }
+        // Sydora: --two-window-bench, two windows on two displays (SelfTestTwoWindows.swift).
+        if CommandLine.arguments.contains("--two-window-bench") {
+            populate()
+            after(3) {
+                self.twoWindowBench {
+                    Swift.print("[selftest] DONE failures=\(self.failures.count) \(self.failures)")
+                    if !CommandLine.arguments.contains("--stay") { Self.quit() }
+                }
+            }
+            return
+        }
         if CommandLine.arguments.contains("--ux-bench") {
             let sizes = CommandLine.arguments.firstIndex(of: "--ux-sizes")
                 .flatMap { $0 + 1 < CommandLine.arguments.count ? CommandLine.arguments[$0 + 1] : nil }
@@ -1385,6 +1396,10 @@ final class SelfTest {
         browser.resizeSidebar(to: 100)
         let kept = browser.library.settings.sidebarWidth
         browser.resizeSidebar(to: 280)
+        expect(browser.library.settings.sidebarWidth == before && browser.sidebarWidth == 284,
+               "while the edge is dragged only this window follows it")
+        browser.endSidebarResize()
+        expect(browser.library.settings.sidebarWidth == 284, "letting go gives the width to every window")
         expect(kept == before, "collapsing the sidebar by dragging keeps its width (\(before) → \(kept))")
         // The narrowest sidebar keeps its top bar inside: a wider bar made
         // the sidebar wider than its room, centered under the window buttons.
