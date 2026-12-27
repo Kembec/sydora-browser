@@ -54,6 +54,38 @@ fn a_page_gets_the_selectors_of_its_site() {
 }
 
 #[test]
+fn sydoras_own_rules_reach_their_sites_and_no_other() {
+    let _g = LOCK.lock().unwrap();
+    load_test_list("sites");
+    let hidden = |url: &str| -> String { data(&call(url, url, None).unwrap()).to_string() };
+    let paper = hidden("https://larepublica.pe/");
+    assert!(paper.contains(".ad-container") && paper.contains("_mgwidget"), "{paper}");
+    let radio = hidden("https://rpp.pe/");
+    for rule in [".banner:has(> .banner__cover)", "_Slot", ".column-fixed", ".col:has(", "repeat(auto-fit"] {
+        assert!(radio.contains(rule), "{rule} in {radio}");
+    }
+    // One selector each, so all of it becomes CSS: nothing for the page script
+    // to run again on every change.
+    let rules = data(&call("https://rpp.pe/", "https://rpp.pe", None).unwrap())["procedural"].clone();
+    assert!(rules.as_array().unwrap().iter().all(|r| r["selector"].as_array().unwrap().len() == 1), "{rules}");
+    for elsewhere in ["https://other.example/", "https://notrpp.pe/"] {
+        let text = hidden(elsewhere);
+        assert!(!text.contains(".banner") && !text.contains(".ad-container"), "{elsewhere}: {text}");
+    }
+    assert_eq!(stats().list_count, 1, "the count is of the pinned lists");
+}
+
+/// A rule for every site would come from here unseen: each names its own.
+#[test]
+fn every_rule_of_sydoras_own_names_a_site() {
+    let rules = include_str!("../src/sites.txt").lines().filter(|l| !l.is_empty() && !l.starts_with('!'));
+    for rule in rules {
+        let (site, selector) = rule.split_once("##").expect("a hiding rule");
+        assert!(site.contains('.') && !site.contains('*') && !selector.is_empty(), "{rule}");
+    }
+}
+
+#[test]
 fn what_a_list_says_never_becomes_script_or_free_css() {
     let _g = LOCK.lock().unwrap();
     load_test_list("hostile");

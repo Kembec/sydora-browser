@@ -1,0 +1,18 @@
+! Title: Sydora's own site rules
+! Hiding rules for sites the pinned lists leave with empty ad boxes. Part of
+! the library: no download, and no release of the lists needed to change it.
+! Every rule names its site, and only hides boxes that hold nothing but ad
+! slots or closes the column they leave.
+!
+! larepublica.pe: the box keeps the ad's height when the ad is blocked.
+larepublica.pe##.ad-container
+larepublica.pe##[data-type="_mgwidget"]
+! rpp.pe: every ad slot sits in a .banner with a fixed height and a label;
+! some fill a side column of their own.
+rpp.pe##.banner:has(> .banner__cover)
+rpp.pe##.banner:has(> [id$="_Slot"])
+rpp.pe##.banner:has(> .banner > .banner__cover)
+rpp.pe##.column-fixed:has(> .banner:only-child > .banner__cover)
+! rpp.pe: the fourth column of a news row is an ad; the other three share it.
+rpp.pe##.col:has(> .banner:only-child > .banner)
+rpp.pe##.grid-news--dcols-4:has(> .col > .banner):style(grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important)

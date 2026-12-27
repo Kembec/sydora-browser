@@ -12,6 +12,9 @@ use crate::{LOAD_BAD_LIST, LOAD_BAD_MANIFEST, LOAD_HASH_MISMATCH, LOAD_OK};
 const MAX_LIST_BYTES: u64 = 16 << 20;
 const MAX_MANIFEST_BYTES: u64 = 1 << 20;
 
+/// Sydora's own rules, loaded after the pinned lists and never without them.
+const SITE_RULES: &str = include_str!("sites.txt");
+
 #[derive(Deserialize)]
 struct Manifest {
     lists: Vec<ManifestList>,
@@ -68,7 +71,8 @@ pub(crate) fn load(manifest_path: &Path, cache_path: Option<&Path>) -> i32 {
         };
         texts.push(text);
     }
-    let sources: Vec<ListSource<'_>> = manifest
+    let site_rules_sha256 = sha256_hex(SITE_RULES.as_bytes());
+    let mut sources: Vec<ListSource<'_>> = manifest
         .lists
         .iter()
         .zip(&texts)
@@ -79,6 +83,13 @@ pub(crate) fn load(manifest_path: &Path, cache_path: Option<&Path>) -> i32 {
             text,
         })
         .collect();
+    // Its hash is part of the cache's key: changed rules are compiled anew.
+    sources.push(ListSource {
+        list_id: "sydora-sites",
+        sequence: 1,
+        sha256: &site_rules_sha256,
+        text: SITE_RULES,
+    });
 
     let cached = cache_path
         .and_then(|p| read_capped(p, 64 << 20).ok())
@@ -103,7 +114,7 @@ pub(crate) fn load(manifest_path: &Path, cache_path: Option<&Path>) -> i32 {
     }
     set_active(Some(Active {
         engine,
-        list_count: sources.len() as u32,
+        list_count: manifest.lists.len() as u32,
         from_cache,
     }));
     LOAD_OK

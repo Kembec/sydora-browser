@@ -536,7 +536,7 @@ browser (including the thread hop), and recorded in `PERFORMANCE.md`.
 |---|---|
 | Filtering in effect in Sydora | An engine for Chromium 159.0.8154.113 with this layer (`engine-159.0.8154.113-2a9df2170e12`), pinned in `sydora/engine.lock`. |
 | Newer lists | The pinned ones are `privacy-lists-20261224-1721`; the next ones come from `sydora/scripts/update-privacy-lists.sh`, and publishing them is the owner's step. |
-| Empty gaps on some sites | rpp.pe and larepublica.pe keep an empty space at the top where the ad was (2026-12-25); the cause has not been looked into. |
+| Empty gaps on some sites | A site's own box keeps the ad's height and EasyList names no such box. Closed for rpp.pe and larepublica.pe by Sydora's own rules (`sydora/privacy-ffi/src/sites.txt`, part of the library); elpais.com still has empty ad columns, and other sites may too. |
 | Scriptlets | A signed resource bundle of Sydora's own (2b). Sites that serve ads from their own player, such as YouTube's video ads, need them. |
 | CNAME uncloaking | A resolver call per request (4.3). |
 | Fingerprint protection | Blink changes in the engine; separate work. |

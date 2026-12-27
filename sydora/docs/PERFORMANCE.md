@@ -404,8 +404,9 @@ without errors with the blocker on. A Wikipedia page had nothing blocked.
 
 Seen with the blocker on: weather.com shows a notice about ad blockers that
 can be dismissed; dailymail.co.uk loses its floating video and logs more
-script errors (16–17, 2–3 without); rpp.pe and larepublica.pe keep an empty
-space at the top.
+script errors (16–17, 2–3 without). rpp.pe and larepublica.pe kept empty ad
+boxes (90 and 250 px at the top, more below); Sydora's own rules for them
+(`sydora/privacy-ffi/src/sites.txt`, 2026-12-27) close them.
 
 The cost per request and per page is in
 [PRIVACY-ENGINE](PRIVACY-ENGINE.md), sections 3 and 4.2.
