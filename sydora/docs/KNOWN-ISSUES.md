@@ -1,17 +1,16 @@
 # Known issues and limitations
 
-Updated 2026-12-13. Each entry says what was observed and how to lift it.
+Updated 2026-12-26. Each entry says what was observed and how to lift it.
 
 ## Security: the engine lags Chrome stable
 
-- Sydora runs **Chrome 158.0.8127.91** (`sydora/engine.lock`). Chrome
-  stable for Mac is **159.0.8154.59**; per the Chrome Releases blog
-  (`scripts/chrome-cves.py 158.0.8127.88 159.0.8154.59`) 159 fixes
-  **229 CVEs: 21 Critical, 182 High**, 21 Medium, 5 Low.
-- Lifted by building Sydora's own 159 engine: a major version with
-  Critical fixes, so 48 hours (24 if one is exploited) under the
-  [Chromium update protocol](ENGINE.md). `sydora-security-watch.yml` keeps
-  the "Engine security skew" issue open until it is pinned.
+- Sydora runs **Chrome 159.0.8154.113** (`sydora/engine.lock`) and misses no
+  known security fix (`chromium_security.py status`, 2026-12-26). It is one
+  major version behind: Chrome 160 is only in an early rollout (0.5 %), and
+  its 7-day target starts when it is promoted.
+- Lifted by building Sydora's own 160 engine under the
+  [Chromium update protocol](ENGINE.md). `sydora-security-watch.yml` opens
+  an "Engine security skew" issue when a fix is missing past its target.
 
 ## Swift 6.2 is not supported
 
@@ -75,25 +74,6 @@ Updated 2026-12-13. Each entry says what was observed and how to lift it.
 - A backup taken while Arc runs may show a SQLite freelist warning for
   `Web Data`; a cold backup with Arc quit avoids it.
 
-## A renderer crash ends the whole app
-
-- Reproduced with engine 158.0.8127.91 (`engine.lock`), on unmodified
-  `main` and with `--release-test`: after `chrome://crash` in one tab,
-  Chromium logs `sad_tab_controller.cc:32 Check failed: browser_view.` and
-  the app ends with a segmentation fault. One page's renderer crash should
-  only show that tab's crash page; every other tab and window keeps running.
-- Likely cause: the sad tab looks for the tab's `BrowserView`
-  (`FindContentsWebView`), a check that is not fatal before M162 and is then
-  dereferenced. Sydora's panes live in hidden browsers with no
-  `BrowserView`. Fixing it is an engine change (`engine/chromium/sydora/`,
-  e.g. not creating Chrome's sad tab for Sydora's panes, which already
-  report the crash through `renderProcessGoneHandler`), so it needs an engine
-  rebuild through `ENGINE.md`.
-- Until then `--release-test` ends early at its renderer-crash step, and the
-  checks after it (other tabs keep running, the crashed tab loads again) do
-  not run. Not verified: whether crashes that are not `chrome://crash` (out
-  of memory, a killed renderer) take the same path.
-
 ## After the 2026-12 rename
 
 One-time effects of moving every inherited name to Sydora's:
@@ -119,6 +99,14 @@ One-time effects of moving every inherited name to Sydora's:
   Boost, ⌘W, collapsed-sidebar float, …); they fail on a busy Mac and on
   unmodified upstream too. `--import-test` must pass with 0 failures: CI
   and `release.sh` gate on it.
+- Those failures come from the runner, not from the engine. Evidence, 2026-12-24 to 26
+  (GitHub macos-latest, same suites, workflow `sydora-selftest-full.yml`):
+  engine 158.0.8127.91 reported 14 failures (run 51661390694), 159.0.8154.59
+  reported 14 and 15 (51659674274, 51661298422) and 159.0.8154.113 reported 14
+  and 14 (51869793752, 51869804578). No check fails on 159.0.8154.113 that did
+  not already fail on 159.0.8154.59.
+- `--popup-test` opens no extension popup on the GitHub runner with either
+  engine; the full self-test's own popup checks pass there with both.
 - The memory benchmark (`scripts/memory-bench.sh`) runs through the
   self-test, which turns off Chrome's background throttling: it over-states
   memory and CPU compared with everyday use.

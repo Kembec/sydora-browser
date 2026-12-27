@@ -290,9 +290,9 @@ real browsing session would be blocked.
 
 | Component | Status | What it is |
 |---|---|---|
-| Network Filtering | **IN EFFECT** with the pinned engine (4.1) | adblock-rust decisions per request, normal and private windows. |
+| Network Filtering | **BUILT AND TESTED** on Chromium 159.0.8154.59 (4.1); in effect once the 159.0.8154.113 engine with this layer is pinned | adblock-rust decisions per request, normal and private windows. |
 | Tracker Protection | **IMPLEMENTED-IN-CRATE** (list-based), CNAME uncloaking **DESIGNED** (4.3) | EasyPrivacy through the same engine. Cookie/storage partitioning stays Chromium's. |
-| Cosmetic Filtering | **IN EFFECT** with the pinned engine (4.2) | Selectors, generic lookup, procedural rules, `:style` checks. |
+| Cosmetic Filtering | **BUILT AND TESTED** on Chromium 159.0.8154.59 (4.2); in effect once the 159.0.8154.113 engine with this layer is pinned | Selectors, generic lookup, procedural rules, `:style` checks. |
 | Scriptlet Engine | **DESIGNED** only (2b) | Off: no resources registered. Needs Sydora's own signed scriptlet bundle and the engine injector. |
 | Fingerprint Protection | **NOT STARTED** | Needs Blink changes (canvas/audio/WebGL noise, API surface reduction) in the engine; not a list feature. |
 | Filter Lifecycle | **IMPLEMENTED-IN-CRATE** (verification, rollback/freeze, last-known-good, archive, cache); updater and list mirror **DESIGNED** (4.4) | |
@@ -301,14 +301,15 @@ real browsing session would be blocked.
 
 ### 4.1 Engine integration and the blocker
 
-**Status: in effect** with `engine-159.0.8154.59-2a9df2170e12`, the first
-engine with this layer, pinned in `sydora/engine.lock`. The Swift app cannot
-filter by itself: every request path is inside the Chromium framework, so
-blocking needs a hook in the Chromium layer and the filter callable from it.
-With an engine that lacks `+[OACEngine setRequestFilter:]` the app says that
-it blocks nothing; a pin moved to another Chromium version needs an engine
-built with this layer. Checks on real pages: `PERFORMANCE.md`, "Content
-blocker on real pages".
+**Status: built and tested, not in the pinned engine.** The first engine with
+this layer, `engine-159.0.8154.59-2a9df2170e12`, blocked and hid ads on real
+pages (`PERFORMANCE.md`, "Content blocker on real pages"). `engine.lock` pins
+the newer Chromium 159.0.8154.113, whose engine was built without this layer:
+the blocker takes effect when `engine-159.0.8154.113-2a9df2170e12` is built
+and pinned. The Swift app cannot filter by itself: every request path is
+inside the Chromium framework, so blocking needs a hook in the Chromium layer
+and the filter callable from it. With an engine that lacks
+`+[OACEngine setRequestFilter:]` the app says that it blocks nothing.
 
 **Which interface.** `ContentBrowserClient::WillCreateURLLoaderFactory`,
 the browser-process hook that lets an embedder put a proxy in front of
@@ -338,8 +339,8 @@ Considered and not chosen as the main path:
 (`engine/chromium/hooks/sydora_engine_hooks.h`), called by one apply.sh
 `edit(...)` in `ChromeContentBrowserClient::WillCreateURLLoaderFactory`,
 after Chrome's own proxies (extensions' webRequest included) and before
-`MaybeSetTargetNetwork` (same anchor text in 158.0.8127.88 and
-159.0.8154.59), with a done marker so a moved anchor fails the apply. The
+`MaybeSetTargetNetwork` (same anchor text in 158.0.8127.88,
+159.0.8154.59 and 159.0.8154.113), with a done marker so a moved anchor fails the apply. The
 proxy is `engine/chromium/sydora/request_filter.mm`, installed in
 `SydoraEngineMain` before `ChromeMain`. It is appended for navigations of
 frames inside a page (never a top-level page), document and worker
@@ -533,6 +534,7 @@ browser (including the thread hop), and recorded in `PERFORMANCE.md`.
 
 | Item | Blocked on |
 |---|---|
+| Filtering in effect in Sydora | An engine for Chromium 159.0.8154.113 with this layer (`engine-159.0.8154.113-2a9df2170e12`), pinned in `sydora/engine.lock`. |
 | Newer lists | The pinned ones are `privacy-lists-20261224-1721`; the next ones come from `sydora/scripts/update-privacy-lists.sh`, and publishing them is the owner's step. |
 | Empty gaps on some sites | rpp.pe and larepublica.pe keep an empty space at the top where the ad was (2026-12-25); the cause has not been looked into. |
 | Scriptlets | A signed resource bundle of Sydora's own (2b). Sites that serve ads from their own player, such as YouTube's video ads, need them. |

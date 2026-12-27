@@ -376,7 +376,8 @@ per clear in progress.
 
 ## Content blocker on real pages (2026-12-25)
 
-Engine `159.0.8154.59-2a9df2170e12`, lists `privacy-lists-20261224-1721`,
+Engine `159.0.8154.59-2a9df2170e12` (not the pinned one; to be repeated on
+Chromium 159.0.8154.113), lists `privacy-lists-20261224-1721`,
 debug build, M3 Pro. The home page (or a list page) of 17 sites, blocker off
 and then on in the same app: news from Peru, Spain, the UK and the US, a
 shop, a forum, code hosting, video, weather and a speed test. The first
