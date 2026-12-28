@@ -1,6 +1,6 @@
 # Submitting Sydora for iPhone and iPad
 
-Bundle ID `dev.sydora.kembec.ios`, team `5QAM4Z73EV`, version `1.0`, German only.
+Bundle ID: `SYDORA_IOS_BUNDLE_ID` of `iOS/Identity.xcconfig` (`scripts/ios-bundle-id.sh` prints it; a fork overrides it in `iOS/Identity.local.xcconfig`), team `5QAM4Z73EV`, version `1.0`, German only.
 
 ## In the repo
 
@@ -11,7 +11,7 @@ Bundle ID `dev.sydora.kembec.ios`, team `5QAM4Z73EV`, version `1.0`, German only
 To send the texts (needs an App Store Connect login or API key; submits nothing):
 
 ```bash
-fastlane deliver --app_identifier dev.sydora.kembec.ios --skip_binary_upload true --skip_screenshots true --submit_for_review false
+fastlane deliver --app_identifier "$(scripts/ios-bundle-id.sh)" --skip_binary_upload true --skip_screenshots true --submit_for_review false
 ```
 
 ## Made locally, not in the repo

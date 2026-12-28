@@ -1,0 +1,8 @@
+// Product identity of Sydora for iPhone and iPad. These are the public
+// defaults. A fork, including a private one, overrides them in
+// Identity.local.xcconfig next to this file: git-ignored here, committed by
+// a private fork (sydora/docs/PUBLIC-PRIVATE.md). scripts/ios-bundle-id.sh
+// reads the result for the scripts that launch or upload the app.
+SYDORA_IOS_BUNDLE_ID = dev.sydora.kembec.community.ios
+
+#include? "Identity.local.xcconfig"

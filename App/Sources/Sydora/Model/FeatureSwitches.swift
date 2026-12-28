@@ -7,7 +7,7 @@ import os
 /// Two places switch them off:
 ///
 /// - the hidden default `disabledFeatures`, for one Mac:
-///   `defaults write dev.sydora.kembec disabledFeatures -array peek boosts`
+///   `defaults write dev.sydora.kembec.community disabledFeatures -array peek boosts`
 /// - feature-switches.json on sydora.kembec.com, for everyone, fetched at launch
 ///   and every six hours. Only from that address, over https, with no
 ///   redirect; anything that goes wrong (offline, no file, a file that does

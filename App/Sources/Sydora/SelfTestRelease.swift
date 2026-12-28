@@ -423,7 +423,7 @@ extension SelfTest {
         let settings: [String: Any] = ["selfTestBackupKey": "aus der Sicherung", "NSWindow Frame Settings": "0 0 10 10"]
         try? PropertyListSerialization.data(fromPropertyList: settings, format: .xml, options: 0)
             .write(to: newest.appendingPathComponent("Settings.plist"))
-        let suite = "dev.sydora.kembec.selftest.backup"
+        let suite = (Bundle.main.bundleIdentifier ?? "Sydora") + ".selftest.backup"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         do {
