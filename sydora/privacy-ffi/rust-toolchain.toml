@@ -1,0 +1,4 @@
+[toolchain]
+# adblock 0.13.6 needs let-chains (Rust 1.88); 1.85 fails to build it.
+channel = "1.88.0"
+profile = "minimal"

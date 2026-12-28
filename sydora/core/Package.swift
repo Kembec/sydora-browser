@@ -2,8 +2,8 @@
 import PackageDescription
 
 // The C interface of Sydora's Rust core (include/sydora_core.h) as a Swift
-// module. The library itself is Cargo's (`cargo build --release`), which
-// App/build.sh runs before Swift; App/Package.swift says where it lies.
+// module. The library itself is Cargo's (sydora/rust, built by
+// sydora/scripts/build-rust.sh before Swift); App/Package.swift links it.
 // See sydora/docs/RUST.md.
 let package = Package(
     name: "SydoraRustCore",

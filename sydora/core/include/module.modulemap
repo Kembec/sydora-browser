@@ -1,5 +1,4 @@
 module SydoraRustCore {
   header "sydora_core.h"
-  link "sydora_core"
   export *
 }

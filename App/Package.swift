@@ -13,11 +13,12 @@ let engineFrameworks = ProcessInfo.processInfo.environment["SYDORA_ENGINE_FRAMEW
         .appendingPathComponent("../Vendor/engine/Chromium.app/Contents/Frameworks")
         .standardizedFileURL.path
 
-// Sydora: the Rust core (sydora/core), built by App/build.sh before Swift.
-let rustCore = ProcessInfo.processInfo.environment["SYDORA_RUST_CORE"]
+// Sydora's Rust (sydora/rust: the core and the content blocker in one static
+// library): App/build.sh builds it before Swift and sets SYDORA_RUST_LIB.
+let rustLib = ProcessInfo.processInfo.environment["SYDORA_RUST_LIB"]
     ?? URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
-        .appendingPathComponent("../sydora/core/target/release")
+        .appendingPathComponent(".build/rust/release")
         .standardizedFileURL.path
 
 let package = Package(
@@ -47,6 +48,13 @@ let package = Package(
                 .linkedFramework("AppKit"),
             ]
         ),
+        // Sydora's built-in content blocker: the request filter the engine
+        // asks about every request (PrivacyShield.swift).
+        .target(
+            name: "SydoraPrivacy",
+            dependencies: ["SydoraCore"],
+            publicHeadersPath: "include"
+        ),
         // Netflix and Disney+ in a Chromium page: Apple's sample-buffer
         // player with FairPlay keys, and a copy of the site's controls over
         // it (ProtectedVideo.swift). Objective-C++, adapted from Ardia.
@@ -64,7 +72,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "Sydora",
-            dependencies: ["SydoraCore", "SydoraProtectedVideo",
+            dependencies: ["SydoraCore", "SydoraProtectedVideo", "SydoraPrivacy",
                            .product(name: "SydoraLocalization", package: "Localization"),
                            .product(name: "SydoraShared", package: "Shared"),
                            .product(name: "SydoraSecurity", package: "security"),
@@ -73,8 +81,11 @@ let package = Package(
                            .product(name: "SydoraCapture", package: "capture"),
                            .product(name: "SydoraRustCore", package: "core")],
             linkerSettings: [
-                .unsafeFlags(["-L", rustCore]),
+                .unsafeFlags(["-L", rustLib, "-lsydora_rust"]),
                 .linkedLibrary("sqlite3"),
+                // What Rust's standard library needs beyond libSystem
+                // (cargo rustc -- --print native-static-libs).
+                .linkedLibrary("iconv"),
                 // Apple's on-device model (macOS 26 and later); Sydora still starts on macOS 15.
                 .unsafeFlags(["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]),
             ]

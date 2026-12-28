@@ -15,6 +15,8 @@
 #import "sydora/include/OACEngine.h"
 #import "sydora/include/OACPane.h"
 #import "sydora/include/OACProfile.h"
+#include "sydora/include/SydoraCosmeticFilter.h"
+#include "sydora/include/SydoraRequestFilter.h"
 
 class BrowserWindowInterface;
 class Profile;
@@ -73,6 +75,16 @@ void StopHostingDialogs(content::WebContents* contents);
 // Chrome's window: the pane's, or one over the main window; never null.
 web_modal::WebContentsModalDialogHost* DialogHostForContents(content::WebContents* contents);
 void InstallDialogHooks();
+
+// request_filter.mm: the request filter the app registered (NULL: none),
+// and the hook that puts it in front of every page's URLLoaderFactory.
+void SetRequestFilter(SydoraRequestFilter filter);
+void InstallRequestFilterHook();
+
+// cosmetic_filter.mm: the cosmetic filter the app registered (NULL: none),
+// and the pages it works in. |filter| must stay valid.
+void SetCosmeticFilter(const SydoraCosmeticFilter* filter);
+void ObserveForCosmeticFilter(content::WebContents* contents);
 
 // The Browser whose tab strip holds a profile's pages (with Sydora's own
 // window, page_window.h). Made on first use, again after it closed.

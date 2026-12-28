@@ -223,5 +223,7 @@ guard OACEngine.start(with: settings) else {
     alert.runModal()
     exit(1)
 }
+// Sydora's content blocker, in every window, private ones included.
+PrivacyShield.start()
 OACEngine.runMessageLoop()
 OACEngine.shutdown()
